@@ -182,13 +182,36 @@ footer a{color:var(--accent)}
 .leaflet-popup-content{font:14px/1.45 Heebo,system-ui,sans-serif;direction:rtl;text-align:right}
 .tradeoff{background:var(--card);border:1px dashed var(--accent);border-radius:12px;padding:10px 12px;margin-top:10px;font-size:.9rem}
 .row{cursor:pointer}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin:14px 0 6px}
+.card{background:var(--card2);border:1px solid var(--line);border-radius:16px;padding:16px;cursor:pointer}
+.card.best{background:var(--accent-soft);border:1.5px solid var(--accent);grid-column:1/-1}
+.card-top{min-height:24px} .card-rank{font-size:1.3rem}
+.card-name{font-size:1.15rem;font-weight:800;line-height:1.3} .card.best .card-name{font-size:1.4rem}
+.card-where{color:var(--muted);font-size:.88rem;margin-top:2px}
+.card-total{font-size:1.9rem;font-weight:800;color:var(--price);margin:8px 0 0;font-variant-numeric:tabular-nums;line-height:1.15}
+.card.best .card-total{font-size:clamp(2.1rem,7vw,2.6rem)}
+.card-sub{color:var(--muted);font-size:.85rem;margin-bottom:8px}
+.chip.ok{color:var(--good)} .chip.warnc{color:var(--warn)}
+.savings{margin-top:16px} .gaps{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.gaps li{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:10px 12px;border-radius:12px;background:var(--card2);border:1px solid var(--line)}
+.gaps .g-name{font-weight:650} .gaps .g-gap{font-weight:700;white-space:nowrap} .gaps li.plus .g-gap{color:var(--good)} .gaps li.minus .g-gap{color:var(--warn)}
+.gaps small{grid-column:1/-1;color:var(--muted);font-size:.82rem}
+.it-tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px} .it-tools input{flex:2 1 200px} .it-tools select{flex:1 1 160px}
+details.it summary{display:grid;grid-template-columns:1fr auto;gap:2px 10px;cursor:pointer;list-style:none;align-items:baseline}
+details.it summary::-webkit-details-marker{display:none}
+.it-name{font-weight:650} .it-mine{font-weight:700;font-variant-numeric:tabular-nums} .it-meta{grid-column:1/-1;color:var(--muted);font-size:.8rem}
+details.it[open] summary{margin-bottom:6px} .it-body:empty{display:none}
+.pk-count{margin:0;color:var(--muted);font-size:.9rem} .pk-auto summary{cursor:pointer;font-weight:600;padding:6px 0}
+.pk-auto .pk-item{margin-top:8px} .pk-item legend small{color:var(--warn);font-weight:600}
 small.miss,.pmiss{display:block;color:var(--warn);font-size:.82rem} .pmiss{margin-top:4px}
 small.code{display:block;color:var(--muted);font-size:.75rem;font-variant-numeric:tabular-nums}
-dialog#picker{width:min(640px,calc(100vw - 24px));max-height:calc(100vh - 32px);border:1px solid var(--line);border-radius:18px;padding:18px;
+dialog#picker[open]{display:flex;flex-direction:column}
+dialog#picker{width:min(640px,calc(100vw - 24px));max-height:calc(100dvh - 24px);border:1px solid var(--line);border-radius:18px;padding:18px;
   background:var(--card);color:var(--text);box-shadow:var(--shadow)}
 dialog#picker::backdrop{background:rgb(0 0 0/.45)}
 dialog#picker h2{margin:0 0 6px;font-size:1.2rem}
-.pk-body{max-height:calc(100vh - 260px);overflow:auto;display:grid;gap:12px;margin:10px 0}
+.pk-body{flex:1 1 auto;min-height:0;overflow:auto;display:grid;align-content:start;gap:12px;margin:10px 0}
+dialog#picker .actions{margin-top:10px;flex:none}
 .pk-item{border:1px solid var(--line);border-radius:14px;padding:8px 12px;margin:0}
 .pk-item legend{font-weight:700;padding:0 6px}
 .pk-opt{display:flex;gap:10px;align-items:flex-start;padding:8px 4px;border-bottom:1px solid var(--line);cursor:pointer}
@@ -276,7 +299,7 @@ SEARCH_JS = r'''<script>
       markers.set(a.si, m); pts.push([a.st.la, a.st.lo]);
     });
     MAP.fitBounds(pts, { padding: [28, 28], maxZoom: 15 });
-    $("out").querySelectorAll(".row[data-si]").forEach((row) => row.addEventListener("click", (e) => {
+    $("out").querySelectorAll("[data-si]").forEach((row) => row.addEventListener("click", (e) => {
       if (e.target.closest("a")) return;
       const m = markers.get(+row.dataset.si); if (!m) return;
       box.scrollIntoView({ behavior: "smooth", block: "center" }); MAP.setView(m.getLatLng(), Math.max(MAP.getZoom(), 14)); m.openPopup();
@@ -394,7 +417,9 @@ SEARCH_JS = r'''<script>
   const generic = (pi) => { const k = String(PRODUCTS[pi][0]); return k.includes(":") || k.startsWith("7290000"); };  // produce / deli codes
   const exclusive = (pi) => !(PRODUCTS[pi][2] === 1 && generic(pi)) && (CH(pi) < 2 || String(PRODUCTS[pi][0]).includes(":"));
   const codeLabel = (pi) => { const k = String(PRODUCTS[pi][0]); return k.includes(":") ? "קוד פנימי של הרשת" : "ברקוד " + k; };
-  let KEYIDX = null;
+  let KEYIDX = null, WIDX = null;
+  const withWord = (w) => WIDX.get(w.slice(0, 3)) || [];
+  const hasBoth = (a, b) => withWord(a).some((pi) => WORDS[pi].includes(a) && WORDS[pi].includes(b));
   const choiceKey = (it) => "choice:" + it.q.join(" ") + "|" + (it.pct ?? "") + "|" + (it.amt ?? "");
   const loadChoice = (it) => { try { const k = localStorage.getItem(choiceKey(it)); return k && KEYIDX.has(k) ? KEYIDX.get(k) : undefined; } catch { return undefined; } };
   const saveChoice = (it, pi) => { try { localStorage.setItem(choiceKey(it), PRODUCTS[pi][0]); } catch {} };
@@ -413,7 +438,7 @@ SEARCH_JS = r'''<script>
     }
     if (w.length >= 5 && !VOCAB.has(w)) for (let i = 2; i <= w.length - 2; i++) {  // written together: "קוקהקולה" -> "קוקה קולה"
       const a = w.slice(0, i), b = w.slice(i);
-      if (VOCAB.has(a) && VOCAB.has(b) && WORDS.some((ws) => ws.includes(a) && ws.includes(b))) return a + " " + b;
+      if (VOCAB.has(a) && VOCAB.has(b) && hasBoth(a, b)) return a + " " + b;
     }
     if (known(w)) return w;
     if (w.length >= 4) {
@@ -439,7 +464,7 @@ SEARCH_JS = r'''<script>
     for (let i = 0; i < raw.length - 1; i++) {
       const j = raw[i] + raw[i + 1];
       if (!VOCAB.has(j)) continue;
-      if (!WORDS.some((ws) => ws.includes(raw[i]) && ws.includes(raw[i + 1]))) raw.splice(i, 2, j);
+      if (!hasBoth(raw[i], raw[i + 1])) raw.splice(i, 2, j);
       else joined = [...raw.slice(0, i), j, ...raw.slice(i + 2)];  // both readings exist: try this one if needed
     }
     const fixed = raw.map(fixWord);
@@ -455,7 +480,8 @@ SEARCH_JS = r'''<script>
     const where = new Map();
     const wantV = VARIANT.test(item.text), varOk = (pi) => VARIANT.test(p[pi][1]) === wantV;
     const pctOk = (pi) => item.pct === null || item.pct === undefined || PCT[pi] === null || PCT[pi] === item.pct;  // "חלב 3%" is never 1% milk
-    for (let pi = 0; pi < p.length; pi++) if (item.q.every((q) => WORDS[pi].some((w) => wordOk(q, w))) && otherOk(pi) && pctOk(pi)) where.set(pi, []);
+    const seed = item.q.map(withWord).sort((x, y) => x.length - y.length)[0] || [];
+    for (const pi of seed) if (item.q.every((q) => WORDS[pi].some((w) => wordOk(q, w))) && otherOk(pi) && pctOk(pi)) where.set(pi, []);
     const known0 = REFS.get(item.q.join(" ") + "|" + (item.pct ?? ""));
     const known = known0 !== undefined && pctOk(known0) ? known0 : undefined;
     if (known !== undefined && !where.has(known)) where.set(known, []);
@@ -512,8 +538,9 @@ SEARCH_JS = r'''<script>
       if (x.sub && med && (x.price > 2 * med || x.price < med / 2.5)) picks[i] = null;
       else if (!x.sub && med && ex.length >= 3 && Math.abs(x.price - med) > 3 && (x.price > 4 * med || x.price < med / 4)) picks[i] = null; } });  // a typo price in one branch
     const cands = ranked.slice(0, 8);
+    const median = (pi) => { const v = where.get(pi).map((x) => x[1]).sort((x, y) => x - y); return v[Math.floor(v.length / 2)] || 0; };
     return { cands, ref, picks, units, weighted, known: known !== undefined && ref === known,
-      avail: new Map(cands.map((pi) => [pi, where.get(pi).length])) };
+      avail: new Map(cands.map((pi) => [pi, where.get(pi).length])), med: new Map(cands.map((pi) => [pi, median(pi)])) };
   }
 
   function render(items, home) {
@@ -541,9 +568,20 @@ SEARCH_JS = r'''<script>
     agg.sort((a, b) => (a.st.kind === "convenience") - (b.st.kind === "convenience") || b.found - a.found || a.eff - b.eff || a.total - b.total);
     LAST = { items, home };
     if (!agg.length) { $("out").innerHTML = `<div class=notice>לא נמצאו מוצרים כאלה בחנויות ברדיוס שנבחר. נסו רדיוס גדול יותר או מילים אחרות.</div>`; return; }
-    const w = agg[0], next = agg.find((a) => a !== w && a.found === w.found && a.st.kind !== "convenience");
+    // ---------- the cards: stores with (almost) all the items - up to 5% fewer than the best - compared on exactly the
+    // same items (the shared basket); the recommended store is the cheapest there (plus distance). Short list: all items.
+    const rankedAll = agg.filter((a) => a.st.kind !== "convenience");
+    const tol = Math.floor(nItems * 0.05);
+    const eligible = rankedAll.filter((a) => a.found >= maxFound - tol);
+    let cards = eligible.slice(0, 4);
+    if (cards.length < 2) cards = cards.concat(rankedAll.filter((a) => !cards.includes(a)).slice(0, 2 - cards.length));
+    const shared = items.map((_, ii) => ii).filter((ii) => cards.every((a) => items[ii].r.picks[a.si]));
+    cards.forEach((a) => { a.cmp = +shared.reduce((t, ii) => t + items[ii].r.picks[a.si].total, 0).toFixed(2); a.eff = +(a.cmp + a.trip).toFixed(2); a.ok = eligible.includes(a); });
+    cards.sort((a, b) => b.ok - a.ok || a.eff - b.eff || b.found - a.found);
+    const w = cards[0];
+    const sharedPartial = shared.length < Math.min(...cards.map((a) => a.found));
     // the cheapest by price alone, when distance changed the winner: say why
-    const cheapest = agg.filter((a) => a.found === w.found && a.st.kind !== "convenience").reduce((m, a) => (a.cmp < m.cmp ? a : m), w);
+    const cheapest = cards.filter((a) => a.ok).reduce((m, a) => (a.cmp < m.cmp ? a : m), w);
     const why = k && cheapest !== w && cheapest.cmp < w.cmp - 0.005
       ? `<div class=tradeoff>💡 הכי זול במחיר: <b>${esc(cheapest.st.name)}</b> - ${money(cheapest.cmp)}, ${cheapest.st.kind === "delivery" ? "במשלוח (+~₪" + DELIVERY_FEE + " דמי משלוח)" : cheapest.st.km.toFixed(1) + ' ק"מ'}.
          הוא זול רק ב-${money(w.cmp - cheapest.cmp)}${cheapest.st.kind === "delivery" || w.st.kind === "delivery" ? "" : ` אבל רחוק יותר ב-${(cheapest.st.km - w.st.km).toFixed(1)} ק"מ`},
@@ -551,47 +589,122 @@ SEARCH_JS = r'''<script>
     const medal = ["🥇", "🥈", "🥉"];
     const where = (st) => st.kind === "delivery" ? "🚚 משלוח עד הבית (יש לוודא שמגיעים לכתובת)" : `📍 ${st.approx ? "≈ " : ""}${st.km.toFixed(1)} ק"מ · ${esc(st.addr)}`;
     const old = [...new Set(S.map((st) => st.date))].sort();
-    const rows = agg.filter((a) => a.st.kind !== "convenience").map((a, i) => `<li class="row${a === w ? " best" : ""}" data-si="${a.si}" title="הצג במפה"><span class=rank aria-label="מקום ${i + 1}">${medal[i] || i + 1}</span>
-      <span class=who><b>${esc(a.st.name)}</b><small>${where(a.st)}${site(a.st)}</small>${a.missing.length ? `<small class=miss>חסר: ${esc(a.missing.slice(0, 3).join(", "))}${a.missing.length > 3 ? ` ועוד ${a.missing.length - 3}` : ""}</small>` : ""}</span>
-      <span class=price><b>${money(a.total)}</b><small class="${a.found === items.length ? "ok" : "partial"}">${a.found} מתוך ${items.length} מוצרים${a.subs ? ` · ${a.subs} תחליפים` : ""}</small>${partial && a.inC ? `<small>סל משותף: ${money(a.cmp)}</small>` : ""}</span></li>`).join("");
-    const prods = items.map((it, ii) => {
-      if (it.r.ref === null || it.r.ref === undefined) return `<li class=prod><div class=pname>${esc(it.text)}</div><div class=pcheap>לא נמצא בחנויות ברדיוס</div></li>`;
+    const ranked = agg.filter((a) => a.st.kind !== "convenience");
+    const missLine = (a) => a.missing.length ? `<small class=miss>חסר: ${esc(a.missing.slice(0, 3).join(", "))}${a.missing.length > 3 ? ` ועוד ${a.missing.length - 3}` : ""}</small>` : "";
+
+    // ---------- 1. summary cards: the recommended store and the next ones ----------
+    const priciest = cards.length > 1 ? cards.reduce((m, a) => (a.cmp > m.cmp ? a : m), cards[0]) : null;
+    const card = (a, i) => {
+      const saving = priciest && priciest !== a ? +(priciest.cmp - a.cmp).toFixed(2) : 0;
+      const big = sharedPartial ? a.cmp : a.total;
+      return `<article class="card${a === w ? " best" : ""}" data-si="${a.si}" title="הצג במפה">
+        <div class=card-top>${a === w ? `<span class=hero-tag>${k ? "🏆 מומלץ (מחיר + מרחק)" : "🏆 מומלץ - הכי זול"}</span>` : `<span class=card-rank aria-label="מקום ${i + 1}">${medal[i] || i + 1}</span>`}</div>
+        <div class=card-name>${esc(a.st.name)}</div>
+        <div class=card-where>${where(a.st)}${site(a.st)}</div>
+        <div class=card-total>${money(big)}</div>
+        <div class=card-sub>${sharedPartial ? `על הסל המשותף (${shared.length} מוצרים שיש בכל החנויות כאן) · סה"כ מלא ${money(a.total)}` : `סה"כ לסל`}</div>
+        <div class=chips><span class="chip ${a.found === nItems ? "ok" : "warnc"}">${a.found === nItems ? "✔" : "⚠"} ${a.found} מתוך ${nItems} מוצרים</span>
+          ${a.subs ? `<span class=chip>↺ ${a.subs} תחליפים</span>` : ""}
+          ${saving > 0.005 ? `<span class="chip good">חוסך ${money(saving)} לעומת היקרה מביניהן (${esc(priciest.st.name)})</span>` : ""}
+          ${k && a.trip ? `<span class=chip>${a.st.kind === "delivery" ? `+~₪${DELIVERY_FEE} דמי משלוח משוערים` : `מרחק: +${money(a.trip)}`} = ${money(a.eff)}</span>` : ""}</div>
+        ${missLine(a)}${a === w ? why : ""}</article>`;
+    };
+
+    // ---------- 2. where the savings come from: the items that make the gap ----------
+    const alts = cards.filter((a) => a !== w);
+    const gaps = items.map((it, ii) => {
+      const mine = it.r.picks[w.si]; if (!mine) return null;
+      const others = alts.map((a) => it.r.picks[a.si]).filter(Boolean).map((x) => x.total);
+      if (!others.length) return null;
+      const gap = others.reduce((t, v) => t + (v - mine.total), 0) / others.length;
+      return { ii, it, gap: +gap.toFixed(2), mine: mine.total, lo: Math.min(...others), hi: Math.max(...others) };
+    }).filter((g) => g && Math.abs(g.gap) >= 0.05).sort((a, b) => Math.abs(b.gap) - Math.abs(a.gap));
+    const topGaps = gaps.slice(0, Math.min(10, Math.max(5, gaps.filter((g) => Math.abs(g.gap) >= 1).length)));
+    const gapSum = gaps.reduce((t, g) => t + g.gap, 0), topSum = topGaps.reduce((t, g) => t + g.gap, 0);
+    const savings = topGaps.length && alts.length ? `<section class=savings aria-labelledby=sv-title><h3 id=sv-title>💰 מאיפה החיסכון</h3>
+      <p class=fine style="margin-top:-6px">המוצרים שעושים את ההבדל בין ${esc(w.st.name)} לבין ${alts.length === 1 ? esc(alts[0].st.name) : `${alts.length} החנויות הבאות (בממוצע)`}${gaps.length > topGaps.length ? ` · ${topGaps.length} המשמעותיים מתוך ${gaps.length}` : ""}:</p>
+      <ol class=gaps>${topGaps.map((g) => `<li class="${g.gap > 0 ? "plus" : "minus"}"><span class=g-name>${esc(g.it.text)}</span>
+        <span class=g-gap>${g.gap > 0 ? `זול יותר ב-${money(g.gap)}` : `יקר יותר ב-${money(-g.gap)}`}</span>
+        <small>כאן ${money(g.mine)} · אצל האחרות ${g.lo === g.hi ? money(g.lo) : `${money(g.lo)}-${money(g.hi)}`}</small></li>`).join("")}</ol>
+      <p class=fine>${topSum > 0 ? `המוצרים האלה אחראים ל-${money(topSum)} מתוך ${money(gapSum)} של הפער.` : ""}</p></section>` : "";
+
+    // ---------- 4. all stores (collapsed) ----------
+    const rows = ranked.map((a, i) => `<li class="row${a === w ? " best" : ""}" data-si="${a.si}" title="הצג במפה"><span class=rank aria-label="מקום ${i + 1}">${medal[i] || i + 1}</span>
+      <span class=who><b>${esc(a.st.name)}</b><small>${where(a.st)}${site(a.st)}</small>${missLine(a)}</span>
+      <span class=price><b>${money(a.total)}</b><small class="${a.found === nItems ? "ok" : "partial"}">${a.found} מתוך ${nItems} מוצרים${a.subs ? ` · ${a.subs} תחליפים` : ""}</small></span></li>`).join("");
+
+    // ---------- 5. every item: a summary line; the per-store detail is built when opened ----------
+    const itemInfo = items.map((it, ii) => {
+      const mine = it.r.picks[w.si];
+      const all = it.r.picks.map((x, si) => (x ? { ...x, si } : null)).filter(Boolean);
+      const low = all.length ? all.reduce((m, x) => (x.total < m.total ? x : m), all[0]) : null;
+      const gap = gaps.find((g) => g.ii === ii);
+      return { ii, it, mine, low, n: all.filter((x) => S[x.si].kind !== "convenience").length, gap: gap ? gap.gap : 0 };
+    });
+    const nPhys = S.filter((x) => x.kind !== "convenience").length;
+    const itemRow = (f) => `<li class=prod data-i="${f.ii}" data-name="${esc(N(f.it.text))}"><details class=it><summary>
+      <span class=it-name>${esc(f.it.text)}${f.it.r.weighted ? ` <small class=muted>(${f.it.r.units} ק"ג)</small>` : f.it.r.units !== 1 && f.it.r.units ? ` <small class=muted>(${f.it.r.units} יח')</small>` : ""}${f.it.auto ? ` <small class=muted>· נבחר אוטומטית</small>` : ""}</span>
+      <span class=it-mine>${f.mine ? money(f.mine.total) : `<i class=miss>חסר</i>`}</span>
+      <small class=it-meta>${f.it.r.ref == null ? "לא נמצא בחנויות ברדיוס" : `${f.low ? `הכי זול ${money(f.low.total)} (${esc(S[f.low.si].name)})` : ""} · ב-${f.n} מתוך ${nPhys} חנויות`}</small></summary><div class=it-body></div></details></li>`;
+    const itemBody = (it, ii) => {
+      if (it.r.ref === null || it.r.ref === undefined) return `<div class=pcheap>לא נמצא בחנויות ברדיוס</div>`;
       const opts = it.r.cands.map((pi) => `<option value="${pi}"${pi === it.r.ref ? " selected" : ""}>${esc(PRODUCTS[pi][1])}</option>`).join("");
-      const lines = it.r.picks.map((x, si) => x ? { ...x, si } : null).filter(Boolean).sort((a, b) => a.total - b.total)
-        .map((x, k) => `<div class="pline${k === 0 ? " cheap" : ""}"><span>${esc(S[x.si].name)} · ${esc(PRODUCTS[x.pi][1])}${x.sub ? " <i>תחליף</i>" : ""}<small class=code>${codeLabel(x.pi)}</small></span><b>${money(x.total)}</b></div>`);
-      const miss = lead.filter((a) => !it.r.picks[a.si]).map((a) => a.st.name);
-      const shown = lines.slice(0, 4).join(""), rest = lines.slice(4).join("");
-      return `<li class=prod><div class=pname>${esc(it.text)}${it.r.weighted ? ` <small class=muted>(${it.r.units} ק"ג)</small>` : it.r.units !== 1 ? ` <small class=muted>(${it.r.units} יח')</small>` : ""}</div>
-        <label class=refsel>מוצר להשוואה: <select data-i="${ii}">${opts}</select></label>
-        <small class=code>${codeLabel(it.r.ref)} · נמכר ב-${CH(it.r.ref)} ${CH(it.r.ref) === 1 ? "רשת" : "רשתות"}</small>${shown}
+      const lines = it.r.picks.map((x, si) => (x ? { ...x, si } : null)).filter(Boolean).sort((a, b) => a.total - b.total)
+        .map((x, j) => `<div class="pline${j === 0 ? " cheap" : ""}"><span>${esc(S[x.si].name)} · ${esc(PRODUCTS[x.pi][1])}${x.sub ? " <i>תחליף</i>" : ""}<small class=code>${codeLabel(x.pi)}</small></span><b>${money(x.total)}</b></div>`);
+      const miss = cards.filter((a) => !it.r.picks[a.si]).map((a) => a.st.name);
+      return `<label class=refsel>מוצר להשוואה: <select data-i="${ii}">${opts}</select></label>
+        <small class=code>${codeLabel(it.r.ref)} · נמכר ב-${CH(it.r.ref)} ${CH(it.r.ref) === 1 ? "רשת" : "רשתות"}</small>${lines.slice(0, 4).join("")}
         ${miss.length ? `<div class=pmiss>חסר ב: ${esc(miss.slice(0, 5).join(", "))}${miss.length > 5 ? ` ועוד ${miss.length - 5}` : ""}</div>` : ""}
-        ${rest ? `<details class=all><summary>עוד ${lines.length - 4} חנויות</summary>${rest}</details>` : ""}</li>`;
-    }).join("");
+        ${lines.length > 4 ? `<details class=all><summary>עוד ${lines.length - 4} חנויות</summary>${lines.slice(4).join("")}</details>` : ""}`;
+    };
+    const autoN = items.filter((it) => it.auto).length;
+
     $("out").innerHTML = `
       ${S.some((x) => x.kind !== "delivery") ? "" : `<div class=notice>אין סניפים ברדיוס שנבחר - מוצגים רק שירותי משלוחים. אפשר להגדיל את הרדיוס.</div>`}
-      <p class=meta>📍 ${esc(home.label)} · ${S.filter((x) => x.kind !== "delivery").length} סניפים ברדיוס · מחירים מ-${esc(old.map((d) => d.split("-").reverse().slice(0, 2).join(".")).join(", "))}</p>
-      <div class=hero><div class=hero-tag>${k ? "🏆 הכי משתלם (מחיר + מרחק)" : "🏆 הסל הכי זול"}</div><div class=hero-store>${esc(w.st.name)}</div>
-        <div class=hero-where>${where(w.st)}${site(w.st)}</div><div class=hero-total>${money(w.total)}</div>
-        <div class=chips><span class=chip>✔ ${w.found} מתוך ${items.length} מוצרים</span>${w.subs ? `<span class=chip>↺ ${w.subs} תחליפים</span>` : ""}
-        ${partial ? `<span class=chip>השוואה על ${common.length} המוצרים שיש בכל החנויות המובילות: ${money(w.cmp)}</span>` : ""}
-        ${!k && next && next.cmp - w.cmp > 0.005 ? `<span class="chip good">חוסך ${money(next.cmp - w.cmp)} לעומת ${esc(next.st.name)}</span>` : ""}
-        ${k && w.trip ? `<span class=chip>${w.st.kind === "delivery" ? `+~₪${DELIVERY_FEE} דמי משלוח משוערים` : `מרחק: +${money(w.trip)}`} = ${money(w.eff)}</span>` : ""}</div>${why}</div>
+      <p class=meta>📍 ${esc(home.label)} · ${S.filter((x) => x.kind !== "delivery").length} סניפים ברדיוס · ${nItems} מוצרים · מחירים מ-${esc(old.map((d) => d.split("-").reverse().slice(0, 2).join(".")).join(", "))}</p>
+      <section class=cards aria-label="סיכום החנויות המובילות">${cards.map(card).join("")}</section>
+      ${sharedPartial ? `<p class=fine>לחנויות כאן חסרים מוצרים שונים, ולכן הן מושוות על ${shared.length} המוצרים שיש בכולן (הסל המשותף). הסכום המלא מופיע מתחת לכל מחיר.</p>` : ""}
+      ${savings}
       <div id=map role=region aria-label="מפת החנויות: הבית והחנויות לפי המקום בדירוג"></div>
-      <h3>דירוג החנויות</h3>
-      ${k ? `<p class=fine style="margin-top:-6px">מדורג לפי סכום הסל + ₪${k} לכל ק"מ מהבית (בקו אוויר), מבין החנויות עם הכי הרבה מוצרים. לחיצה על חנות מראה אותה במפה.</p>` : `<p class=fine style="margin-top:-6px">לחיצה על חנות מראה אותה במפה.</p>`}
-      <ol class=ranking>${rows}</ol>
+      <details class=more><summary>🏪 דירוג כל החנויות (${ranked.length})</summary>
+        ${k ? `<p class=fine>מדורג לפי סכום הסל + ₪${k} לכל ק"מ מהבית (בקו אוויר), מבין החנויות עם הכי הרבה מוצרים. לחיצה על חנות מראה אותה במפה.</p>` : `<p class=fine>לחיצה על חנות מראה אותה במפה.</p>`}
+        <ol class=ranking>${rows}</ol></details>
+      <details class=more id=allitems><summary>📋 הצג את כל המוצרים (${nItems})</summary>
+        ${autoN ? `<p class=fine>${autoN} מוצרים נבחרו אוטומטית (האפשרויות היו כמעט זהות במחיר ובגודל) - אפשר לשנות בפירוט של כל מוצר.</p>` : ""}
+        <div class=it-tools><label class=sr-only for=it-search>חיפוש מוצר</label><input id=it-search type=search placeholder="חיפוש מוצר ברשימה">
+          <label class=sr-only for=it-sort>מיון</label><select id=it-sort><option value=list>לפי הסדר ברשימה</option><option value=gap>לפי ההשפעה על החיסכון</option>
+          <option value=name>לפי שם</option><option value=price>לפי המחיר בחנות המומלצת</option><option value=missing>חסרים קודם</option></select></div>
+        <p class=fine style="margin:6px 0">המחיר בכל שורה: ב-${esc(w.st.name)}. פתחו שורה כדי לראות כל חנות, ברקוד, ולהחליף את המוצר להשוואה.</p>
+        <ul class=products id=itlist>${itemInfo.map(itemRow).join("")}</ul></details>
       <div class=downloads><button type=button class="btn small" id=xls>⬇ הורדה לאקסל</button></div>
-      <details class=more open><summary>פירוט לפי מוצר (אפשר להחליף את המוצר להשוואה)</summary><ul class=products>${prods}</ul></details>
-      <p class=fine>ההתאמה לפי שם המוצר והברקוד (מוצרים שחופשו באפליקציה - בדיוק כמו באפליקציה); "תחליף" = החנות לא מוכרת את אותו מוצר. ירקות בלי ק"ג נספרים כ-150 גרם ליחידה. מרחקים בקו אוויר.</p>`;
+      <p class=fine>ההתאמה לפי ברקוד; "תחליף" = החנות לא מוכרת את אותו מוצר. ירקות בלי ק"ג נספרים כ-150 גרם ליחידה. מרחקים בקו אוויר.</p>`;
     $("xls").addEventListener("click", () => download(agg, items, home));
-    drawMap(home, agg.filter((a) => a.st.kind !== "convenience"), w);
-    $("out").querySelectorAll("select[data-i]").forEach((sel) => sel.addEventListener("change", () => {
-      const cur = {}; $("out").querySelectorAll("select[data-i]").forEach((x) => { cur[+x.dataset.i] = +x.value; });
-      saveChoice(items[+sel.dataset.i], +sel.value);
-      const box = $("out").querySelector(".notice"); const keep = box ? box.outerHTML : "";
-      render(items.map((it, i) => ({ ...it, r: solve(it, cur[i]) })), home);
-      if (keep) $("out").insertAdjacentHTML("afterbegin", keep);
-    }));
+    drawMap(home, ranked, w);
+    // the per-store detail of an item: built on first open (a 100-item list stays light)
+    const list = $("itlist");
+    list.addEventListener("toggle", (e) => {
+      const d = e.target; if (!d.classList || !d.classList.contains("it") || !d.open) return;
+      const body = d.querySelector(".it-body"); if (body.dataset.done) return;
+      const ii = +d.closest(".prod").dataset.i; body.innerHTML = itemBody(items[ii], ii); body.dataset.done = "1";
+      const sel = body.querySelector("select[data-i]");
+      if (sel) sel.addEventListener("change", () => {
+        saveChoice(items[ii], +sel.value);
+        const box = $("out").querySelector(".notice"); const keep = box ? box.outerHTML : "";
+        render(items.map((it, i) => (i === ii ? { ...it, auto: false, r: solve(it, +sel.value) } : it)), home);
+        if (keep) $("out").insertAdjacentHTML("afterbegin", keep);
+        const again = $("itlist").querySelector(`.prod[data-i="${ii}"] details`); if (again) { $("allitems").open = true; again.open = true; again.scrollIntoView({ block: "center" }); }
+      });
+    }, true);
+    const order = { list: (f) => f.ii, gap: (f) => -Math.abs(f.gap), name: (f) => f.it.text, price: (f) => (f.mine ? -f.mine.total : 1), missing: (f) => (f.mine ? 1 : 0) };
+    $("it-sort").addEventListener("change", () => {
+      const key = order[$("it-sort").value];
+      const sorted = [...itemInfo].sort((a, b) => { const x = key(a), y = key(b); return typeof x === "string" ? x.localeCompare(y, "he") : x - y || a.ii - b.ii; });
+      sorted.forEach((f) => list.appendChild(list.querySelector(`.prod[data-i="${f.ii}"]`)));
+    });
+    $("it-search").addEventListener("input", () => {
+      const q = N($("it-search").value);
+      list.querySelectorAll(".prod").forEach((li) => { li.hidden = !!q && !li.dataset.name.includes(q); });
+    });
   }
 
   // Excel: a CSV file (UTF-8 with BOM, so Excel shows Hebrew) - the store ranking and every product line
@@ -610,21 +723,29 @@ SEARCH_JS = r'''<script>
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }
 
-  function askPicker(list) {
+  function askPicker(real, auto) {
     return new Promise((done) => {
-      const dlg = $("picker");
-      const sz = (pi) => { const a = amount(PRODUCTS[pi][1]); return a ? (a >= 1000 ? `${a / 1000} ${/ל|מל/.test(PRODUCTS[pi][1]) ? "ליטר" : 'ק"ג'}` : `${a} גרם/מ"ל`) : ""; };
-      dlg.querySelector(".pk-body").innerHTML = list.map((it, li) => `<fieldset class=pk-item><legend>${esc(it.text)}</legend>
-        ${it.r.cands.slice(0, 6).map((pi, k) => `<label class=pk-opt><input type=radio name=pk${li} value=${pi}${k === 0 ? " checked" : ""}>
-          <span><b>${esc(PRODUCTS[pi][1])}</b><small>${[PRODUCTS[pi][4], sz(pi)].filter(Boolean).map(esc).join(" · ")}${PRODUCTS[pi][4] || sz(pi) ? " · " : ""}נמכר ב-${CH(pi)} ${CH(pi) === 1 ? "רשת" : "רשתות"} · ב-${it.r.avail.get(pi) || 0} סניפים באזור${exclusive(pi) ? " · <i>מוצר של רשת אחת</i>" : ""}</small></span></label>`).join("")}</fieldset>`).join("");
-      const finish = (ok) => {
+      const dlg = $("picker"), many = real.length + auto.length > 15;
+      const sz = (pi) => { const v = amount(PRODUCTS[pi][1]); return v ? (v >= 1000 ? `${v / 1000} ${/ליטר|ל'|מ"?ל|מל/.test(PRODUCTS[pi][1]) ? "ליטר" : 'ק"ג'}` : `${v} גרם/מ"ל`) : ""; };
+      const group = (it, li) => `<fieldset class=pk-item><legend>${esc(it.text)}${it.spread > 0.15 ? ` <small>· הפרש מחיר עד ${Math.round(it.spread * 100)}%</small>` : ""}</legend>
+        ${it.r.cands.slice(0, many ? 4 : 6).map((pi, j) => `<label class=pk-opt><input type=radio name=pk${li} value=${pi}${j === 0 ? " checked" : ""} data-default="${j === 0 ? 1 : 0}">
+          <span><b>${esc(PRODUCTS[pi][1])}</b><small>${[PRODUCTS[pi][4], sz(pi)].filter(Boolean).map(esc).join(" · ")}${PRODUCTS[pi][4] || sz(pi) ? " · " : ""}${it.r.med.get(pi) ? `בערך ${money(it.r.med.get(pi))} · ` : ""}נמכר ב-${CH(pi)} ${CH(pi) === 1 ? "רשת" : "רשתות"} · ב-${it.r.avail.get(pi) || 0} סניפים באזור${exclusive(pi) ? " · <i>מוצר של רשת אחת</i>" : ""}</small></span></label>`).join("")}</fieldset>`;
+      const all = [...real, ...auto];
+      dlg.querySelector(".pk-count").textContent = `${real.length} ${real.length === 1 ? "שורה" : "שורות"} לבחירה${auto.length ? ` · ${auto.length} נבחרו אוטומטית` : ""}`;
+      dlg.querySelector(".pk-body").innerHTML = real.map((it, li) => group(it, li)).join("")
+        + (auto.length ? `<details class=pk-auto><summary>נבחרו אוטומטית (${auto.length}) - האפשרויות כמעט זהות במחיר ובגודל. לבדיקה</summary>${auto.map((it, j) => group(it, real.length + j)).join("")}</details>` : "");
+      const finish = (ok, defaults) => {
         if (dlg.open) dlg.close();
         if (!ok) return done(null);
         const m = new Map(), keep = $("pk-save").checked;
-        list.forEach((it, li) => { const v = +dlg.querySelector(`input[name=pk${li}]:checked`).value; m.set(it, v); if (keep) saveChoice(it, v); });
+        all.forEach((it, li) => {
+          const inp = dlg.querySelector(defaults ? `input[name=pk${li}][data-default="1"]` : `input[name=pk${li}]:checked`);
+          const v = +inp.value; m.set(it, v); if (keep && real.includes(it)) saveChoice(it, v);
+        });
         done(m);
       };
-      $("pk-ok").onclick = () => finish(true);
+      $("pk-ok").onclick = () => finish(true, false);
+      $("pk-all").onclick = () => finish(true, true);
       $("pk-cancel").onclick = () => finish(false);
       dlg.oncancel = (e) => { e.preventDefault(); finish(false); };
       dlg.showModal();
@@ -644,6 +765,9 @@ SEARCH_JS = r'''<script>
       WORDS = PRODUCTS.map((x) => N(prep(x[1]).replace(/\d+(?:\.\d+)?%/g, " ")).split(" "));
       PCT = PRODUCTS.map((x) => pct(x[1]));
       KEYIDX = new Map(PRODUCTS.map((x, i) => [x[0], i]));
+      // word index: the first 3 letters of each product word -> products (a 150-line list no longer scans 130k products per line)
+      WIDX = new Map();
+      WORDS.forEach((ws, pi) => ws.forEach((w) => { if (w.length < 2) return; const k = w.slice(0, 3); let a = WIDX.get(k); if (!a) WIDX.set(k, (a = [])); if (a[a.length - 1] !== pi) a.push(pi); }));
       Object.entries(await get("data/refs.json")).forEach(([k, v]) => {
         const pk = pct(k), words = N(prep(k).replace(/\d+(?:\.\d+)?%/g, " ")).split(" ").filter((w) => w.length > 1 && !/^\d+$/.test(w) && !UNITW.test(w));
         REFS.set(words.join(" ") + "|" + (pk ?? ""), v);
@@ -664,11 +788,25 @@ SEARCH_JS = r'''<script>
     let solved = good.map((it) => { const c = loadChoice(it); return { ...it, r: solve(it, c), chosen: c !== undefined }; });
     // several different products for a line (and no earlier choice): ask, don't guess
     const ask = solved.filter((it) => !it.chosen && !it.r.known && it.r.ref != null && !it.r.weighted && it.r.cands.length > 1);
-    if (ask.length) {
-      const chosen = await askPicker(ask);
-      if (!chosen) { $("out").innerHTML = ""; return; }
-      solved = solved.map((it) => (chosen.has(it) ? { ...it, r: solve(it, chosen.get(it)) } : it));
+    // rows whose options really differ (price spread > 15% or different sizes) are asked, the biggest difference first;
+    // near-identical ones are taken with the suggestion and listed (collapsed) for review
+    ask.forEach((it) => {
+      const c = it.r.cands.slice(0, 6), m = c.map((pi) => it.r.med.get(pi)).filter((v) => v > 0);
+      const sizes = new Set(c.map((pi) => amount(PRODUCTS[pi][1])).filter(Boolean));
+      it.spread = m.length > 1 ? (Math.max(...m) - Math.min(...m)) / Math.min(...m) : 0;
+      it.meaningful = it.spread > 0.15 || sizes.size > 1;
+    });
+    const real = ask.filter((it) => it.meaningful).sort((x, y) => y.spread - x.spread), auto = ask.filter((it) => !it.meaningful);
+    let picked = new Map(auto.map((it) => [it, it.r.ref]));
+    if (real.length) {
+      picked = await askPicker(real, auto);
+      if (!picked) { $("out").innerHTML = ""; return; }
     }
+    solved = solved.map((it) => {
+      if (!picked.has(it)) return it;
+      const v = picked.get(it), isAuto = auto.includes(it) && v === it.r.ref;
+      return { ...it, auto: isAuto, r: v === it.r.ref ? it.r : solve(it, v) };
+    });
     render(solved, home);
     if (wrongBox) $("out").insertAdjacentHTML("afterbegin", wrongBox);
   }
@@ -784,9 +922,10 @@ def render(jobs, titles, stamp, notice=""):
   <dialog id=picker aria-labelledby=pk-title>
     <h2 id=pk-title>התכוונת ל...?</h2>
     <p class=hint>לכמה שורות מתאימים כמה מוצרים שונים. בחרו את המוצר שהתכוונתם אליו (מסומן מראש: הנמכר בהכי הרבה רשתות).</p>
+    <p class=pk-count></p>
     <div class=pk-body></div>
     <label class=pk-save><input type=checkbox id=pk-save checked> לזכור את הבחירות בטלפון הזה</label>
-    <div class=actions><button id=pk-ok class="btn primary" type=button>השוו מחירים</button><button id=pk-cancel class=btn type=button>ביטול</button></div>
+    <div class=actions><button id=pk-all class="btn primary" type=button>קבל את כל ההצעות</button><button id=pk-ok class=btn type=button>השוו עם הבחירות שלי</button><button id=pk-cancel class=btn type=button>ביטול</button></div>
   </dialog>
 </section>
 <details class="list how"><summary>ℹ️ איך ההשוואה עובדת</summary><ul>
