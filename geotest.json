@@ -1,0 +1,227 @@
+{
+ "where": "GitHub Actions (Linux, X64) · US Virginia · AS8075 Microsoft Corporation",
+ "rows": [
+  {
+   "chain": "shufersal",
+   "portal": "Shufersal",
+   "list": true,
+   "stores": 418,
+   "download": true,
+   "items": 4748,
+   "error": "",
+   "seconds": 1.6,
+   "file": "PriceFull7290027600007-001-756-20261129-030000.gz"
+  },
+  {
+   "chain": "carrefour",
+   "portal": "Carrefour",
+   "list": false,
+   "stores": null,
+   "download": false,
+   "items": null,
+   "error": "stores: ConnectTimeout: HTTPSConnectionPool(host='prices.carrefour.co.il', port=443): Max retries exceeded with url: / (Caused by Conn | pricefull: ConnectTimeout: HTTPSConnectionPool(host='prices.carrefour.co.il', port=443): Max retries exceeded with url: / (Caused by Conn",
+   "seconds": 120.3
+  },
+  {
+   "chain": "RamiLevi",
+   "portal": "publishedprices",
+   "list": true,
+   "stores": 99,
+   "download": true,
+   "items": 11512,
+   "error": "",
+   "seconds": 4.8,
+   "file": "PriceFull7290058140886-001-002-20261130-001005.gz"
+  },
+  {
+   "chain": "osherad",
+   "portal": "publishedprices",
+   "list": true,
+   "stores": 24,
+   "download": false,
+   "items": null,
+   "error": "pricefull: RuntimeError: no PriceFull file published (closed / Shabbat?)",
+   "seconds": 3.7
+  },
+  {
+   "chain": "yohananof",
+   "portal": "publishedprices",
+   "list": true,
+   "stores": 51,
+   "download": true,
+   "items": 10746,
+   "error": "",
+   "seconds": 4.8,
+   "file": "PriceFull7290803800003-000-001-20261130-004032.gz"
+  },
+  {
+   "chain": "TivTaam",
+   "portal": "publishedprices",
+   "list": true,
+   "stores": 54,
+   "download": true,
+   "items": 21628,
+   "error": "",
+   "seconds": 4.9,
+   "file": "PriceFull7290873255550-000-002-20261130-004004.gz"
+  },
+  {
+   "chain": "Keshet",
+   "portal": "publishedprices",
+   "list": true,
+   "stores": 28,
+   "download": true,
+   "items": 17966,
+   "error": "",
+   "seconds": 5.4,
+   "file": "PriceFull7290785400000-001-014-20261130-001016.gz"
+  },
+  {
+   "chain": "doralon",
+   "portal": "publishedprices",
+   "list": true,
+   "stores": 157,
+   "download": true,
+   "items": 4148,
+   "error": "",
+   "seconds": 5.4,
+   "file": "PriceFull7290492000005-001-501-20261130-000517.gz"
+  },
+  {
+   "chain": "freshmarket",
+   "portal": "publishedprices",
+   "list": true,
+   "stores": 73,
+   "download": true,
+   "items": 10863,
+   "error": "",
+   "seconds": 4.5,
+   "file": "PriceFull7290876100000-001-002-20261130-001003.gz"
+  },
+  {
+   "chain": "Stop_Market",
+   "portal": "publishedprices",
+   "list": true,
+   "stores": 11,
+   "download": true,
+   "items": 15251,
+   "error": "",
+   "seconds": 5.4,
+   "file": "PriceFull7290639000004-001-002-20261130-010017.gz"
+  },
+  {
+   "chain": "victory",
+   "portal": "laib",
+   "list": false,
+   "stores": null,
+   "download": false,
+   "items": null,
+   "error": "stores: ConnectTimeout: HTTPSConnectionPool(host='laibcatalog.co.il', port=443): Max retries exceeded with url: /webapi/api/getfiles?e | pricefull: ConnectTimeout: HTTPSConnectionPool(host='laibcatalog.co.il', port=443): Max retries exceeded with url: /webapi/api/getfiles?e",
+   "seconds": 240.5
+  },
+  {
+   "chain": "mahsaniashuk",
+   "portal": "laib",
+   "list": false,
+   "stores": null,
+   "download": false,
+   "items": null,
+   "error": "stores: ConnectTimeout: HTTPSConnectionPool(host='laibcatalog.co.il', port=443): Max retries exceeded with url: /webapi/api/getfiles?e | pricefull: ConnectTimeout: HTTPSConnectionPool(host='laibcatalog.co.il', port=443): Max retries exceeded with url: /webapi/api/getfiles?e",
+   "seconds": 240.6
+  },
+  {
+   "chain": "hazihinam",
+   "portal": "hazi",
+   "list": false,
+   "stores": null,
+   "download": false,
+   "items": null,
+   "error": "stores: HTTPError: 403 Client Error: Forbidden for url: https://shop.hazi-hinam.co.il/Prices?d=2026-11-29&t=3&f=null&p=1 | pricefull: HTTPError: 403 Client Error: Forbidden for url: https://shop.hazi-hinam.co.il/Prices?d=2026-11-29&t=1&f=null&p=1",
+   "seconds": 0.1
+  },
+  {
+   "chain": "superyuda",
+   "portal": "publishedprices (password)",
+   "list": true,
+   "stores": 26,
+   "download": true,
+   "items": 5701,
+   "error": "",
+   "seconds": 2.5,
+   "file": "PriceFull7290058177776-001-201-20261130-010018.gz"
+  },
+  {
+   "chain": "yellow",
+   "portal": "publishedprices (password)",
+   "list": true,
+   "stores": 242,
+   "download": true,
+   "items": 498,
+   "error": "",
+   "seconds": 2.3,
+   "file": "PriceFull7290644700005-001-100-20261130-001002.gz"
+  },
+  {
+   "chain": "shukhair",
+   "portal": "bina",
+   "list": true,
+   "stores": 26,
+   "download": true,
+   "items": 6388,
+   "error": "",
+   "seconds": 2.2,
+   "file": "PriceFull7290058148776-000-004-20261129-050311.GZ"
+  },
+  {
+   "chain": "kingstore",
+   "portal": "bina",
+   "list": true,
+   "stores": 29,
+   "download": true,
+   "items": 7247,
+   "error": "",
+   "seconds": 2.5,
+   "file": "PriceFull7290058108879-000-001-20261129-040535.GZ"
+  },
+  {
+   "chain": "supersapir",
+   "portal": "bina",
+   "list": true,
+   "stores": 77,
+   "download": true,
+   "items": 5798,
+   "error": "",
+   "seconds": 2.0,
+   "file": "PriceFull7290058156016-001-013-20261129-052841.GZ"
+  },
+  {
+   "chain": "zolvebegadol",
+   "portal": "bina",
+   "list": true,
+   "stores": 35,
+   "download": true,
+   "items": 3126,
+   "error": "",
+   "seconds": 1.8,
+   "file": "PriceFull7290058173198-000-003-20261129-040342.GZ"
+  }
+ ],
+ "other": [
+  {
+   "source": "data.gov.il (localities, streets, controlled prices)",
+   "ok": true,
+   "error": ""
+  },
+  {
+   "source": "Nominatim (geocoding new branches)",
+   "ok": true,
+   "error": ""
+  },
+  {
+   "source": "GitHub API",
+   "ok": true,
+   "error": ""
+  }
+ ],
+ "markdown": "## Geo-test from GitHub Actions (Linux, X64) · US Virginia · AS8075 Microsoft Corporation (2026-11-29 23:40 UTC)\n\n| chain | portal | list OK | download OK | stores | items parsed | error |\n|---|---|---|---|---|---|---|\n| shufersal | Shufersal | ✅ | ✅ | 418 | 4748 |  |\n| carrefour | Carrefour | ❌ | ❌ | - | - | stores: ConnectTimeout: HTTPSConnectionPool(host='prices.carrefour.co.il', port=443): Max retries exceeded with url: / (Caused by Conn | pricefull: ConnectTimeo |\n| RamiLevi | publishedprices | ✅ | ✅ | 99 | 11512 |  |\n| osherad | publishedprices | ✅ | ❌ | 24 | - | pricefull: RuntimeError: no PriceFull file published (closed / Shabbat?) |\n| yohananof | publishedprices | ✅ | ✅ | 51 | 10746 |  |\n| TivTaam | publishedprices | ✅ | ✅ | 54 | 21628 |  |\n| Keshet | publishedprices | ✅ | ✅ | 28 | 17966 |  |\n| doralon | publishedprices | ✅ | ✅ | 157 | 4148 |  |\n| freshmarket | publishedprices | ✅ | ✅ | 73 | 10863 |  |\n| Stop_Market | publishedprices | ✅ | ✅ | 11 | 15251 |  |\n| victory | laib | ❌ | ❌ | - | - | stores: ConnectTimeout: HTTPSConnectionPool(host='laibcatalog.co.il', port=443): Max retries exceeded with url: /webapi/api/getfiles?e | pricefull: ConnectTimeo |\n| mahsaniashuk | laib | ❌ | ❌ | - | - | stores: ConnectTimeout: HTTPSConnectionPool(host='laibcatalog.co.il', port=443): Max retries exceeded with url: /webapi/api/getfiles?e | pricefull: ConnectTimeo |\n| hazihinam | hazi | ❌ | ❌ | - | - | stores: HTTPError: 403 Client Error: Forbidden for url: https://shop.hazi-hinam.co.il/Prices?d=2026-11-29&t=3&f=null&p=1 | pricefull: HTTPError: 403 Client Erro |\n| superyuda | publishedprices (password) | ✅ | ✅ | 26 | 5701 |  |\n| yellow | publishedprices (password) | ✅ | ✅ | 242 | 498 |  |\n| shukhair | bina | ✅ | ✅ | 26 | 6388 |  |\n| kingstore | bina | ✅ | ✅ | 29 | 7247 |  |\n| supersapir | bina | ✅ | ✅ | 77 | 5798 |  |\n| zolvebegadol | bina | ✅ | ✅ | 35 | 3126 |  |\n\n| other source | OK | error |\n|---|---|---|\n| data.gov.il (localities, streets, controlled prices) | ✅ |  |\n| Nominatim (geocoding new branches) | ✅ |  |\n| GitHub API | ✅ |  |\n\n**14 of 19 chains: PriceFull downloaded and parsed.**"
+}
