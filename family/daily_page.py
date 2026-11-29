@@ -250,7 +250,7 @@ a.web:hover{text-decoration:underline}
 '''
 
 # product-name normalization: one copy (family/norm.js), also run by the site packer with Node
-NORM_JS = (Path(__file__).resolve().parent / "norm.js").read_text(encoding="utf-8").split("// ---- page ----\n", 1)[1]
+NORM_JS = (Path(__file__).resolve().parent / "norm.js").read_text(encoding="utf-8").replace("\r\n", "\n").split("// ---- page ----\n", 1)[1]
 SEARCH_JS = r'''<script>
 (() => {
   // Free search: pick a locality + street (closed lists), a radius and a shopping list. Runs in the
@@ -424,34 +424,37 @@ SEARCH_JS = r'''<script>
     for (let j = 0; j < b.ids.length; j++) if (bits.charCodeAt(j >> 3) & (1 << (j & 7))) { ids.push(b.ids[j]); pr.push(over.has(j) ? over.get(j) : b.pr[j]); }
     return { ids: Int32Array.from(ids), pr: Int32Array.from(pr) };
   }
-  // products: the names (all shards) and the search index, built in small steps so the page stays responsive
+  // products: names filed by search key (first 3 letters of a word) in buckets; a search loads only its words' buckets
   let catalog = null;
-  const ensureCatalog = () => catalog || (catalog = (async () => {
-    PRODUCTS = []; const SX = [];
-    // product key -> id: binary search in the key's shard (rows sorted by key; shard = crc32(key) % shards)
-    const find = (k) => { k = String(k); const s = crc32(k) % MAN.shards.length, r = SX[s] && SX[s].r; if (!r) return undefined;
-      let lo = 0, hi = r.length - 1; while (lo <= hi) { const m = (lo + hi) >> 1, v = String(r[m][0]); if (v === k) return s * MAN.cap + m; if (v < k) lo = m + 1; else hi = m - 1; } return undefined; };
-    KEYIDX = { has: (k) => find(k) !== undefined, get: find };
-    // search key -> product ids, merged from the shards' prebuilt indexes the first time a key is asked for
-    const wmemo = new Map();
-    WIDX = { get: (k) => { let a = wmemo.get(k); if (a) return a; a = [];
-      for (let s = 0; s < SX.length; s++) { const d = SX[s] && SX[s].x[k]; if (!d) continue; for (let i = 0, pos = -1; i < d.length; i++) { pos += d[i]; a.push(s * MAN.cap + pos); } }
-      wmemo.set(k, a); return a; } };
-    const shards = MAN.shards.map((f) => getH(f));
+  const KMAP = new Map(), bucketsDone = new Map();
+  const ensureCatalog = () => catalog || (catalog = (async () => {  // the small files every search needs
+    PRODUCTS = []; KEYIDX = new Map();
+    WIDX = { get: (k) => KMAP.get(k) || [] };
     const [voc, ctrl, refs] = await Promise.all([getH(MAN.files.vocab), MAN.files.ctrl ? getH(MAN.files.ctrl).catch(() => ({})) : {},
       MAN.files.refs ? getH(MAN.files.refs).catch(() => ({})) : {}]);
     VOCAB = new Set(voc); PREF4 = new Set(voc.filter((w) => w.length >= 4).map((w) => w.slice(0, 4)));
     CTRL = ctrl;
-    for (let s = 0; s < shards.length; s++) {
-      SX[s] = await shards[s];
-      const rows = SX[s].r, b = s * MAN.cap;
-      for (let pos = 0; pos < rows.length; pos++) PRODUCTS[b + pos] = rows[pos];
-    }
     Object.entries(refs).forEach(([k, v]) => {
       const pk = pct(k), ws = N(prep(k).replace(/\d+(?:\.\d+)?%/g, " ")).split(" ").filter((w) => w.length > 1 && !/^\d+$/.test(w) && !UNITW.test(w));
-      REFS.set(ws.join(" ") + "|" + (pk ?? ""), v);
+      REFS.set(ws.join(" ") + "|" + (pk ?? ""), v[0]); REFKEYS.set(v[0], v[1]);
     });
   })());
+  const REFKEYS = new Map();
+  async function ensureKeys(keys) {
+    await ensureCatalog();
+    const want = [...new Set([...keys].filter((k) => k && k.length >= 2).map((k) => crc32(k) % MAN.buckets))];
+    await Promise.all(want.map((b) => {
+      if (!bucketsDone.has(b)) bucketsDone.set(b, getH(MAN.shards[b]).then((f) => {
+        for (const [id, row] of Object.entries(f.p)) { const pi = +id; if (!PRODUCTS[pi]) { PRODUCTS[pi] = row; KEYIDX.set(String(row[0]), pi); } }
+        for (const [k, ids] of Object.entries(f.k)) KMAP.set(k, ids);
+      }));
+      return bucketsDone.get(b);
+    }));
+  }
+  // the buckets a list needs: every word's first 3 letters, also without 1-2 leading prefix letters (והחלב -> חלב)
+  const listKeys = (text) => { const out = new Set();
+    toks(N(prep(text))).forEach((t) => { [t, t.slice(1), t.slice(2)].forEach((w) => { if (w.length >= 2) out.add(w.slice(0, 3)); }); });
+    return out; };
   // a product's exact words / percentage: computed when the search first looks at it (cached)
   WORDS = new Proxy([], { get: (t, k) => { if (typeof k !== "string" || !/^\d+$/.test(k)) return t[k];
     let v = t[k]; if (v === undefined) { const row = PRODUCTS[k]; v = t[k] = row[6] ? row[6].split(" ") : words(row[1]); } return v; } });
@@ -459,7 +462,11 @@ SEARCH_JS = r'''<script>
     let v = t[k]; if (v === undefined) v = t[k] = pct(PRODUCTS[k][1]); return v; } });
   // load what a search around a point needs, in the background as soon as the place is known
   let prefetching = null;
+  let keyTimer = null;
+  const prefetchList = () => { clearTimeout(keyTimer); keyTimer = setTimeout(() => { if (MAN && $("q").value.trim()) ensureKeys(listKeys($("q").value)).catch(() => {}); }, 400); };
+  $("q").addEventListener("input", prefetchList);
   function prefetch(xy, radius) {
+    prefetchList();
     prefetching = (async () => { await ensureTiles(xy, radius); ensureCatalog();
       const near = STORES.filter((st) => st.kind !== "delivery" && st.la != null && km(xy, [st.la, st.lo]) <= radius + 2)
         .sort((a, b) => km(xy, [a.la, a.lo]) - km(xy, [b.la, b.lo])).slice(0, MAX_BRANCHES);
@@ -513,6 +520,7 @@ SEARCH_JS = r'''<script>
       if (MAN.files.health) getH(MAN.files.health).then((h) => { HEALTH = h; healthTable(); }).catch(() => {});
       // the product catalogue is the same for every place: start loading it soon after the page is up
       setTimeout(() => ensureCatalog().catch(() => { catalog = null; }), 1500);
+      try { const xy = JSON.parse(localStorage.getItem("lastxy") || "null"); if (Array.isArray(xy) && xy.length === 2) prefetch(xy, +$("rad").value); } catch {}
       $("datapill").textContent = `${MAN.totals.places} יישובים · ${MAN.totals.branches} סניפים · מחירים מעודכנים ל-${MAN.date.split("-").reverse().join(".")}`;
     } catch (e) {
       $("datapill").textContent = "לא נטענו נתוני המחירים";
@@ -603,8 +611,8 @@ SEARCH_JS = r'''<script>
   const withWord = (w) => WIDX.get(w.slice(0, 3)) || [];
   const hasBoth = (a, b) => withWord(a).some((pi) => WORDS[pi].includes(a) && WORDS[pi].includes(b));
   const choiceKey = (it) => "choice:" + it.q.join(" ") + "|" + (it.pct ?? "") + "|" + (it.amt ?? "");
-  const loadChoice = (it) => { try { const k = localStorage.getItem(choiceKey(it)); return k && KEYIDX.has(k) ? KEYIDX.get(k) : undefined; } catch { return undefined; } };
-  const saveChoice = (it, pi) => { try { localStorage.setItem(choiceKey(it), PRODUCTS[pi][0]); } catch {} };
+  const loadChoice = (it) => { try { const k = (localStorage.getItem(choiceKey(it)) || "").split("	")[0]; return k && KEYIDX.has(k) ? KEYIDX.get(k) : undefined; } catch { return undefined; } };
+  const saveChoice = (it, pi) => { try { localStorage.setItem(choiceKey(it), PRODUCTS[pi][0] + "	" + (WORDS[pi].find((w) => w.length >= 2) || "").slice(0, 3)); } catch {} };
 
   // "האורז" -> "אורז", "ולחם" -> "לחם", "אורזז" -> "אורז"; null when nothing like it is sold anywhere
   function fixWord(w) {
@@ -1075,7 +1083,7 @@ SEARCH_JS = r'''<script>
     const radius = +$("rad").value;
     $("out").innerHTML = `<div class=notice role=status>${catalog ? "מחפש…" : "טוען את קטלוג המוצרים (רק בפעם הראשונה)…"}</div>`;
     const home = { ...(GEO ? { xy: GEO.xy, label: "המיקום הנוכחי שלך" } : await homePoint(p)), radius };
-    await loadStores(home, radius, p ? L(p.n) : null);
+    await Promise.all([loadStores(home, radius, p ? L(p.n) : null), ensureKeys(listKeys(lines.join(" ")))]);
     vocab();
     const parsed = lines.map(parseLine), wrong = parsed.filter((it) => it.bad);
     // the same line twice: one line, twice the amount
@@ -1092,6 +1100,13 @@ SEARCH_JS = r'''<script>
       + (dups.length ? `<div class=notice>שורות כפולות אוחדו: ${dups.map((it) => esc(it.text)).join(", ")}.</div>` : "")
       + (english.length ? `<div class=notice>שורות באנגלית: ${english.map((it) => `"${esc(it.text)}"`).join(", ")} - שמות המוצרים בקבצי הרשתות כתובים בעברית, ולכן ייתכן שנמצא מוצר אחר. מומלץ לכתוב בעברית.</div>` : "");
     if (!good.length) { $("out").innerHTML = wrongBox; return; }
+    // the buckets of the parsed words, of earlier choices and of known reference products
+    const more = new Set();
+    good.forEach((it) => { [...it.q, ...(it.alt || [])].forEach((w) => { if (w.length >= 2) more.add(w.slice(0, 3)); });
+      try { const c = (localStorage.getItem(choiceKey(it)) || "").split("	")[1]; if (c) more.add(c); } catch {}
+      const r = REFS.get(it.q.join(" ") + "|" + (it.pct ?? "")); if (r !== undefined && REFKEYS.has(r)) more.add(REFKEYS.get(r)); });
+    await ensureKeys(more);
+    try { localStorage.setItem("lastxy", JSON.stringify(home.xy)); } catch {}
     let solved = good.map((it) => { const c = loadChoice(it); return { ...it, r: solve(it, c), chosen: c !== undefined }; });
     // several different products for a line (and no earlier choice): ask, don't guess
     const ask = solved.filter((it) => !it.chosen && !it.r.known && it.r.ref != null && !it.r.weighted && it.r.cands.length > 1);

@@ -3,7 +3,7 @@
 // "exact": {index: "the exact words"}, "keys": ["the product's search index keys (first 3 letters of its words)", ...]} - exact words only for the products the page's cheap tokenizer would not
 // find under each of their words' first 3 letters (the index the search uses). Same normalization code as the page.
 import fs from "node:fs";
-const src = fs.readFileSync(new URL("./norm.js", import.meta.url), "utf8").split("// ---- page ----\n")[1];
+const src = fs.readFileSync(new URL("./norm.js", import.meta.url), "utf8").replace(/\r\n/g, "\n").split("// ---- page ----\n")[1];
 const { words, toks } = new Function(src + "\nreturn { words, toks };")();
 const names = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
 const vocab = new Set(), exact = {}, keys = [];

@@ -147,6 +147,7 @@ try {
              capped: await js("(document.getElementById('out').innerText.match(/מוצגים \\d+ הסניפים הקרובים מתוך \\d+/) || [''])[0]") };
   }
   R.errors = errs;
+} catch (e) { console.error("FAILED:", e.message, "page errors:", JSON.stringify(errs)); process.exitCode = 2; throw e;
 } finally {
   br.kill(); server.close();
   try { fs.rmSync(profile, { recursive: true, force: true }); } catch {}

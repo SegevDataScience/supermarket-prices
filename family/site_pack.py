@@ -14,8 +14,9 @@ a daily update changes only the files whose content changed):
   d/p/<hash>.json                 one branch: ["<base64 bitmap: which base products it sells>", [base index delta,
                                   price in agorot, ...] where its price differs from the base] - a few KB
   d/vocab.<hash>.json             every distinct word of the product names (the page's spelling help)
-  d/n/<shard>.<hash>.json         {"r": product rows [key, name, weighted, chains, brand, odd flag, exact words if
-                                  needed], "x": the search index: first 3 letters of a word -> positions (delta-coded)}, 64 shards by a hash of the product key; product id = shard*4096 + the
+  d/n/<bucket>.<hash>.json        product names filed by search key (first 3 letters of a word; bucket = crc32(key) % 512):
+                                  {"p": {id: [key, name, weighted, chains, brand, odd flag, exact words if needed]},
+                                   "k": {key: [ids]}} - a search loads only the buckets of its words 64 shards by a hash of the product key; product id = shard*4096 + the
                                   product's place in its shard (sorted by key), so an id stays put while its shard
                                   doesn't change - new products touch only their own shard.
   d/places.<hash>.json            localities [name, code, lat, lon, streets hash]; d/streets/<code>.<hash>.json
@@ -35,7 +36,8 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 TILE = 0.1
-SHARDS, SHARD_CAP = 64, 4096
+SHARDS, SHARD_CAP = 64, 4096   # product ids: shard of the product key * 4096 + place (stable while the shard is)
+BUCKETS = 512                   # product names, filed by search key: a search loads only its words' buckets
 KIND = {"store": 0, "convenience": 1, "delivery": 2}
 
 
@@ -99,13 +101,18 @@ def pack(src, dst):
         rows.sort()
         if len(rows) > SHARD_CAP:
             raise SystemExit(f"product shard {s} has {len(rows)} products (> {SHARD_CAP}): raise SHARD_CAP")
-        index = defaultdict(list)  # search key (first 3 letters of a word) -> positions in this shard, delta-coded
         for pos, (_, pi, _) in enumerate(rows):
             new_id[pi] = s * SHARD_CAP + pos
+    # name buckets: {"p": {id: row}, "k": {search key: [ids]}}; a product sits in the bucket of each of its keys
+    buckets = [{"p": {}, "k": defaultdict(list)} for _ in range(BUCKETS)]
+    for rows in shard_rows:
+        for _, pi, row in rows:
             for k in wd["keys"][pi].split():
-                index[k].append(pos)
-        shard_files.append(put(f"n/{s}.{{h}}.json", {"r": [r for _, _, r in rows],
-                                                      "x": {k: delta_code(v) for k, v in sorted(index.items())}}))
+                b = buckets[zlib.crc32(k.encode("utf-8")) % BUCKETS]
+                b["p"][new_id[pi]] = row
+                b["k"][k].append(new_id[pi])
+    for i, b in enumerate(buckets):
+        shard_files.append(put(f"n/{i}.{{h}}.json", {"p": b["p"], "k": {k: sorted(v) for k, v in sorted(b["k"].items())}}))
 
     # places + streets
     centre = {p["n"]: (p["la"], p["lo"]) for p in places}
@@ -171,9 +178,10 @@ def pack(src, dst):
     if (src / "controlled.json").exists():
         files["ctrl"] = put("ctrl.{h}.json", {str(new_id[int(k)]): v for k, v in rd("controlled.json").items() if int(k) in new_id})
     if (src / "refs.json").exists():  # query -> product index: remapped to the stable ids
-        files["refs"] = put("refs.{h}.json", {k: new_id[v] for k, v in rd("refs.json").items() if v in new_id})
+        files["refs"] = put("refs.{h}.json", {k: [new_id[v], wd["keys"][v].split()[0]] for k, v in rd("refs.json").items()
+                                              if v in new_id and wd["keys"][v]})
 
-    manifest = {"v": 2, "date": meta["date"], "tile": TILE, "cap": SHARD_CAP,
+    manifest = {"v": 2, "date": meta["date"], "tile": TILE, "cap": SHARD_CAP, "buckets": BUCKETS,
                 "totals": {"places": len(places), "branches": n_branches}, "chains": chains_newest,
                 "files": files, "tiles": tile_files, "shards": shard_files, "bases": base_files}
     (tmp / "manifest.json").write_bytes(dump(manifest))
