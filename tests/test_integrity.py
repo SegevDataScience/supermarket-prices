@@ -191,20 +191,42 @@ class CarrefourIds(unittest.TestCase):
         self.assertFalse(r(self.T, "473", "520", "x (5201)", "20261130")[0])               # blocked, even with a code
         self.assertIn("mapping changed", r(self.T, "402", "110", "x (1100)", "20261130")[1])
 
-    def test_two_files_same_inner_id_both_rejected(self):
+    def write(self, c, sid, inner, rows, fname=None):
+        line = "{}\tx\t{}\t1\tיח\t0\t{}\tm"
+        (c / f"carrefour-{sid}-20261130.tsv").write_text("\n".join(line.format(code, price, price) for code, price in rows),
+                                                          encoding="utf-8")
+        (c / f"carrefour-{sid}-20261130.src").write_text(f"{fname or 'PriceFull-' + sid + '.gz'}\tstore id in file {inner}",
+                                                          encoding="utf-8")
+
+    def test_shared_inner_id_compared_by_content(self):
         with tempfile.TemporaryDirectory() as d:
             c = Path(d)
-            for sid, inner in (("117", 117), ("407", 117), ("10", 10)):
-                (c / f"carrefour-{sid}-20261130.tsv").write_text("x", encoding="utf-8")
-                (c / f"carrefour-{sid}-20261130.src").write_text(f"PriceFull-{sid}.gz	store id in file {inner}", encoding="utf-8")
-            (c / "carrefour-117-20261127.tsv").write_text("old", encoding="utf-8")
-            (c / "carrefour-117-20261127.src").write_text("f	store id in file 117", encoding="utf-8")
-            self.assertEqual(I.carrefour_collisions(c, "20261130"), {117: ["117", "407"]})
-            self.assertFalse((c / "carrefour-407-20261130.tsv").exists())
-            self.assertTrue((c / "carrefour-407-20261130.tsv-rejected").exists())
-            self.assertIsNone(I.find_tsv(c, "carrefour", "407", "20261130"))                      # nothing else to use
-            self.assertEqual(I.find_tsv(c, "carrefour", "117", "20261130")[1], "20261127")        # its last good file
-            self.assertEqual(I.find_tsv(c, "carrefour", "10", "20261130")[1], "20261130")         # untouched
+            base = [(str(1000 + i), "5.00") for i in range(100)]
+            self.write(c, "117", 117, base)
+            self.write(c, "407", 117, [(str(2000 + i), "3.00") for i in range(100)])  # a different branch: kept
+            self.write(c, "119", 119, base)
+            self.write(c, "408", 119, base[:99] + [("9", "1.00")])                     # 99% the same: a copy
+            (c / "carrefour-408-20261127.tsv").write_text("old", encoding="utf-8")
+            (c / "carrefour-408-20261127.src").write_text("f\tstore id in file 119", encoding="utf-8")
+            r = I.carrefour_shared_inner(c, "20261130")
+            self.assertEqual(r["rejected"], ["408"])
+            self.assertEqual([p["verdict"][:4] for p in r["pairs"]], ["diff", "copy"])
+            self.assertTrue((c / "carrefour-407-20261130.tsv").exists())
+            self.assertTrue((c / "carrefour-117-20261130.tsv").exists())
+            self.assertEqual(I.find_tsv(c, "carrefour", "408", "20261130")[1], "20261127")  # its last good file
+
+    def test_one_file_for_two_branches_rejects_both(self):
+        with tempfile.TemporaryDirectory() as d:
+            c = Path(d)
+            self.write(c, "10", 10, [("1", "1.00")], fname="PriceFull-x-010.gz")
+            self.write(c, "11", 11, [("2", "2.00")], fname="PriceFull-x-010.gz")
+            self.assertEqual(I.carrefour_shared_inner(c, "20261130")["rejected"], ["10", "11"])
+
+    def test_branch_field_and_same_time_tie(self):
+        m = lambda n: F.CAR_FILE.match(n).group(1)  # noqa: E731
+        self.assertEqual(m("PriceFull7290055700007-001-416-20261130-110012.gz"), "416")
+        names = ["PriceFull7290055700007-001-002-20261130-051001.gz", "PriceFull7290055700007-001-001-20261130-051001.gz"]
+        self.assertEqual([n for n in names if int(m(n)) == 1], names[1:])  # "-001-" in the sub-chain field is not branch 1
 
 
 if __name__ == "__main__":

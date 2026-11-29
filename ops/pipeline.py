@@ -485,9 +485,11 @@ def health_issues(health, wdir, issues):
                "New Carrefour branch -> inner id mappings (accepted by the name rule, please review; set status to "
                "\"reviewed\" in carrefour_ids.json in the data repo state, or move to \"blocked\"):\n"
                + "\n".join(f"- {k} -> {v['inner']}: {v.get('evidence')}" for k, v in new.items()) if new else "Reviewed.")
-    coll = car.get("collisions") or {}
-    issues.set("Carrefour: same inner id in two files", bool(coll),
-               "Rejected today (both files): " + ", ".join(f"inner {k}: branches {v}" for k, v in coll.items()) if coll else "None today.")
+    rej = car.get("rejected") or []
+    issues.set("Carrefour: copied or doubled price files", bool(rej),
+               f"Rejected today: branches {rej}. Same file for two branches: {car.get('same_file')}. Pairs compared: "
+               + "; ".join(f"{p['branches']} {p['similarity']:.0%} {p['verdict']}" for p in car.get("shared_inner_pairs", []))
+               if rej else "None today.")
     cp = health.get("controlled_prices", {})
     issues.set("Controlled prices: source unreachable", bool(cp.get("source_problem")),
                f"Using the last good list from {cp.get('fetched_at')}: {cp.get('source_problem')}" if cp.get("source_problem")

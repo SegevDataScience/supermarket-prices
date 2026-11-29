@@ -231,18 +231,20 @@ def finish(entries, fresh_ok, failed, today, n_places, network):
                                       "reasons": Counter(), "raw": 0, "lines": 0, "published": 0, "drops": Counter(),
                                       "bad_check_digit": 0, "unit_inconsistent": 0, "dup_conflict": 0, "dates": []})
     funnel, processed, newest_listed, canary_pick, canary_seen = {}, {}, {}, {}, Counter()
-    # Carrefour: two files of today with the same inner store id -> both rejected (see integrity.carrefour_*)
-    car_collisions = I.carrefour_collisions(app.CACHE_DIR, today)
+    # Carrefour: one file per destination branch; files sharing an inner id compared by content (integrity.carrefour_*)
+    car_check = I.carrefour_shared_inner(app.CACHE_DIR, today)
     car_table = app._read_json(Path(os.environ.get("IL_CARREFOUR_IDS") or WORK / "carrefour_ids.json"), {}) or {}
     car_new = {k: v for k, v in car_table.get("mappings", {}).items() if v.get("status") == "new"}
     car_mapped = sum(1 for p in app.CACHE_DIR.glob(f"carrefour-*-{today}.src") if "mapping" in p.read_text(encoding="utf-8"))
     carrefour_ids = {"mapped_today": car_mapped, "table_size": len(car_table.get("mappings", {})),
-                     "new_to_review": car_new, "collisions": {str(k): v for k, v in car_collisions.items()},
+                     "new_to_review": car_new, "same_file": car_check["same_file"], "shared_inner_pairs": car_check["pairs"],
+                     "rejected": car_check["rejected"],
                      "blocked": car_table.get("blocked", {})}
     log(f"carrefour: {car_mapped} files accepted by the branch-ID table, {len(car_new)} new mappings to review, "
-        f"{len(car_collisions)} inner ids in two files ({sum(len(v) for v in car_collisions.values())} branches rejected)")
-    ctl.add("carrefour_ids", not car_new and not car_collisions, {"new": len(car_new), "collisions": len(car_collisions)},
-            "no new mapping, no inner id twice", False, "review new mappings in carrefour_ids.json (status new -> reviewed)")
+        f"{len(car_check['pairs'])} shared inner ids compared, {len(car_check['rejected'])} files rejected as copies / same file")
+    ctl.add("carrefour_ids", not car_new and not car_check["rejected"],
+            {"new": len(car_new), "pairs": len(car_check["pairs"]), "rejected": car_check["rejected"]},
+            "no new mapping, no copied file", False, "review new mappings in carrefour_ids.json (status new -> reviewed)")
     ctl.add("map_service", not GEO_NOTE, "; ".join(GEO_NOTE) or "ok", "no refused lookups", False,
             "never fatal: branches it could not place are added on a later run")
     if SKIP:

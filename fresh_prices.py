@@ -245,6 +245,9 @@ def stamp(name):
     return (m.group(1) + (m.group(2) or "").ljust(6, "0")) if m else ""
 
 
+CAR_FILE = re.compile(r"PriceFull\d+-\d+-(\d+)-\d{8}-\d+")
+
+
 def newest(names):
     names = [n for n in names if stamp(n)]
     if not names:
@@ -259,7 +262,12 @@ def plugin_source(chain, sid):
         return url.rsplit("/", 1)[-1].split("?")[0], lambda: V.requests.get(url, headers=V.UA, timeout=300).content
     if chain == "carrefour":
         path, names = V._car_index()
-        f = newest([n for n in names if n.startswith("PriceFull") and f"-{int(sid):03d}-" in n])
+        # the branch is the 3rd field (PriceFull<chain>-<sub>-<branch>-<day>-<time>); "-001-" anywhere would also
+        # match the sub-chain field. Re-issues during the day: the newest wins; two files at the same time: rejected.
+        mine = [n for n in names if n.startswith("PriceFull") and (m := CAR_FILE.match(n)) and int(m.group(1)) == int(sid)]
+        f = newest(mine)
+        if sum(1 for n in mine if stamp(n) == stamp(f)) > 1:
+            raise RuntimeError(f"two PriceFull files for branch {sid} at the same time ({stamp(f)})")
         return f, lambda: V.requests.get(f"{V.CAR}/{path}/{f}", headers=V.UA, timeout=300).content
     s = V._pp_session(chain)
     f = newest([n for n in V._pp_ls(s, "PriceFull") if f"-{int(sid):03d}-" in n])

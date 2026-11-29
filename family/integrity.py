@@ -196,8 +196,8 @@ class Controls:
 # A file whose inner id differs from the branch asked for is accepted only when
 #   (1) the mapping table (kept in the private data repo) has exactly this branch -> inner id, or
 #   (2) the mapping is new AND the name rule holds: then it is added with status "new" and an issue asks for review;
-# never when the table blocks it or already maps the branch to another id. Two files of the same day with the same
-# inner id: both are rejected (carrefour_collisions).
+# never when the table blocks it or already maps the branch to another id. Inner ids are reused (117 is branch 117's
+# id AND branch 407's old code): files sharing one are compared by content (carrefour_shared_inner).
 def carrefour_name_ok(name, inner):
     return re.search(r"\(%d\d\)" % int(inner), name or "") is not None
 
@@ -218,22 +218,78 @@ def carrefour_resolve(table, sid, inner, name, today):
 
 
 INNER = re.compile(r"store id in file (\d+)")
+SAME_CONTENT = 0.98  # two files sharing an inner id with >= 98% the same (code, price) rows: one is a copy
 
 
-def carrefour_collisions(cache, day):
-    """Two Carrefour files of `day` with the same inner store id: reject both (the TSV is renamed *.tsv-rejected,
-    nothing is deleted; the branch may fall back to its last good file). Returns {inner id: [branch ids]}."""
-    by_inner = defaultdict(list)
+def _price_rows(tsv):
+    rows, _ = read_tsv(tsv)
+    return {(r[0].strip(), round(r[2], 2)) for r in rows}
+
+
+def similarity(a, b):
+    return len(a & b) / max(len(a), len(b), 1)
+
+
+def _reject(cache, sid, day, why):
+    """The TSV is renamed *.tsv-rejected (nothing deleted); the branch may fall back to its last good file."""
+    base = Path(cache) / f"carrefour-{sid}-{day}"
+    if base.with_suffix(".tsv").exists():
+        base.with_suffix(".tsv").replace(base.with_name(base.name + ".tsv-rejected"))
+    src = base.with_suffix(".src")
+    src.write_text(f"REJECTED: {why}	" + src.read_text(encoding="utf-8").replace("store id in file", "inner id"), encoding="utf-8")
+
+
+def carrefour_shared_inner(cache, day):
+    """Carrefour files of `day`, checked across branches:
+      a1. one destination per file: the same source file used for two branches -> both rejected
+      a2. inner ids are reused (117 = branch 117's id AND branch 407's old code), so a shared inner id is compared by
+          content (normalized item code + price rows): >= 98% the same -> the old-code file is a copy and is rejected
+          (the direct match stays); clearly different -> both kept. No direct match and two copies -> both rejected.
+    Returns {"same_file": {...}, "pairs": [{inner, branches, similarity, verdict}], "rejected": [sids]}."""
+    srcs = {}
     for src in Path(cache).glob(f"carrefour-*-{day}.src"):
-        m = INNER.search(src.read_text(encoding="utf-8"))
+        sid, text = src.stem.split("-")[1], src.read_text(encoding="utf-8")
+        m = INNER.search(text)
         if m and src.with_suffix(".tsv").exists():
-            by_inner[int(m.group(1))].append(src.stem.split("-")[1])
-    bad = {inner: sorted(sids, key=int) for inner, sids in by_inner.items() if len(sids) > 1}
-    for inner, sids in bad.items():
-        for sid in sids:
-            base = Path(cache) / f"carrefour-{sid}-{day}"
-            base.with_suffix(".tsv").replace(base.with_name(base.name + ".tsv-rejected"))
-            src = base.with_suffix(".src")
-            src.write_text(f"REJECTED: inner id {inner} also in branch(es) {', '.join(s for s in sids if s != sid)}\t"
-                           + src.read_text(encoding="utf-8").replace("store id in file", "inner id"), encoding="utf-8")
-    return bad
+            srcs[sid] = (text.split("	")[0].strip(), int(m.group(1)))
+    report, rejected = {"same_file": {}, "pairs": [], "rejected": []}, set()
+    by_file = defaultdict(list)
+    for sid, (fname, _) in srcs.items():
+        by_file[fname].append(sid)
+    for fname, sids in by_file.items():
+        if len(sids) > 1:
+            report["same_file"][fname] = sorted(sids, key=int)
+            rejected |= set(sids)
+    by_inner = defaultdict(list)
+    for sid, (_, inner) in srcs.items():
+        if sid not in rejected:
+            by_inner[inner].append(sid)
+    for inner, sids in sorted(by_inner.items()):
+        if len(sids) < 2:
+            continue
+        rows = {s: _price_rows(Path(cache) / f"carrefour-{s}-{day}.tsv") for s in sids}
+        direct = str(inner) if str(inner) in sids else None
+        others = [s for s in sids if s != direct]
+        if direct:
+            for s in others:
+                sim = round(similarity(rows[direct], rows[s]), 4)
+                copy = sim >= SAME_CONTENT
+                report["pairs"].append({"inner": inner, "branches": [direct, s], "similarity": sim,
+                                        "verdict": "copy: old-code file rejected" if copy else "different: both kept"})
+                if copy:
+                    rejected.add(s)
+        else:
+            for i, a in enumerate(others):
+                for b in others[i + 1:]:
+                    sim = round(similarity(rows[a], rows[b]), 4)
+                    copy = sim >= SAME_CONTENT
+                    report["pairs"].append({"inner": inner, "branches": [a, b], "similarity": sim,
+                                            "verdict": "copies, no direct match: both rejected" if copy else "different: both kept"})
+                    if copy:
+                        rejected |= {a, b}
+    for sid in sorted(rejected, key=int):
+        why = next((f"file {f} also used for branch(es) {', '.join(x for x in s if x != sid)}"
+                    for f, s in report["same_file"].items() if sid in s), None) or             f"a copy of another branch's file (inner id {srcs[sid][1]}, >= {SAME_CONTENT:.0%} the same rows)"
+        _reject(cache, sid, day, why)
+    report["rejected"] = sorted(rejected, key=int)
+    return report
