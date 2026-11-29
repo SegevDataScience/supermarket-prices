@@ -249,6 +249,8 @@ a.web:hover{text-decoration:underline}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 '''
 
+# product-name normalization: one copy (family/norm.js), also run by the site packer with Node
+NORM_JS = (Path(__file__).resolve().parent / "norm.js").read_text(encoding="utf-8").split("// ---- page ----\n", 1)[1]
 SEARCH_JS = r'''<script>
 (() => {
   // Free search: pick a locality + street (closed lists), a radius and a shopping list. Runs in the
@@ -256,8 +258,7 @@ SEARCH_JS = r'''<script>
   const $ = (id) => document.getElementById(id);
   const money = (v) => "₪" + v.toLocaleString("he-IL", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  const N = (s) => String(s || "").toLowerCase().replace(/["'״׳`.,()\-*\/+%!?:;]/g, " ")
-    .replace(/ך/g, "כ").replace(/ם/g, "מ").replace(/ן/g, "נ").replace(/ף/g, "פ").replace(/ץ/g, "צ").replace(/\s+/g, " ").trim();
+  /*NORM_JS*/
   // special versions: chosen only when asked for ("קולה" is the regular one, "קולה זירו" the zero)
   const VARIANT = /מוגז|סודה|זירו|zero|דיאט|diet|לייט|light|ללא סוכר|ללא תוספת סוכר|נטול|מופחת|max|מקס(?![א-ת])/i;
   const OTHER = /אדמה|קינדר|הפתעה|שוקולד|בונבון|בון בון|חתול|כלב|לחיות|פנסי ?פיסט|פריסקיז|ויסקס|פדיגרי|בטעמ|ממרח|צ ?יפס|פופקו|פריכ|ספרינג|משקה|מגבונ|לילד|לתינוק|תינוק|במלח|בחומצ|כבוש|חמוצ|שימור|קפוא|מיובש|מוחמצ|שבבי|מטוגנ|במילוי|ממולא|רביעי|שישי|שלישי|מארז|זוג(?![א-ת])/;
@@ -383,6 +384,89 @@ SEARCH_JS = r'''<script>
   let STALE = new Set(), HEALTH = null;
   let PLACES = [], STORES = null, PRODUCTS = null, WORDS = null, REFS = new Map(), STREETS = [];
   const fileCache = new Map();
+  // ---------- the published data (d/, made by family/site_pack.py) ----------
+  // manifest.json (the only file without a content hash) -> region tiles (branches) -> chain base price lists +
+  // one small file per branch -> product shards. Hashed files never change, so the browser keeps them for good.
+  let MAN = null;
+  const getH = async (u) => { const r = await fetch("d/" + u, { cache: "force-cache" }); if (!r.ok) throw new Error("d/" + u + " " + r.status); return r.json(); };
+  const tilesDone = new Map(), baseCache = new Map(), shardsDone = new Set(), REFKEY = new Map();
+  const tileKeys = (xy, radius) => {  // the tiles a circle touches (+ delivery services)
+    const t = MAN.tile, dLa = radius / 111, dLo = radius / (111 * Math.cos(xy[0] * Math.PI / 180)), out = ["dl"];
+    for (let a = Math.floor((xy[0] - dLa) / t); a <= Math.floor((xy[0] + dLa) / t); a++)
+      for (let b = Math.floor((xy[1] - dLo) / t); b <= Math.floor((xy[1] + dLo) / t); b++) out.push(`${a}_${b}`);
+    return out.filter((k) => MAN.tiles[k]);
+  };
+  const KINDS = ["store", "convenience", "delivery"];
+  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c; } return t; })();
+  const crc32 = (str) => { const b = new TextEncoder().encode(str); let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  async function ensureTiles(xy, radius) {
+    await Promise.all(tileKeys(xy, radius).map((k) => {
+      if (!tilesDone.has(k)) tilesDone.set(k, getH(MAN.tiles[k]).then((rows) => rows.forEach((r) => {
+        if (REFKEY.has(r[0])) return;
+        REFKEY.set(r[0], STORES.length);
+        STORES.push({ ref: r[0], name: r[1], kind: KINDS[r[2]], addr: r[3], la: r[4], lo: r[5], approx: !!r[6], date: r[7],
+                      ...(r[8] ? { fallback: true } : {}), p: r[9] });
+      })));
+      return tilesDone.get(k);
+    }));
+  }
+  const base = (chain) => { if (!baseCache.has(chain)) baseCache.set(chain, getH(MAN.bases[chain]).then((a) => {
+    const n = a[0], ids = new Int32Array(n), pr = new Int32Array(n); let id = -1;
+    for (let j = 0; j < n; j++) { id += a[1 + j]; ids[j] = id; pr[j] = a[1 + n + j]; }
+    return { ids, pr };
+  })); return baseCache.get(chain); };
+  // one branch: the base products it sells (bitmap) at the base price, except where its price differs
+  async function branchPrices(st) {
+    const [b, f] = await Promise.all([base(st.ref.split(":")[0]), getH(`p/${st.p}.json`)]);
+    const bits = atob(f[0]), d = f[1], over = new Map();
+    for (let k = 0, j = -1; k < d.length; k += 2) { j += d[k]; over.set(j, d[k + 1]); }
+    const ids = [], pr = [];
+    for (let j = 0; j < b.ids.length; j++) if (bits.charCodeAt(j >> 3) & (1 << (j & 7))) { ids.push(b.ids[j]); pr.push(over.has(j) ? over.get(j) : b.pr[j]); }
+    return { ids: Int32Array.from(ids), pr: Int32Array.from(pr) };
+  }
+  // products: the names (all shards) and the search index, built in small steps so the page stays responsive
+  let catalog = null;
+  const ensureCatalog = () => catalog || (catalog = (async () => {
+    PRODUCTS = []; const SX = [];
+    // product key -> id: binary search in the key's shard (rows sorted by key; shard = crc32(key) % shards)
+    const find = (k) => { k = String(k); const s = crc32(k) % MAN.shards.length, r = SX[s] && SX[s].r; if (!r) return undefined;
+      let lo = 0, hi = r.length - 1; while (lo <= hi) { const m = (lo + hi) >> 1, v = String(r[m][0]); if (v === k) return s * MAN.cap + m; if (v < k) lo = m + 1; else hi = m - 1; } return undefined; };
+    KEYIDX = { has: (k) => find(k) !== undefined, get: find };
+    // search key -> product ids, merged from the shards' prebuilt indexes the first time a key is asked for
+    const wmemo = new Map();
+    WIDX = { get: (k) => { let a = wmemo.get(k); if (a) return a; a = [];
+      for (let s = 0; s < SX.length; s++) { const d = SX[s] && SX[s].x[k]; if (!d) continue; for (let i = 0, pos = -1; i < d.length; i++) { pos += d[i]; a.push(s * MAN.cap + pos); } }
+      wmemo.set(k, a); return a; } };
+    const shards = MAN.shards.map((f) => getH(f));
+    const [voc, ctrl, refs] = await Promise.all([getH(MAN.files.vocab), MAN.files.ctrl ? getH(MAN.files.ctrl).catch(() => ({})) : {},
+      MAN.files.refs ? getH(MAN.files.refs).catch(() => ({})) : {}]);
+    VOCAB = new Set(voc); PREF4 = new Set(voc.filter((w) => w.length >= 4).map((w) => w.slice(0, 4)));
+    CTRL = ctrl;
+    for (let s = 0; s < shards.length; s++) {
+      SX[s] = await shards[s];
+      const rows = SX[s].r, b = s * MAN.cap;
+      for (let pos = 0; pos < rows.length; pos++) PRODUCTS[b + pos] = rows[pos];
+    }
+    Object.entries(refs).forEach(([k, v]) => {
+      const pk = pct(k), ws = N(prep(k).replace(/\d+(?:\.\d+)?%/g, " ")).split(" ").filter((w) => w.length > 1 && !/^\d+$/.test(w) && !UNITW.test(w));
+      REFS.set(ws.join(" ") + "|" + (pk ?? ""), v);
+    });
+  })());
+  // a product's exact words / percentage: computed when the search first looks at it (cached)
+  WORDS = new Proxy([], { get: (t, k) => { if (typeof k !== "string" || !/^\d+$/.test(k)) return t[k];
+    let v = t[k]; if (v === undefined) { const row = PRODUCTS[k]; v = t[k] = row[6] ? row[6].split(" ") : words(row[1]); } return v; } });
+  const PCTS = new Proxy([], { get: (t, k) => { if (typeof k !== "string" || !/^\d+$/.test(k)) return t[k];
+    let v = t[k]; if (v === undefined) v = t[k] = pct(PRODUCTS[k][1]); return v; } });
+  // load what a search around a point needs, in the background as soon as the place is known
+  let prefetching = null;
+  function prefetch(xy, radius) {
+    prefetching = (async () => { await ensureTiles(xy, radius); ensureCatalog();
+      const near = STORES.filter((st) => st.kind !== "delivery" && st.la != null && km(xy, [st.la, st.lo]) <= radius + 2)
+        .sort((a, b) => km(xy, [a.la, a.lo]) - km(xy, [b.la, b.lo])).slice(0, MAX_BRANCHES);
+      await Promise.all(near.map((st) => { const i = REFKEY.get(st.ref); if (!fileCache.has(i)) fileCache.set(i, branchPrices(st)); return fileCache.get(i); }));
+      await ensureCatalog(); })().catch(() => {});
+    return prefetching;
+  }
   let DATA = null;
 
   // ---------- address: our own type-to-search lists (the browser's <datalist> doesn't work on most phones) ----------
@@ -420,14 +504,16 @@ SEARCH_JS = r'''<script>
   }
   async function init() {
     try {
-      PLACES = await get("data/places.json");
+      MAN = await get("d/manifest.json");
+      STORES = [];
+      PLACES = (await getH(MAN.files.places)).map((r) => ({ n: r[0], c: r[1], la: r[2], lo: r[3], sh: r[4] }));
       autocomplete($("city"), $("city-list"), () => PLACES.map((p) => p.n), () => cityPicked());
       autocomplete($("street"), $("street-list"), () => STREETS, () => {});
-      const meta = await get("data/stores.json");
-      STORES = meta.stores;
-      dataAge(meta.date);
-      get("data/health.json").then((h) => { HEALTH = h; healthTable(); }).catch(() => {});
-      $("datapill").textContent = `${PLACES.length} יישובים · ${STORES.filter((s) => s.kind !== "delivery").length} סניפים · מחירים מעודכנים ל-${meta.date.split("-").reverse().join(".")}`;
+      dataAge(MAN.date);
+      if (MAN.files.health) getH(MAN.files.health).then((h) => { HEALTH = h; healthTable(); }).catch(() => {});
+      // the product catalogue is the same for every place: start loading it soon after the page is up
+      setTimeout(() => ensureCatalog().catch(() => { catalog = null; }), 1500);
+      $("datapill").textContent = `${MAN.totals.places} יישובים · ${MAN.totals.branches} סניפים · מחירים מעודכנים ל-${MAN.date.split("-").reverse().join(".")}`;
     } catch (e) {
       $("datapill").textContent = "לא נטענו נתוני המחירים";
       $("out").innerHTML = `<div class=notice role=alert>לא הצלחנו לטעון את נתוני המחירים. בדקו את החיבור לאינטרנט ורעננו את העמוד.</div>`;
@@ -437,8 +523,7 @@ SEARCH_JS = r'''<script>
   // the newest one is "stale" - shown, never recommended
   function dataAge(date) {
     const days = Math.floor((Date.now() - new Date(date + "T00:00:00")) / 864e5);
-    const newest = {};
-    STORES.forEach((st) => { const c = String(st.ref).split(":")[0]; if (!newest[c] || st.date > newest[c]) newest[c] = st.date; });
+    const newest = MAN.chains;
     const top = Object.values(newest).sort().pop();
     STALE = new Set(Object.keys(newest).filter((c) => (new Date(top) - new Date(newest[c])) / 864e5 > STALE_DAYS));
     if (days > 3) $("databanner").innerHTML = `<div class="notice${days > 7 ? " bad" : ""}" role=alert>${days > 7
@@ -457,8 +542,9 @@ SEARCH_JS = r'''<script>
     const p = place();
     $("street").value = ""; STREETS = [];
     $("street").disabled = !p || !p.c; $("street").placeholder = !p ? "בחרו יישוב קודם" : (p.c ? "התחילו להקליד ובחרו" : "אזור - בלי רחוב");
-    if (!p || !p.c) return;
-    try { STREETS = await get(`data/streets/${p.c}.json`); } catch {}
+    if (p) prefetch([p.la, p.lo], +$("rad").value);
+    if (!p || !p.c || !p.sh) return;
+    try { STREETS = await getH(`streets/${p.c}.${p.sh}.json`); } catch {}
   }
   $("city").addEventListener("change", cityPicked);
   async function homePoint(p) {
@@ -491,29 +577,13 @@ SEARCH_JS = r'''<script>
     return /^ק/.test(u) || /^(ליטר|ל)$/.test(u) ? v * 1000 : /^(גרמ|גר|ג|מ"?ל|מל)$/.test(u) ? v : null; };
   // ---------- understanding messy text ----------
   let VOCAB = null, PREF4 = null;
-  function vocab() {
-    if (VOCAB) return;
-    VOCAB = new Set(); PREF4 = new Set();
-    WORDS.forEach((ws) => ws.forEach((w) => { if (w.length > 1) { VOCAB.add(w); if (w.length >= 4) PREF4.add(w.slice(0, 4)); } }));
-  }
+  function vocab() {}  // VOCAB / PREF4: the build's list of every word in the product names (ensureCatalog)
   const known = (w) => (w.length <= 3 ? VOCAB.has(w) || VOCAB.has(w + "ימ") || VOCAB.has(w + "ות") : PREF4.has(w.slice(0, 4)));
   const STOP = new Set(["של", "עם", "בלי", "גם", "את", "או", "וגם", "קצת", "הרבה", "כמה", "יחידה", "יחידות", "חבילה", "חבילות", "אריזה", "בקבוק", "בקבוקי", "בקבוקים", "פחית", "פחיות", "קופסה", "קופסת", "קופסאות", "שקית", "שקיות", "חבילת"]);
   // ---------- one spelling for the same thing ----------
   // "5 אחוז" = "5 אחוזים" = "5אחוז" = "5 %" = "5%"; "1,5" = "1.5"; "חצי ליטר" = "0.5 ליטר"; ׳ = '
-  const PCT_RE = /(\d+(?:\.\d+)?)%/;
-  function prep(text) {
-    return String(text || "")
-      .replace(/[׳`’‘]/g, "'").replace(/[״“”]/g, '"')
-      .replace(/([גזצ])'(?=[א-ת])/g, "$1")  // צ'יפס = ציפס (the geresh inside a word would split it in two)
-      .replace(/([א-ת])(\d)/g, "$1 $2").replace(/(\d)([א-ת])/g, "$1 $2")  // "קוטג5" -> "קוטג 5"
-      .replace(/(\d),(\d)/g, "$1.$2")
-      .replace(/(\d)\s*(?:%|אחוזים|אחוזי|אחוז)(?![א-ת])/g, "$1%")
-      .replace(/(?<!\d\s*)ליטר\s+וחצי/g, "1.5 ליטר").replace(/חצי\s+ליטר/g, "0.5 ליטר")
-      .replace(/(?<!\d\s*)(?:קילו|ק"?ג)\s+וחצי/g, '1.5 ק"ג').replace(/חצי\s+(?:קילו|ק"?ג)/g, '0.5 ק"ג')
-      .replace(/תפוחי\s+אדמה|תפו"?א(?![א-ת])/g, "תפוח אדמה");  // potatoes: one spelling (the חלב/חלבי rule keeps תפוחי apart)
-  }
-  const pct = (text) => { const m = prep(text).match(PCT_RE); return m ? parseFloat(m[1]) : null; };
-  let PCT = null;  // the percentage in each product name ("חלב 3% ..." -> 3), null when none
+  // the percentage in each product name ("חלב 3% ..." -> 3), null when none - computed when first needed
+  const PCT = new Proxy([], { get: (t, k) => (typeof k === "string" && /^\d+$/.test(k) ? PCTS[k] : t[k]) });
   // ---------- fair matching: barcodes, products of one chain only, the user's choices ----------
   const CH = (pi) => PRODUCTS[pi][3] || 1;  // in how many chains the product is sold (from the build)
   // a product of one chain (private label / internal code) is never the cross-chain reference (fruit and vegetables:
@@ -590,7 +660,7 @@ SEARCH_JS = r'''<script>
   function solve(item, refOverride) {
     const p = PRODUCTS, s = DATA.s;
     const multi = /\d\s*[*xX×]\s*\d/;
-    const otherOk = (pi) => (!OTHER.test(N(prep(p[pi][1]))) || item.q.some((q) => OTHER.test(q))) && (!multi.test(p[pi][1]) || multi.test(item.text));
+    const otherOk = (pi) => (!OTHER.test(WORDS[pi].join(" ")) || item.q.some((q) => OTHER.test(q))) && (!multi.test(p[pi][1]) || multi.test(item.text));
     const where = new Map();
     const wantV = VARIANT.test(item.text), varOk = (pi) => VARIANT.test(p[pi][1]) === wantV;
     const pctOk = (pi) => item.pct === null || item.pct === undefined || PCT[pi] === null || PCT[pi] === item.pct;  // "חלב 3%" is never 1% milk
@@ -963,8 +1033,9 @@ SEARCH_JS = r'''<script>
   // every branch in the price data within the distance (all chains, no cap), the delivery services, and branches with no
   // location in the chosen locality (listed apart). Kept loaded: a smaller distance later is only a filter.
   async function loadStores(home, radius, town) {
+    await ensureTiles(home.xy, radius);
     const conv = showConv();
-    let chosen = STORES.map((st, i) => ({ ...st, i, km: st.kind === "delivery" ? 0 : st.la == null ? null : km(home.xy, [st.la, st.lo]) }))
+    let chosen = STORES.map((st) => ({ ...st, i: REFKEY.get(st.ref), km: st.kind === "delivery" ? 0 : st.la == null ? null : km(home.xy, [st.la, st.lo]) }))
       .filter((st) => !/ליקוט|\bBE\d*\b/i.test(st.name))  // picking centres, beauty branches: not shops
       .filter((st) => conv || st.kind !== "convenience")
       .filter((st) => st.kind === "delivery" || (st.km != null ? st.km <= radius : !!town && L(st.addr || "").includes(town)))
@@ -976,10 +1047,15 @@ SEARCH_JS = r'''<script>
     if (capped) { const keep = new Set(located.slice(0, MAX_BRANCHES)); chosen = chosen.filter((st) => st.kind === "delivery" || st.unknown || keep.has(st)); }
     const toLoad = chosen.filter((st) => !fileCache.has(st.i)).length;
     if (toLoad > 40) $("out").innerHTML = `<div class=notice role=status>טוען מחירים מ-${toLoad} סניפים…${toLoad > 200 ? " (מרחק גדול באזור צפוף - זה עלול לקחת כמה שניות)" : ""}</div>`;
-    const rows = await Promise.all(chosen.map(async (st) => { if (!fileCache.has(st.i)) fileCache.set(st.i, await get(`data/s/${st.i}.json`)); return fileCache.get(st.i); }));
-    // product -> stores and prices, once (a long list in a dense area no longer rescans every store per line)
-    const byProduct = new Map();
-    rows.forEach((r, si) => r.forEach(([pi, price]) => { let a = byProduct.get(pi); if (!a) byProduct.set(pi, (a = [])); a.push(si, price); }));  // flat: si, price, si, price…
+    const rows = await Promise.all(chosen.map((st) => { if (!fileCache.has(st.i)) fileCache.set(st.i, branchPrices(st)); return fileCache.get(st.i); }));
+    await ensureCatalog();
+    // product -> [store, price, store, price...]: looked up when the search asks for a product (binary search in each
+    // branch's sorted list), cached - no up-front pass over every price of every branch
+    const memo = new Map();
+    const byProduct = { get: (pi) => { let a = memo.get(pi); if (a) return a; a = [];
+      for (let si = 0; si < rows.length; si++) { const ids = rows[si].ids; let lo = 0, hi = ids.length - 1;
+        while (lo <= hi) { const m = (lo + hi) >> 1, v = ids[m]; if (v === pi) { a.push(si, rows[si].pr[m] / 100); break; } if (v < pi) lo = m + 1; else hi = m - 1; } }
+      memo.set(pi, a); return a; } };
     DATA = { stores: chosen, s: rows, byProduct, radius, town, conv, capped };
   }
   // a failure the user can act on, in Hebrew
@@ -990,29 +1066,15 @@ SEARCH_JS = r'''<script>
   }
 
   async function search() {
-    if (!STORES) { $("out").innerHTML = `<div class=notice role=alert>נתוני המחירים עדיין לא נטענו. רעננו את העמוד ונסו שוב.</div>`; return; }
+    if (!MAN) { $("out").innerHTML = `<div class=notice role=alert>נתוני המחירים עדיין לא נטענו. רעננו את העמוד ונסו שוב.</div>`; return; }
     const p = GEO ? null : place();
     if (!p && !GEO) { $("out").innerHTML = `<div class=notice>בחרו יישוב מהרשימה (או "השתמשו במיקום הנוכחי שלי").</div>`; $("city").focus(); return; }
     if (p && $("street").value.trim() && !STREETS.some((x) => L(x) === L($("street").value))) { $("out").innerHTML = `<div class=notice>בחרו רחוב מהרשימה (או השאירו ריק).</div>`; return; }
     const lines = $("q").value.split(/\n|,(?!\d)|(?<!\d),/).map((l) => l.trim()).filter(Boolean);
     if (!lines.length) { $("out").innerHTML = `<div class=notice>כתבו לפחות מוצר אחד.</div>`; return; }
     const radius = +$("rad").value;
-    $("out").innerHTML = `<div class=notice role=status>${PRODUCTS ? "מחפש…" : "טוען את קטלוג המוצרים (רק בפעם הראשונה)…"}</div>`;
+    $("out").innerHTML = `<div class=notice role=status>${catalog ? "מחפש…" : "טוען את קטלוג המוצרים (רק בפעם הראשונה)…"}</div>`;
     const home = { ...(GEO ? { xy: GEO.xy, label: "המיקום הנוכחי שלך" } : await homePoint(p)), radius };
-    if (!PRODUCTS) {
-      PRODUCTS = await get("data/products.json");
-      WORDS = PRODUCTS.map((x) => N(prep(x[1]).replace(/\d+(?:\.\d+)?%/g, " ")).split(" "));
-      PCT = PRODUCTS.map((x) => pct(x[1]));
-      KEYIDX = new Map(PRODUCTS.map((x, i) => [x[0], i]));
-      // word index: the first 3 letters of each product word -> products (a 150-line list no longer scans 130k products per line)
-      WIDX = new Map();
-      WORDS.forEach((ws, pi) => ws.forEach((w) => { if (w.length < 2) return; const k = w.slice(0, 3); let a = WIDX.get(k); if (!a) WIDX.set(k, (a = [])); if (a[a.length - 1] !== pi) a.push(pi); }));
-      try { CTRL = await get("data/controlled.json"); } catch { CTRL = {}; }  // optional: the page works without it
-      Object.entries(await get("data/refs.json")).forEach(([k, v]) => {
-        const pk = pct(k), words = N(prep(k).replace(/\d+(?:\.\d+)?%/g, " ")).split(" ").filter((w) => w.length > 1 && !/^\d+$/.test(w) && !UNITW.test(w));
-        REFS.set(words.join(" ") + "|" + (pk ?? ""), v);
-      });
-    }
     await loadStores(home, radius, p ? L(p.n) : null);
     vocab();
     const parsed = lines.map(parseLine), wrong = parsed.filter((it) => it.bad);
@@ -1199,7 +1261,7 @@ def render(jobs, titles, stamp, notice=""):
 <footer>מתעדכן אוטומטית כל 3 ימים. הסל הכי זול = הסכום הנמוך ביותר לכל המוצרים יחד, מבין החנויות שיש בהן הכי הרבה מהמוצרים (כולל תחליפים).
 <span id=local-tools hidden><br><a href="/advanced">הכלי המלא במחשב (בדיקה חיה של המחירים)</a></span></footer>
 </main>
-""" + SEARCH_JS + """
+""" + SEARCH_JS.replace("/*NORM_JS*/", NORM_JS) + """
 </body></html>"""
 
 
@@ -1286,6 +1348,10 @@ def main():
                   "כך שייתכן שהסל הכי זול שונה.")
         if last.get("stamp"):
             notice += f" העדכון המלא האחרון: {last['stamp']}."
+    # the published data format (site/d): region tiles, chain base lists, small branch files, product shards
+    import site_pack
+    if (SITE / "data" / "stores.json").exists():
+        site_pack.pack(SITE / "data", SITE / "d")
     (SITE / "index.html").write_bytes(render(jobs, titles, stamp, notice).encode("utf-8"))  # LF, byte-identical to GitHub
     # Run diagnostics (no address): which chains failed and why, readable at <page>/status.txt
     lines = [f"run {stamp}"]
