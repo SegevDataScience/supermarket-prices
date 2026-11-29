@@ -1,0 +1,35 @@
+# Geo-test: which chain price portals answer a GitHub Actions runner (outside Israel)? Read-only, keeps no price data;
+# the result table is in the run summary and on the branch "geotest-results" (geotest.json).
+name: geo-test
+on:
+  workflow_dispatch:
+  push:
+    branches: [geotest]
+permissions:
+  contents: write
+jobs:
+  geotest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests==2.34.2
+      - name: test every portal
+        run: python -B ops/geotest.py geotest.json
+        env:
+          PYTHONIOENCODING: utf-8
+      - name: save the result table (branch geotest-results)
+        if: always()
+        run: |
+          cp geotest.json /tmp/geotest.json 2>/dev/null || echo '{"error": "the test did not finish"}' > /tmp/geotest.json
+          git config user.name "geotest"
+          git config user.email "noreply@localhost"
+          git checkout --orphan geotest-results
+          git rm -rf -q .
+          cp /tmp/geotest.json geotest.json
+          git add geotest.json
+          git commit -q -m "geo-test result"
+          git push -f origin geotest-results
