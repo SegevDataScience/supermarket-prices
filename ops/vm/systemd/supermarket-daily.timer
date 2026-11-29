@@ -1,0 +1,11 @@
+# Every day at 06:30 Israel time (Carrefour publishes ~05:10, the other chains overnight).
+# Persistent=true: if the VM was off or rebooting at 06:30, the run starts as soon as it is back up.
+[Unit]
+Description=Daily supermarket price run
+
+[Timer]
+OnCalendar=*-*-* 06:30:00 Asia/Jerusalem
+Persistent=true
+
+[Install]
+WantedBy=timers.target

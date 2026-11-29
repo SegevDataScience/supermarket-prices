@@ -1,0 +1,14 @@
+[Unit]
+Description=Supermarket VM: disk usage check (issue at 70%)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=prices
+Group=prices
+EnvironmentFile=/etc/supermarket/env
+ExecStart=/opt/supermarket/disk_check.sh
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes

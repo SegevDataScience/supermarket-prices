@@ -1,0 +1,23 @@
+# The daily price run. Started by supermarket-daily.timer; manual run: sudo systemctl start supermarket-daily
+[Unit]
+Description=Supermarket prices: daily download, build, backup and publish
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=prices
+Group=prices
+EnvironmentFile=/etc/supermarket/env
+ExecStart=/opt/supermarket/run.sh
+TimeoutStartSec=4h
+Nice=5
+# hardening: the job can write only to /var/tmp (its temporary run folder) and /opt/supermarket (the venv)
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/tmp /opt/supermarket
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
