@@ -172,6 +172,16 @@ details.all summary{cursor:pointer;color:var(--accent);font-size:.88rem;font-wei
 .section-title{font-size:1.15rem;margin:28px 4px 0}
 footer{color:var(--muted);font-size:.85rem;margin:26px 4px;text-align:center;line-height:1.6}
 footer a{color:var(--accent)}
+#map{height:300px;border-radius:14px;border:1px solid var(--line);margin:14px 0 4px;z-index:0}
+@media (max-width:560px){#map{height:240px}}
+.pin{display:grid;place-items:center;width:28px;height:28px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#4b5563;
+  border:2px solid #fff;box-shadow:0 1px 4px rgb(0 0 0/.35)}
+.pin span{transform:rotate(45deg);color:#fff;font:700 12px/1 Heebo,system-ui,sans-serif}
+.pin.best{background:#0d7a5c;width:34px;height:34px} .pin.approx{opacity:.6;border-style:dashed}
+.home-pin{font-size:26px;line-height:1;filter:drop-shadow(0 1px 2px rgb(0 0 0/.4))}
+.leaflet-popup-content{font:14px/1.45 Heebo,system-ui,sans-serif;direction:rtl;text-align:right}
+.tradeoff{background:var(--card);border:1px dashed var(--accent);border-radius:12px;padding:10px 12px;margin-top:10px;font-size:.9rem}
+.row{cursor:pointer}
 a.web{color:var(--accent);font-weight:600;text-decoration:none;white-space:nowrap;margin-inline-start:6px;display:inline-block;padding:2px 0}
 a.web:hover{text-decoration:underline}
 @media (max-width:560px){.addr{grid-template-columns:1fr 1fr}.addr .wide{grid-column:1/-1}
@@ -206,6 +216,56 @@ SEARCH_JS = r'''<script>
     yohananof: "https://yochananof.co.il/", Keshet: "https://www.keshet-teamim.co.il/" };
   const site = (st) => { const u = SITES[String(st.ref || "").split(":")[0]];
     return u ? ` <a class=web href="${u}" target=_blank rel="noopener noreferrer" aria-label="האתר של ${esc(st.name)} (נפתח בלשונית חדשה)">אתר הרשת ↗</a>` : ""; };
+  // ---------- price vs distance ----------
+  const DELIVERY_FEE = 30;  // an assumed delivery fee, only when distance counts (else "close" would always mean delivery)
+  const perKm = () => +($("perkm").value || 0);
+  try { const v = localStorage.getItem("perkm"); if (v !== null && [...$("perkm").options].some((o) => o.value === v)) $("perkm").value = v; } catch {}
+  let LAST = null;  // the last results, re-ranked when the setting changes
+  $("perkm").addEventListener("change", () => {
+    try { localStorage.setItem("perkm", $("perkm").value); } catch {}
+    if (LAST) render(LAST.items, LAST.home);
+  });
+
+  // ---------- map (Leaflet + OpenStreetMap tiles, loaded on the first result) ----------
+  let leaflet = null, MAP = null;
+  function loadLeaflet() {
+    if (leaflet) return leaflet;
+    leaflet = new Promise((ok, fail) => {
+      const css = document.createElement("link"); css.rel = "stylesheet";
+      css.href = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"; document.head.appendChild(css);
+      const js = document.createElement("script"); js.src = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js";
+      js.onload = () => ok(window.L); js.onerror = () => { leaflet = null; fail(new Error("map")); }; document.head.appendChild(js);
+    });
+    return leaflet;
+  }
+  async function drawMap(home, ranked, best) {
+    const box = $("map"); if (!box) return;
+    let L;
+    try { L = await loadLeaflet(); } catch { box.remove(); return; }  // no map without the map library: the list still works
+    if (MAP) { MAP.remove(); MAP = null; }
+    if (!document.body.contains(box)) return;
+    MAP = L.map(box, { scrollWheelZoom: false, attributionControl: true });
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(MAP);
+    const pts = [home.xy];
+    L.marker(home.xy, { icon: L.divIcon({ className: "", html: '<div class=home-pin aria-hidden=true>🏠</div>', iconSize: [28, 28], iconAnchor: [14, 26] }),
+      title: "הבית", keyboard: false }).addTo(MAP).bindPopup(`<b>הכתובת שלך</b><br>${esc(home.label)}`);
+    const markers = new Map();
+    ranked.forEach((a, i) => {
+      if (a.st.kind === "delivery" || a.st.la == null) return;
+      const cls = `pin${a === best ? " best" : ""}${a.st.approx ? " approx" : ""}`;
+      const m = L.marker([a.st.la, a.st.lo], { title: a.st.name, riseOnHover: true, zIndexOffset: a === best ? 1000 : -i,
+        icon: L.divIcon({ className: "", html: `<div class="${cls}"><span>${i + 1}</span></div>`, iconSize: [28, 28], iconAnchor: [4, 28] }) })
+        .addTo(MAP).bindPopup(`<b>${i + 1}. ${esc(a.st.name)}</b><br>${money(a.total)} · ${a.found} מוצרים<br>${a.st.approx ? "≈ " : ""}${a.st.km.toFixed(1)} ק"מ מהבית${a.st.approx ? " (מיקום משוער)" : ""}`);
+      markers.set(a.si, m); pts.push([a.st.la, a.st.lo]);
+    });
+    MAP.fitBounds(pts, { padding: [28, 28], maxZoom: 15 });
+    $("out").querySelectorAll(".row[data-si]").forEach((row) => row.addEventListener("click", (e) => {
+      if (e.target.closest("a")) return;
+      const m = markers.get(+row.dataset.si); if (!m) return;
+      box.scrollIntoView({ behavior: "smooth", block: "center" }); MAP.setView(m.getLatLng(), Math.max(MAP.getZoom(), 14)); m.openPopup();
+    }));
+  }
   let PLACES = [], STORES = null, PRODUCTS = null, WORDS = null, REFS = new Map(), STREETS = [];
   const fileCache = new Map();
   let DATA = null;
@@ -431,13 +491,23 @@ SEARCH_JS = r'''<script>
       items.forEach((it) => { const x = it.r.picks[si]; if (x) { total += x.total; found++; if (x.sub) subs++; } });
       return { si, st, total: +total.toFixed(2), found, subs };
     }).filter((a) => a.found);
-    agg.sort((a, b) => (a.st.kind === "convenience") - (b.st.kind === "convenience") || b.found - a.found || a.total - b.total);
+    // what the trip costs: perKm for every km from home (delivery: an assumed fee instead) - "0.3 cheaper but far" loses
+    const k = perKm();
+    agg.forEach((a) => { a.trip = k ? (a.st.kind === "delivery" ? DELIVERY_FEE : +(k * a.st.km).toFixed(2)) : 0; a.eff = +(a.total + a.trip).toFixed(2); });
+    agg.sort((a, b) => (a.st.kind === "convenience") - (b.st.kind === "convenience") || b.found - a.found || a.eff - b.eff || a.total - b.total);
+    LAST = { items, home };
     if (!agg.length) { $("out").innerHTML = `<div class=notice>לא נמצאו מוצרים כאלה בחנויות ברדיוס שנבחר. נסו רדיוס גדול יותר או מילים אחרות.</div>`; return; }
     const w = agg[0], next = agg.find((a) => a !== w && a.found === w.found && a.st.kind !== "convenience");
+    // the cheapest by price alone, when distance changed the winner: say why
+    const cheapest = agg.filter((a) => a.found === w.found && a.st.kind !== "convenience").reduce((m, a) => (a.total < m.total ? a : m), w);
+    const why = k && cheapest !== w && cheapest.total < w.total - 0.005
+      ? `<div class=tradeoff>💡 הכי זול במחיר: <b>${esc(cheapest.st.name)}</b> - ${money(cheapest.total)}, ${cheapest.st.kind === "delivery" ? "במשלוח (+~₪" + DELIVERY_FEE + " דמי משלוח)" : cheapest.st.km.toFixed(1) + ' ק"מ'}.
+         הוא זול רק ב-${money(w.total - cheapest.total)}${cheapest.st.kind === "delivery" || w.st.kind === "delivery" ? "" : ` אבל רחוק יותר ב-${(cheapest.st.km - w.st.km).toFixed(1)} ק"מ`},
+         ולפי ₪${k} לכל ק"מ - ${esc(w.st.name)} משתלם יותר. אפשר לשנות את זה בשדה "כמה שווה לך כל ק"מ".</div>` : "";
     const medal = ["🥇", "🥈", "🥉"];
     const where = (st) => st.kind === "delivery" ? "🚚 משלוח עד הבית (יש לוודא שמגיעים לכתובת)" : `📍 ${st.approx ? "≈ " : ""}${st.km.toFixed(1)} ק"מ · ${esc(st.addr)}`;
     const old = [...new Set(S.map((st) => st.date))].sort();
-    const rows = agg.filter((a) => a.st.kind !== "convenience").map((a, i) => `<li class="row${a === w ? " best" : ""}"><span class=rank aria-label="מקום ${i + 1}">${medal[i] || i + 1}</span>
+    const rows = agg.filter((a) => a.st.kind !== "convenience").map((a, i) => `<li class="row${a === w ? " best" : ""}" data-si="${a.si}" title="הצג במפה"><span class=rank aria-label="מקום ${i + 1}">${medal[i] || i + 1}</span>
       <span class=who><b>${esc(a.st.name)}</b><small>${where(a.st)}${site(a.st)}</small></span>
       <span class=price><b>${money(a.total)}</b><small class="${a.found === items.length ? "ok" : "partial"}">${a.found}/${items.length} מוצרים${a.subs ? ` · ${a.subs} תחליפים` : ""}</small></span></li>`).join("");
     const prods = items.map((it, ii) => {
@@ -453,15 +523,20 @@ SEARCH_JS = r'''<script>
     $("out").innerHTML = `
       ${S.some((x) => x.kind !== "delivery") ? "" : `<div class=notice>אין סניפים ברדיוס שנבחר - מוצגים רק שירותי משלוחים. אפשר להגדיל את הרדיוס.</div>`}
       <p class=meta>📍 ${esc(home.label)} · ${S.filter((x) => x.kind !== "delivery").length} סניפים ברדיוס · מחירים מ-${esc(old.map((d) => d.split("-").reverse().slice(0, 2).join(".")).join(", "))}</p>
-      <div class=hero><div class=hero-tag>🏆 הסל הכי זול</div><div class=hero-store>${esc(w.st.name)}</div>
+      <div class=hero><div class=hero-tag>${k ? "🏆 הכי משתלם (מחיר + מרחק)" : "🏆 הסל הכי זול"}</div><div class=hero-store>${esc(w.st.name)}</div>
         <div class=hero-where>${where(w.st)}${site(w.st)}</div><div class=hero-total>${money(w.total)}</div>
         <div class=chips><span class=chip>✔ ${w.found} מתוך ${items.length} מוצרים</span>${w.subs ? `<span class=chip>↺ ${w.subs} תחליפים</span>` : ""}
-        ${next && next.total - w.total > 0.005 ? `<span class="chip good">חוסך ${money(next.total - w.total)} לעומת ${esc(next.st.name)}</span>` : ""}</div></div>
-      <h3>דירוג החנויות</h3><ol class=ranking>${rows}</ol>
+        ${!k && next && next.total - w.total > 0.005 ? `<span class="chip good">חוסך ${money(next.total - w.total)} לעומת ${esc(next.st.name)}</span>` : ""}
+        ${k && w.trip ? `<span class=chip>${w.st.kind === "delivery" ? `+~₪${DELIVERY_FEE} דמי משלוח משוערים` : `מרחק: +${money(w.trip)}`} = ${money(w.eff)}</span>` : ""}</div>${why}</div>
+      <div id=map role=region aria-label="מפת החנויות: הבית והחנויות לפי המקום בדירוג"></div>
+      <h3>דירוג החנויות</h3>
+      ${k ? `<p class=fine style="margin-top:-6px">מדורג לפי סכום הסל + ₪${k} לכל ק"מ מהבית (בקו אוויר), מבין החנויות עם הכי הרבה מוצרים. לחיצה על חנות מראה אותה במפה.</p>` : `<p class=fine style="margin-top:-6px">לחיצה על חנות מראה אותה במפה.</p>`}
+      <ol class=ranking>${rows}</ol>
       <div class=downloads><button type=button class="btn small" id=xls>⬇ הורדה לאקסל</button></div>
       <details class=more open><summary>פירוט לפי מוצר (אפשר להחליף את המוצר להשוואה)</summary><ul class=products>${prods}</ul></details>
       <p class=fine>ההתאמה לפי שם המוצר והברקוד (מוצרים שחופשו באפליקציה - בדיוק כמו באפליקציה); "תחליף" = החנות לא מוכרת את אותו מוצר. ירקות בלי ק"ג נספרים כ-150 גרם ליחידה. מרחקים בקו אוויר.</p>`;
     $("xls").addEventListener("click", () => download(agg, items, home));
+    drawMap(home, agg.filter((a) => a.st.kind !== "convenience"), w);
     $("out").querySelectorAll("select[data-i]").forEach((sel) => sel.addEventListener("change", () => {
       const cur = {}; $("out").querySelectorAll("select[data-i]").forEach((x) => { cur[+x.dataset.i] = +x.value; });
       const box = $("out").querySelector(".notice"); const keep = box ? box.outerHTML : "";
@@ -474,9 +549,9 @@ SEARCH_JS = r'''<script>
   function download(agg, items, home) {
     const S = DATA.stores, q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const out = [["השוואת מחירים", home.label, new Date().toLocaleDateString("he-IL")], [],
-      ["מקום", "חנות", "כתובת", "מרחק (ק\"מ)", "סה\"כ (₪)", "מוצרים שנמצאו", "מתוך", "תחליפים", "תאריך המחירים"]];
+      ["מקום", "חנות", "כתובת", "מרחק (ק\"מ)", "סה\"כ (₪)", "עלות מרחק / משלוח (₪)", "סה\"כ כולל מרחק (₪)", "מוצרים שנמצאו", "מתוך", "תחליפים", "תאריך המחירים"]];
     agg.forEach((a, i) => out.push([i + 1, a.st.name, a.st.kind === "delivery" ? "משלוח" : a.st.addr, a.st.kind === "delivery" ? "" : a.st.km.toFixed(1),
-      a.total.toFixed(2), a.found, items.length, a.subs, a.st.date]));
+      a.total.toFixed(2), (a.trip || 0).toFixed(2), (a.eff ?? a.total).toFixed(2), a.found, items.length, a.subs, a.st.date]));
     out.push([], ["מוצר מבוקש", "חנות", "המוצר בחנות", "כמות", "מחיר ליחידה (₪)", "סה\"כ (₪)", "תחליף?", "תאריך המחיר"]);
     items.forEach((it) => it.r.picks.forEach((x, si) => { if (x) out.push([it.text, S[si].name, PRODUCTS[x.pi][1], it.r.units, x.price.toFixed(2), x.total.toFixed(2), x.sub ? "כן" : "", S[si].date]); }));
     const blob = new Blob(["\ufeff" + out.map((r) => r.map(q).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
@@ -614,6 +689,9 @@ def render(jobs, titles, stamp, notice=""):
     <label class="ac wide" for=city>עיר / יישוב / אזור<input id=city role=combobox aria-autocomplete=list aria-expanded=false aria-controls=city-list autocomplete=off autocorrect=off spellcheck=false placeholder="התחילו להקליד ובחרו מהרשימה"><div id=city-list class=ac-list role=listbox aria-label="יישובים" hidden></div></label>
     <label class="ac wide" for=street>רחוב (לא חובה)<input id=street role=combobox aria-autocomplete=list aria-expanded=false aria-controls=street-list autocomplete=off autocorrect=off spellcheck=false disabled placeholder="בחרו יישוב קודם"><div id=street-list class=ac-list role=listbox aria-label="רחובות" hidden></div></label>
     <label for=num>מספר בית<input id=num inputmode=numeric maxlength=5 placeholder="לא חובה"></label>
+    <label class=wide for=perkm>כמה שווה לך כל ק"מ מהבית?<select id=perkm>
+      <option value=0>רק המחיר קובע</option><option value=0.5>₪0.5 לק"מ</option><option value=1 selected>₪1 לק"מ (מומלץ)</option>
+      <option value=2>₪2 לק"מ</option><option value=3>₪3 לק"מ</option><option value=5>₪5 לק"מ - קרוב זה הכי חשוב</option></select></label>
     <label for=rad>רדיוס חיפוש<select id=rad><option value=2>2 ק"מ</option><option value=3>3 ק"מ</option><option value=4 selected>4 ק"מ</option><option value=6>6 ק"מ</option><option value=8>8 ק"מ</option><option value=12>12 ק"מ</option></select></label>
   </div>
   <div class=step><span class=num aria-hidden=true>2</span><label for=q>מה קונים?</label></div>
