@@ -221,6 +221,8 @@ def main():
     log(f"dropped {n} impossible prices, e.g. {ex[:4]}")
     moved = fix_far_stores(OUT)
     log(f"moved to their own town: {len(moved)} {moved[:5]}")
+    shared, total = annotate_products(OUT)
+    log(f"products sold in 2+ chains: {shared} of {total}")
     swap_in()
     log(f"done: {len(meta)} branches with prices, {len(products)} products, {len(places)} localities")
 
@@ -354,6 +356,35 @@ def fix_far_stores(folder):
     return moved
 
 
+def annotate_products(folder):
+    """products.json rows become [key, name, weighed, chains, brand]: in how many chains the product is sold (a product
+    of one chain only - private label, internal code - is never the cross-chain reference: "חלבה" must not be
+    Shufersal's own halva) and its manufacturer, from the price files. Idempotent."""
+    products = json.loads((folder / "products.json").read_text(encoding="utf-8"))
+    stores = json.loads((folder / "stores.json").read_text(encoding="utf-8"))["stores"]
+    index = {row[0]: i for i, row in enumerate(products)}
+    chains = [set() for _ in products]
+    brand = [""] * len(products)
+    for i, st in enumerate(stores):
+        f = folder / "s" / f"{i}.json"
+        if not f.exists():
+            continue
+        chain, sid = st["ref"].split(":", 1)
+        for pi, _ in json.loads(f.read_text(encoding="utf-8")):
+            chains[pi].add(chain)
+        tsv = app.CACHE_DIR / f'{chain}-{sid}-{st["date"].replace("-", "")}.tsv'
+        if tsv.exists():
+            for r in app._load_tsv(tsv):
+                code = r[0].strip()
+                pi = index.get(code if code.isdigit() and len(code) >= 8 else f"{chain}:{code}")
+                maker = r[7].strip() if len(r) > 7 else ""
+                if pi is not None and maker and not brand[pi] and maker not in ("לא ידוע", "כללי", "0"):
+                    brand[pi] = maker[:24]
+    out = [[row[0], row[1], row[2], len(chains[i]), brand[i]] for i, row in enumerate(products)]
+    (folder / "products.json").write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    return sum(1 for c in chains if len(c) >= 2), len(out)
+
+
 def swap_in():
     """Replace site/data with the finished build (retries: a file being served can block a rename briefly)."""
     old = LIVE.with_name("data.old")
@@ -378,5 +409,6 @@ if __name__ == "__main__":
         print(clean_price_files(LIVE))
         print("hidden localities:", hide_suspicious_places(LIVE))
         print("moved branches:", fix_far_stores(LIVE))
+        print("products in 2+ chains / all:", annotate_products(LIVE))
     else:
         main()
