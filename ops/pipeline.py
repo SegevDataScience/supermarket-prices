@@ -42,7 +42,7 @@ ISRAEL_ONLY = ["carrefour", "victory", "mahsaniashuk", "hazihinam"]  # blocked f
 WORK_STATE = ["controlled_prices.json", "health-last.json", "geocode_ui.json", "geocode_approx.json",
               "regions-places.json", "regions-streets.json"]  # allow-list: nothing personal is ever saved
 CACHE_STATE_GLOBS = ["geocode.json", "chainid-*.json", "stores-*-*.json"]
-STATE_TAG = "state"            # release with: state.tar.gz, snapshot.parquet, site.tar.gz
+STATE_TAG = "state"  # release: state.tar.gz, snapshot(.items).parquet, registry.parquet (all variant ids), site.tar.gz
 LOCK_STALE_H = 5
 
 
@@ -364,12 +364,14 @@ def steps(a, work, store, log, issues, problems):
     (wdir / "carrefour_ids.json").write_text(json.dumps(car, ensure_ascii=False, indent=1, sort_keys=True), encoding="utf-8")
     for f in (ROOT / "family" / "data").glob("*.json"):  # product decisions (public, in the repo)
         shutil.copyfile(f, wdir / f.name)
-    prev_snap = dl / "snapshot.parquet"
-    if store.get_asset(STATE_TAG, "snapshot.parquet", prev_snap):
+    prev_snap, registry = dl / "snapshot.parquet", dl / "registry.parquet"
+    if store.get_asset(STATE_TAG, "snapshot.parquet", prev_snap) and             store.get_asset(STATE_TAG, "snapshot.items.parquet", H.items_path(prev_snap)):
         log(f"snapshot: {H.to_cache(prev_snap, cache)} branches restored as fallback files")
     else:
         prev_snap = None
         log("snapshot: none yet")
+    if not store.get_asset(STATE_TAG, "registry.parquet", registry):
+        registry = None
     site = ROOT / "site"
     if store.get_asset(STATE_TAG, "site.tar.gz", dl / "site.tar.gz"):
         shutil.rmtree(site, ignore_errors=True)
@@ -395,22 +397,30 @@ def steps(a, work, store, log, issues, problems):
     day = a.from_cache or datetime.now().strftime("%Y%m%d")
     stores = json.loads((site / "data" / "stores.json").read_text(encoding="utf-8"))["stores"]
     snap = dl / f"snapshot-{day}.parquet"
-    nb, nr = H.snapshot(cache, [s["ref"] for s in stores], day, snap)
-    log(f"snapshot {day}: {nb} branches, {nr} rows, {snap.stat().st_size / 1e6:.1f} MB")
+    sn = H.snapshot(cache, [s["ref"] for s in stores], day, snap, registry=registry)
+    size = lambda p: f"{(p.stat().st_size + H.items_path(p).stat().st_size) / 1e6:.1f} MB"  # noqa: E731
+    log(f"snapshot {day}: {sn['branches']} branches, {sn['rows']} rows, {sn['new_vars']} new variants, {size(snap)}")
+    reg_out = dl / "registry-new.parquet"
+    H.save_registry(sn["registry"], reg_out)
+
+    def put(tag, name, path):  # a file and its items (dimension) file
+        store.put_asset(tag, name, path)
+        store.put_asset(tag, name.replace(".parquet", ".items.parquet"), H.items_path(path))
     month = f"history-{day[:4]}-{day[4:6]}"
     try:
         have = store.list_assets(month)
         # monthly full on the month's first run (or with no previous snapshot); a rerun on the full's own day
         # replaces the full - a delta dated the same day as the full would be skipped by a restore
         if not any(n.startswith("full-") for n in have) or prev_snap is None or f"full-{day}.parquet" in have:
-            store.put_asset(month, f"full-{day}.parquet", snap)
-            log(f"{month}: full-{day}.parquet (monthly full)")
+            put(month, f"full-{day}.parquet", snap)
+            log(f"{month}: full-{day}.parquet (monthly full) {size(snap)}")
         else:
             d = dl / f"delta-{day}.parquet"
-            st = H.delta(prev_snap, snap, d)
-            store.put_asset(month, d.name, d)
-            log(f"{month}: {d.name} {st} {d.stat().st_size / 1e6:.1f} MB")
-        store.put_asset(STATE_TAG, "snapshot.parquet", snap)
+            st = H.delta(prev_snap, snap, d, sn["registry"].new)
+            put(month, d.name, d)
+            log(f"{month}: {d.name} {st} {size(d)}")
+        put(STATE_TAG, "snapshot.parquet", snap)
+        store.put_asset(STATE_TAG, "registry.parquet", reg_out)
         issues.set("Backup failed", False, "History upload OK again.")
     except Exception as e:  # noqa: BLE001 - the site still publishes; the issue says the backup is behind
         problems.append(f"backup: {e}")

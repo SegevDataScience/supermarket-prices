@@ -93,10 +93,12 @@ class History(unittest.TestCase):
             row = lambda code, price: "\t".join([code, "מוצר " + code, price, "1", "יח", "0", price, "x"])  # noqa: E731
             put("1", "20261130", [row("111", "5.00"), row("222", "7.90"), row("222", "7.90")])
             put("2", "20261130", [row("333", "3.00")])
-            H.snapshot(c, ["shufersal:1", "shufersal:2"], "20261130", d / "a.parquet")
+            a = H.snapshot(c, ["shufersal:1", "shufersal:2"], "20261130", d / "a.parquet")
+            H.save_registry(a["registry"], d / "reg.parquet")
             put("1", "20261201", [row("111", "5.50"), row("222", "7.90"), row("444", "1.00")])  # changed, gone, new
-            H.snapshot(c, ["shufersal:1", "shufersal:2"], "20261201", d / "b.parquet")          # branch 2: fallback
-            st = H.delta(d / "a.parquet", d / "b.parquet", d / "delta.parquet")
+            b = H.snapshot(c, ["shufersal:1", "shufersal:2"], "20261201", d / "b.parquet", registry=d / "reg.parquet")
+            self.assertEqual(b["new_vars"], 1)                                                  # only "מוצר 444"
+            st = H.delta(d / "a.parquet", d / "b.parquet", d / "delta.parquet", b["registry"].new)
             self.assertEqual((st["upserts"], st["deletes"]), (2, 1))  # 111 changed, 444 new; the 2nd 222 gone
             H.apply(d / "a.parquet", [d / "delta.parquet"], d / "r.parquet")
             self.assertEqual(H.rows_of(d / "r.parquet"), H.rows_of(d / "b.parquet"))
@@ -104,6 +106,7 @@ class History(unittest.TestCase):
             self.assertEqual(H.to_cache(d / "r.parquet", out), 2)
             self.assertIn("store id in file 1", (out / "shufersal-1-20261201.src").read_text(encoding="utf-8"))
             self.assertEqual((out / "shufersal-2-20261130.tsv").read_text(encoding="utf-8"), row("333", "3.00"))
+            self.assertEqual((H.agorot("12.9"), H.agorot("7"), H.agorot(""), H.money(1290)), (1290, 700, None, "12.90"))
 
 
 if __name__ == "__main__":

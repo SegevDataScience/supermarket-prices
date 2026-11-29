@@ -1,164 +1,245 @@
 """Price history in Parquet + zstd: a full snapshot once a month and a small delta every day.
 
-A *snapshot* is every published branch's price rows as of one day: for each branch, its newest accepted price file
-up to 7 days old (the same rule the build uses). Rows are the normalized TSV columns, kept as text so a restore gives
-back exactly what the build read. One row group per branch, so everything is processed one branch at a time and fits
-in a small VM's memory.
+A *snapshot* is every published branch's prices as of one day: for each branch, its newest accepted price file up
+to 7 days old (the same rule the build uses). It is two files:
 
-A *delta* holds only what changed since the previous snapshot: rows added or changed (op "u") and rows gone (op "d"),
-keyed by (branch, item code, n-th occurrence of that code in the file), plus the full branch table (file name, day).
+  <name>.parquet        facts, one row per price: code, store ("chain:id"), dup (n-th time the code appears in that
+                        file), price and unit price as integer agorot, var (the product variant id); sorted by code
+                        then store, dictionary encoding on, zstd level 19
+  <name>.items.parquet  the variant dimension: var -> name, quantity, unit, weighted flag, manufacturer - each distinct
+                        description once, not repeated per row. Variant ids are stable: a registry carried from day to
+                        day (the "state" snapshot holds every variant seen); a monthly full keeps only the ones it uses.
+  branch table (file name, file day, store check) in the facts file's metadata.
 
-    snapshot(cache, refs, day, path)          the published branches of `day`, from the per-branch TSV cache
-    delta(prev, cur, path)                    what changed from snapshot prev to snapshot cur
-    apply(base, deltas, path)                 base snapshot + deltas in order -> the snapshot of the last delta's day
-    to_cache(path, cache)                     write a snapshot back as per-branch TSV files (restore / fallback)
-    rows_of(path)                             {ref: sorted rows} - for comparing two snapshots
+A *delta* holds only what changed since the previous snapshot (op "u" = added/changed, "d" = gone), keyed by
+(code, store, dup), plus the variants that are new that day. Deltas and fulls are computed with vectorized joins
+(pyarrow), so a small VM handles them.
+
+    snapshot(cache, refs, day, path, registry=None)   -> {"branches", "rows", "new_vars"}
+    delta(prev, cur, path)                            -> {"upserts", "deletes", "branches"}
+    apply(base, deltas, path)                         -> (branches, rows)
+    to_cache(path, cache)                             per-branch TSV files again (restore / 7-day fallback)
+    rows_of(path)                                     {ref: sorted normalized rows} - to compare two snapshots
 """
+import hashlib
 import json
 import sys
-from collections import defaultdict
 from pathlib import Path
 
 import pyarrow as pa
+import pyarrow.compute as pc
 import pyarrow.parquet as pq
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "family"))
 import integrity as I  # noqa: E402
 
-NCOL = 8  # the TSV columns of fresh_prices.COLS
-ROW = pa.schema([("chain", pa.string()), ("store", pa.string()), ("dup", pa.int16())]
-                + [(f"c{i}", pa.string()) for i in range(NCOL)])
-DELTA = pa.schema([("op", pa.string())] + list(ROW))
-WRITE = {"compression": "zstd", "compression_level": 9, "use_dictionary": True}
+NCOL = 8  # fresh_prices.COLS: code, name, price, quantity, unit, weighted, unit price, manufacturer
+FACT = pa.schema([("code", pa.string()), ("store", pa.string()), ("dup", pa.int8()), ("price", pa.int32()),
+                  ("uprice", pa.int32()), ("var", pa.int32())])
+DELTA = pa.schema([("op", pa.string())] + list(FACT))
+ITEMS = pa.schema([("var", pa.int32()), ("name", pa.string()), ("qty", pa.string()), ("unit", pa.string()),
+                   ("weighted", pa.string()), ("manufacturer", pa.string())])
+KEY = ["code", "store", "dup"]
+WRITE = {"compression": "zstd", "compression_level": 19, "use_dictionary": True, "row_group_size": 1 << 20}
 
 
-def _tsv_rows(path):
-    rows, seen = [], defaultdict(int)
-    for line in Path(path).read_text(encoding="utf-8").splitlines():
-        p = line.rstrip("\r").split("\t")
-        if not line.strip():
-            continue
-        p = (p + [""] * NCOL)[:NCOL]
-        rows.append((seen[p[0]], *p))
-        seen[p[0]] += 1
-    return rows
+def items_path(p):
+    p = Path(p)
+    return p.with_name(p.stem + ".items.parquet")
 
 
-def _table(chain, store, rows, op=None):
-    cols = {"chain": [chain] * len(rows), "store": [store] * len(rows), "dup": [r[0] for r in rows]}
-    for i in range(NCOL):
-        cols[f"c{i}"] = [r[1 + i] for r in rows]
-    if op is not None:
-        cols = {"op": [op] * len(rows), **cols}
-    return pa.table(cols, schema=DELTA if op is not None else ROW)
+def agorot(s):
+    s = (s or "").strip()
+    if not s:
+        return None
+    whole, _, frac = s.partition(".")
+    return int(whole or 0) * 100 + int((frac + "00")[:2])
 
 
-def snapshot(cache, refs, day, path):
-    """refs: ["chain:store_id", ...]. Returns (branches, rows)."""
-    cache, branches, n = Path(cache), {}, 0
-    with pq.ParquetWriter(path, ROW, **WRITE) as w:
-        for ref in sorted(set(refs)):
-            chain, sid = ref.split(":")
-            found = I.find_tsv(cache, chain, sid, day)
-            if not found:
-                continue
-            tsv, fday = found
-            src = tsv.with_suffix(".src")
-            fname, check = (src.read_text(encoding="utf-8").split("\t") + [""])[:2] if src.exists() else ("", "")
-            rows = _tsv_rows(tsv)
-            if not rows:
-                continue
-            w.write_table(_table(chain, sid, rows))
-            branches[ref] = {"rg": len(branches), "day": I.file_day(tsv, fday), "file": fname.strip(), "check": check.strip()}
-            n += len(rows)
-        w.add_key_value_metadata({"branches": json.dumps(branches), "day": day})
-    return len(branches), n
+def money(a):
+    return "" if a is None else f"{a // 100}.{a % 100:02d}"
+
+
+class Registry:
+    """variant description -> stable id (ids only grow)."""
+
+    def __init__(self, items_file=None):
+        self.ids, self.rows, self.new = {}, [], []
+        if items_file and Path(items_file).exists():
+            t = pq.read_table(items_file).to_pydict()
+            for i, v in enumerate(t["var"]):
+                desc = tuple(t[c][i] for c in ("name", "qty", "unit", "weighted", "manufacturer"))
+                self.ids[self._h(desc)] = v
+                self.rows.append((v, *desc))
+        self.next = max((r[0] for r in self.rows), default=-1) + 1
+
+    @staticmethod
+    def _h(desc):
+        return hashlib.blake2b("\x1f".join(desc).encode(), digest_size=8).digest()
+
+    def id(self, desc):
+        h = self._h(desc)
+        v = self.ids.get(h)
+        if v is None:
+            v = self.ids[h] = self.next
+            self.next += 1
+            self.rows.append((v, *desc))
+            self.new.append((v, *desc))
+        return v
+
+
+def _items_table(rows):
+    rows = sorted(rows)
+    return pa.table({"var": [r[0] for r in rows], **{c: [r[i + 1] for r in rows] for i, c in
+                                                     enumerate(("name", "qty", "unit", "weighted", "manufacturer"))}},
+                    schema=ITEMS)
+
+
+def _write(table, path, meta, schema):
+    table = table.cast(schema).replace_schema_metadata({k: json.dumps(v) for k, v in meta.items()})
+    pq.write_table(table, path, **WRITE)
 
 
 def _meta(path):
-    kv = pq.ParquetFile(path).metadata.metadata or {}
-    return json.loads(kv[b"branches"]), kv[b"day"].decode()
+    kv = pq.ParquetFile(path).schema_arrow.metadata or {}
+    return {k.decode(): json.loads(v) for k, v in kv.items() if k != b"ARROW:schema"}
 
 
-def _branch_rows(pf, rg):
-    t = pf.read_row_group(rg).to_pydict()
-    return {(t["c0"][i], t["dup"][i]): tuple(t[f"c{k}"][i] for k in range(NCOL)) for i in range(len(t["dup"]))}
+def snapshot(cache, refs, day, path, registry=None):
+    """refs: ["chain:store_id", ...]; registry: the previous snapshot's items file (keeps variant ids stable).
+    Writes path (facts), items_path(path) (the variants this snapshot uses) and items_path(path)+registry update
+    via the returned Registry. Returns stats."""
+    cache, reg = Path(cache), Registry(registry)
+    cols = {c: [] for c in FACT.names}
+    branches = {}
+    for ref in sorted(set(refs)):
+        chain, sid = ref.split(":")
+        found = I.find_tsv(cache, chain, sid, day)
+        if not found:
+            continue
+        tsv, fday = found
+        src = tsv.with_suffix(".src")
+        fname, check = (src.read_text(encoding="utf-8").split("\t") + [""])[:2] if src.exists() else ("", "")
+        seen, n = {}, 0
+        for line in tsv.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            p = (line.rstrip("\r").split("\t") + [""] * NCOL)[:NCOL]
+            price = agorot(p[2])
+            if price is None:
+                continue
+            d = seen.get(p[0], 0)
+            seen[p[0]] = d + 1
+            cols["code"].append(p[0])
+            cols["store"].append(ref)
+            cols["dup"].append(d)
+            cols["price"].append(price)
+            cols["uprice"].append(agorot(p[6]))
+            cols["var"].append(reg.id((p[1], p[3], p[4], p[5], p[7])))
+            n += 1
+        if n:
+            branches[ref] = {"day": I.file_day(tsv, fday), "file": fname.strip(), "check": check.strip(), "rows": n}
+    t = pa.table(cols, schema=FACT).sort_by([("code", "ascending"), ("store", "ascending"), ("dup", "ascending")])
+    _write(t, path, {"branches": branches, "day": day}, FACT)
+    used = set(pc.unique(t["var"]).to_pylist())
+    pq.write_table(_items_table([r for r in reg.rows if r[0] in used]), items_path(path), **WRITE)
+    return {"branches": len(branches), "rows": t.num_rows, "new_vars": len(reg.new), "registry": reg}
 
 
-def delta(prev, cur, path):
-    """Returns {"upserts": n, "deletes": n, "branches": n}."""
-    pb, _ = _meta(prev)
-    cb, day = _meta(cur)
-    pp, cp = pq.ParquetFile(prev), pq.ParquetFile(cur)
-    stats = {"upserts": 0, "deletes": 0, "branches": len(cb)}
-    with pq.ParquetWriter(path, DELTA, **WRITE) as w:
-        for ref, m in cb.items():
-            chain, sid = ref.split(":")
-            new = _branch_rows(cp, m["rg"])
-            old = _branch_rows(pp, pb[ref]["rg"]) if ref in pb else {}
-            up = [(k[1], *v) for k, v in new.items() if old.get(k) != v]
-            dl = [(k[1], k[0], *[""] * (NCOL - 1)) for k in old if k not in new]
-            if up:
-                w.write_table(_table(chain, sid, up, "u"))
-            if dl:
-                w.write_table(_table(chain, sid, dl, "d"))
-            stats["upserts"] += len(up)
-            stats["deletes"] += len(dl)
-        w.add_key_value_metadata({"branches": json.dumps({r: {k: v for k, v in m.items() if k != "rg"} for r, m in cb.items()}),
-                                  "day": day, "base_day": _meta(prev)[1]})
-    return stats
+def save_registry(reg, path):
+    """The cumulative variant registry (all ids ever given) - kept in the state, not in the monthly history."""
+    pq.write_table(_items_table(reg.rows), path, **WRITE)
+
+
+def _keyed(t):
+    return t.select(KEY + ["price", "uprice", "var"]).cast(pa.schema([f for f in FACT]))
+
+
+def delta(prev, cur, path, new_vars=None):
+    """What changed from snapshot prev to cur. new_vars: rows (var, desc...) first seen in cur (from snapshot())."""
+    a, b = _keyed(pq.read_table(prev)), _keyed(pq.read_table(cur))
+    j = b.join(a, keys=KEY, join_type="full outer", left_suffix="", right_suffix="_old")
+    gone = pc.is_null(j["price"])
+    changed = pc.or_(pc.is_null(j["price_old"]),
+                     pc.or_(pc.not_equal(j["price"], j["price_old"]),
+                            pc.or_(pc.not_equal(pc.fill_null(j["uprice"], -1), pc.fill_null(j["uprice_old"], -1)),
+                                   pc.not_equal(j["var"], j["var_old"]))))
+    changed = pc.and_(pc.invert(gone), pc.fill_null(changed, True))
+    up = j.filter(changed).select(FACT.names)
+    dl = j.filter(gone).select(KEY)
+    up = up.add_column(0, "op", pa.array(["u"] * up.num_rows, pa.string()))
+    dl = pa.table({"op": pa.array(["d"] * dl.num_rows, pa.string()), **{k: dl[k] for k in KEY},
+                   "price": pa.nulls(dl.num_rows, pa.int32()), "uprice": pa.nulls(dl.num_rows, pa.int32()),
+                   "var": pa.nulls(dl.num_rows, pa.int32())}, schema=DELTA)
+    out = pa.concat_tables([up.cast(DELTA), dl]).sort_by([("code", "ascending"), ("store", "ascending")])
+    m = _meta(cur)
+    _write(out, path, {"branches": m["branches"], "day": m["day"], "base_day": _meta(prev)["day"]}, DELTA)
+    pq.write_table(_items_table(new_vars or []), items_path(path), **WRITE)
+    return {"upserts": up.num_rows, "deletes": dl.num_rows, "branches": len(m["branches"])}
 
 
 def apply(base, deltas, path):
-    """base snapshot + delta files (in day order) -> snapshot at path. Returns (branches, rows)."""
-    bb, _ = _meta(base)
-    bp = pq.ParquetFile(base)
-    changes, branches, day = defaultdict(list), {r: {k: v for k, v in m.items() if k != "rg"} for r, m in bb.items()}, None
-    for d in deltas:  # deltas are small: keep their ops grouped by branch, in order
-        t = pq.read_table(d).to_pydict()
-        for i in range(len(t["op"])):
-            changes[f"{t['chain'][i]}:{t['store'][i]}"].append((t["op"][i], (t["c0"][i], t["dup"][i]),
-                                                                 tuple(t[f"c{k}"][i] for k in range(NCOL))))
-        branches, day = _meta(d)
-    n, out = 0, {}
-    with pq.ParquetWriter(path, ROW, **WRITE) as w:
-        for ref in sorted(branches):
-            rows = _branch_rows(bp, bb[ref]["rg"]) if ref in bb else {}
-            for op, key, vals in changes.get(ref, []):
-                if op == "u":
-                    rows[key] = vals
-                else:
-                    rows.pop(key, None)
-            if not rows:
-                continue
-            chain, sid = ref.split(":")
-            w.write_table(_table(chain, sid, [(k[1], *v) for k, v in rows.items()]))
-            out[ref] = {**branches[ref], "rg": len(out)}
-            n += len(rows)
-        w.add_key_value_metadata({"branches": json.dumps(out), "day": day or _meta(base)[1]})
-    return len(out), n
+    """base snapshot + delta files (in day order) -> snapshot at path (+ its items file). Returns (branches, rows)."""
+    t = _keyed(pq.read_table(base))
+    items = [pq.read_table(items_path(base))]
+    m = _meta(base)
+    for d in deltas:
+        dt = pq.read_table(d)
+        t = t.join(dt.select(KEY), keys=KEY, join_type="left anti")
+        t = pa.concat_tables([t, _keyed(dt.filter(pc.equal(dt["op"], "u")).drop_columns(["op"]))])
+        items.append(pq.read_table(items_path(d)))
+        m = _meta(d)
+    keep = pa.array(list(m["branches"]), pa.string())
+    t = t.filter(pc.is_in(t["store"], value_set=keep))
+    t = t.sort_by([("code", "ascending"), ("store", "ascending"), ("dup", "ascending")])
+    _write(t, path, {"branches": m["branches"], "day": m["day"]}, FACT)
+    it = pa.concat_tables(items)
+    used = pc.is_in(it["var"], value_set=pc.unique(t["var"]))
+    it = it.filter(used)
+    rows = {r["var"]: r for r in it.to_pylist()}  # same var -> same description in every file
+    pq.write_table(_items_table([(v, r["name"], r["qty"], r["unit"], r["weighted"], r["manufacturer"])
+                                 for v, r in rows.items()]), items_path(path), **WRITE)
+    return len(m["branches"]), t.num_rows
+
+
+def _by_store(path):
+    """{ref: [(code, dup, price, uprice, var), ...]} in one pass (the table sorted by store)."""
+    t = pq.read_table(path).sort_by([("store", "ascending"), ("dup", "ascending")])
+    d = t.to_pydict()
+    out = {}
+    for i, ref in enumerate(d["store"]):
+        out.setdefault(ref, []).append((d["code"][i], d["dup"][i], d["price"][i], d["uprice"][i], d["var"][i]))
+    return out
+
+
+def _items(path):
+    t = pq.read_table(items_path(path)).to_pydict()
+    return {v: tuple(t[c][i] for c in ("name", "qty", "unit", "weighted", "manufacturer")) for i, v in enumerate(t["var"])}
 
 
 def to_cache(path, cache):
     """Write the snapshot as per-branch TSV/.date/.src files (they count as checked: they passed when first read)."""
     cache = Path(cache)
     cache.mkdir(parents=True, exist_ok=True)
-    branches, _ = _meta(path)
-    pf = pq.ParquetFile(path)
-    for ref, m in branches.items():
+    m, items = _meta(path), _items(path)
+    rows = _by_store(path)
+    for ref, b in m["branches"].items():
         chain, sid = ref.split(":")
-        base = cache / f"{chain}-{sid}-{m['day']}"
+        base = cache / f"{chain}-{sid}-{b['day']}"
         if base.with_suffix(".tsv").exists():
             continue
-        rows = _branch_rows(pf, m["rg"])
-        base.with_suffix(".tsv").write_text("\n".join("\t".join(v) for v in rows.values()), encoding="utf-8")
-        base.with_suffix(".date").write_text(m["day"], encoding="utf-8")
-        base.with_suffix(".src").write_text(f"{m['file']}\t{m['check']} (restored from history)",
-                                            encoding="utf-8")
-    return len(branches)
+        lines = []
+        for code, _, price, uprice, var in rows.get(ref, []):
+            name, qty, unit, weighted, manu = items[var]
+            lines.append("\t".join([code, name, money(price), qty, unit, weighted, money(uprice), manu]))
+        base.with_suffix(".tsv").write_text("\n".join(lines), encoding="utf-8")
+        base.with_suffix(".date").write_text(b["day"], encoding="utf-8")
+        base.with_suffix(".src").write_text(f"{b['file']}\t{b['check']} (restored from history)", encoding="utf-8")
+    return len(m["branches"])
 
 
 def rows_of(path):
-    branches, _ = _meta(path)
-    pf = pq.ParquetFile(path)
-    return {ref: sorted(_branch_rows(pf, m["rg"]).items()) for ref, m in branches.items()}
+    """{ref: sorted (code, dup, price, unit price, name, qty, unit, weighted, manufacturer)} - descriptions resolved,
+    so two snapshots with different variant ids still compare equal when the data is the same."""
+    items = _items(path)
+    return {ref: sorted((c, d, p, u, *items[v]) for c, d, p, u, v in rs) for ref, rs in _by_store(path).items()}
