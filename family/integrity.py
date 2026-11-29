@@ -1,0 +1,189 @@
+"""Data-integrity controls for the family page build (family/build_regions.py).
+
+Every control writes its result into health.json; the ones marked fatal stop the build before the new data is
+swapped in, so the site keeps the last good data. No AI, no network here (the canary in canary.py downloads).
+
+  product_key       the product a price row belongs to (barcode; a chain's internal code; generic produce codes
+                    split by unit: a per-kg price is never compared with a per-unit/pack price)
+  read_tsv          a branch's rows with a reason for every row it drops (row funnel, build side)
+  outliers          products whose chain medians differ > 3x AND by > 5 NIS ("מחיר חריג – כדאי לוודא")
+  name_mismatches   the same barcode with very different names in different chains (for review)
+  tidy_cache        gzip raw cache files older than 30 days in place (never deletes price data)
+"""
+import gzip
+import json
+import re
+import shutil
+import statistics
+from collections import defaultdict
+from datetime import datetime, timedelta
+from pathlib import Path
+
+GENERIC = re.compile(r"^7290000\d{6}$")  # chain-agnostic produce / meat / deli codes
+NON_WEIGHT_UNIT = re.compile(r"יח|ליטר|מ\"?ל|מיליליטר|liter|ml\b|unit", re.I)
+OUTLIER_RATIO, OUTLIER_NIS = 3.0, 5.0
+FALLBACK_DAYS = 7     # a branch whose newest file failed may use its last good file up to this old
+STALE_DAYS = 3        # a chain whose newest prices are older than this (vs the newest chain) is "stale"
+GZIP_AFTER_DAYS = 30  # raw cache files older than this are gzipped in place
+
+
+def product_key(chain, row):
+    """row = the TSV columns (itemcode, itemname, itemprice, quantity, unitofmeasure, bisweighted, ...)."""
+    code = row[0].strip()
+    if not (code.isdigit() and len(code) >= 8):
+        return f"{chain}:{code}"  # a chain's internal code: compared by name, never across chains by code
+    if GENERIC.match(code):
+        weighed = row[5].strip() == "1"
+        if not weighed or NON_WEIGHT_UNIT.search(row[4] or ""):
+            return code + "~u"  # sold per unit / pack: not the same product as the per-kg price of this code
+    return code
+
+
+def read_tsv(path):
+    """(rows, drops): rows with 8+ columns and a positive numeric price; drops = {reason: count}."""
+    rows, drops = [], {}
+    opener = gzip.open if str(path).endswith(".gz") else open
+    with opener(path, "rt", encoding="utf-8") as f:
+        for line in f.read().splitlines():
+            p = line.split("\t")
+            if len(p) < 8:
+                drops["short_row"] = drops.get("short_row", 0) + 1
+                continue
+            try:
+                p[2] = float(p[2])
+            except ValueError:
+                drops["bad_price"] = drops.get("bad_price", 0) + 1
+                continue
+            if p[2] <= 0:
+                drops["zero_price"] = drops.get("zero_price", 0) + 1
+                continue
+            rows.append(p)
+    return rows, drops
+
+
+def find_tsv(cache, chain, sid, day, max_age=FALLBACK_DAYS):
+    """(path, file_day) of the branch's TSV for `day`, else its newest one up to max_age days older that passed the
+    store check when it was written; None if there is none."""
+    exact = cache / f"{chain}-{sid}-{day}.tsv"
+    if exact.exists():
+        return exact, day
+    oldest = (datetime.strptime(day, "%Y%m%d") - timedelta(days=max_age)).strftime("%Y%m%d")
+    best = None
+    for p in cache.glob(f"{chain}-{sid}-*.tsv"):
+        d = p.stem.rsplit("-", 1)[-1]
+        src = p.with_suffix(".src")
+        if oldest <= d < day and src.exists() and "store id in file" in src.read_text(encoding="utf-8") and (not best or d > best[1]):
+            best = (p, d)
+    return best
+
+
+def file_day(tsv, default):
+    side = tsv.with_suffix(".date")
+    return side.read_text(encoding="utf-8").strip() if side.exists() else default
+
+
+def dedupe(rows):
+    """One price per product per branch. Same price twice: keep one. Different prices: the product is left out of
+    this branch (can't tell which is right). Returns (rows, {reason: count}, [conflicting product indices])."""
+    by = defaultdict(list)
+    for pi, price in rows:
+        by[pi].append(price)
+    out, drops, conflicts = [], {}, []
+    for pi, ps in by.items():
+        if len(set(ps)) == 1:
+            out.append([pi, ps[0]])
+            if len(ps) > 1:
+                drops["dup_same"] = drops.get("dup_same", 0) + len(ps) - 1
+        else:
+            drops["dup_conflict"] = drops.get("dup_conflict", 0) + len(ps)
+            conflicts.append(pi)
+    return out, drops, conflicts
+
+
+def chain_medians(products, stores, price_rows):
+    by = defaultdict(lambda: defaultdict(list))
+    for i, rows in enumerate(price_rows):
+        chain = stores[i]["ref"].split(":")[0]
+        for pi, price in rows:
+            by[pi][chain].append(price)
+    return {pi: {c: statistics.median(v) for c, v in ch.items()} for pi, ch in by.items()}
+
+
+def outliers(products, medians):
+    """Products sold in 2+ chains whose chain medians differ > 3x and by > 5 NIS: {pi: (low, high)}."""
+    out = {}
+    for pi, med in medians.items():
+        if len(med) < 2 or ":" in str(products[pi][0]):
+            continue
+        lo, hi = min(med.values()), max(med.values())
+        if lo > 0 and hi > OUTLIER_RATIO * lo and hi - lo > OUTLIER_NIS:
+            out[pi] = (round(lo, 2), round(hi, 2))
+    return out
+
+
+def _grams(name):
+    """Character trigrams of the letters only (abbreviations like "נילון נצמד30" still share most of them)."""
+    t = re.sub(r"[^א-תa-z]", "", name.lower().replace("ך", "כ").replace("ם", "מ").replace("ן", "נ").replace("ף", "פ").replace("ץ", "צ"))
+    return {t[i:i + 3] for i in range(len(t) - 2)}
+
+
+def name_mismatches(products, names_by_chain, limit=20, threshold=0.15):
+    """Same barcode, a chain whose name shares almost nothing with the agreed (display) name - e.g. Carrefour using
+    eggplant's produce code for forest mushrooms. Returns (count of such products, the worst cases)."""
+    cases = []
+    for pi, by_chain in names_by_chain.items():
+        if len(by_chain) < 2 or ":" in str(products[pi][0]):
+            continue
+        ref = _grams(products[pi][1])
+        if not ref:
+            continue
+        odd = {}
+        for c, n in by_chain.items():
+            g = _grams(n)
+            sim = len(g & ref) / len(g | ref) if g else 1.0
+            if sim < threshold:
+                odd[c] = (round(sim, 2), n)
+        if odd:
+            cases.append((min(v[0] for v in odd.values()), products[pi][0], products[pi][1], odd))
+    # packaged barcodes are unique (GS1) - different wording there is normal; generic produce codes are reused by
+    # chains for different produce, so those are the cases to review
+    generic = sorted((c for c in cases if GENERIC.match(str(c[1]).split("~")[0])), key=lambda x: x[0])
+    return len(cases), len(generic), [{"code": str(k), "name": nm, "different_in": {c: n for c, (sim, n) in odd.items()}}
+                                      for _, k, nm, odd in generic[:limit]]
+
+
+def tidy_cache(cache, keep_days, now=None, log=print):
+    """gzip raw cache files (tsv/date/src/audit/json with a date in the name) older than GZIP_AFTER_DAYS, in place:
+    the data stays, readable with gzip. Never touches the days in keep_days (current / last good build)."""
+    now = now or datetime.now()
+    limit = (now - timedelta(days=GZIP_AFTER_DAYS)).strftime("%Y%m%d")
+    files, saved = 0, 0
+    for p in cache.iterdir():
+        m = re.search(r"-(\d{8})\.(tsv|date|src|audit|json)$", p.name)
+        if not m or m.group(1) >= limit or m.group(1) in keep_days:
+            continue
+        gz = p.with_name(p.name + ".gz")
+        before = p.stat().st_size
+        with open(p, "rb") as src, gzip.open(gz, "wb", compresslevel=9) as dst:
+            shutil.copyfileobj(src, dst)
+        with gzip.open(gz, "rb") as check, open(p, "rb") as orig:  # verify before removing the plain copy
+            if check.read() != orig.read():
+                gz.unlink()
+                continue
+        saved += before - gz.stat().st_size
+        p.unlink()
+        files += 1
+    log(f"cache: gzipped {files} files older than {GZIP_AFTER_DAYS} days, saved {saved / 1e6:.1f} MB")
+    return files, round(saved / 1e6, 1)
+
+
+class Controls:
+    """The run's checks: each {id, ok, value, threshold, fatal}. fatal and not ok -> the build stops before the swap."""
+    def __init__(self):
+        self.items = []
+
+    def add(self, cid, ok, value, threshold, fatal, note=""):
+        self.items.append({"id": cid, "ok": bool(ok), "value": value, "threshold": threshold, "fatal": fatal, "note": note})
+
+    def failed(self):
+        return [c for c in self.items if c["fatal"] and not c["ok"]]

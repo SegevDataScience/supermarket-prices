@@ -1,0 +1,3165 @@
+{
+"source": "data.gov.il datastore_search, resource 0a760550-0426-4eb7-acf6-2ee919bf12e7 (price_controlled_consumer_products), saved 2026-11-29",
+"fields": [
+"_id",
+"update date",
+"retailer pricre without VAT",
+"consumers price includes VAT",
+"consumer price in Eilat",
+"product"
+],
+"records": [
+{
+"_id": 1,
+"update date": "01/11/2026",
+"retailer pricre without VAT": 10.85,
+"consumers price includes VAT": 14.54,
+"consumer price in Eilat": 12.32,
+"product": "ביצי מאכל - גודל גדול (L)"
+},
+{
+"_id": 2,
+"update date": "01/11/2026",
+"retailer pricre without VAT": 10.03,
+"consumers price includes VAT": 13.4,
+"consumer price in Eilat": 11.36,
+"product": "ביצי מאכל - גודל מדיום (M)"
+},
+{
+"_id": 3,
+"update date": "01/11/2026",
+"retailer pricre without VAT": 11.81,
+"consumers price includes VAT": 15.81,
+"consumer price in Eilat": 13.4,
+"product": "ביצי מאכל- גודל ענק (XL)"
+},
+{
+"_id": 4,
+"update date": "01/05/2026",
+"retailer pricre without VAT": 36.08,
+"consumers price includes VAT": 50.24,
+"consumer price in Eilat": 42.58,
+"product": "גבינה חצי קשה גלבוע 22% שומן"
+},
+{
+"_id": 5,
+"update date": "01/05/2026",
+"retailer pricre without VAT": 38.13,
+"consumers price includes VAT": 52.85,
+"consumer price in Eilat": 44.79,
+"product": "גבינה חצי קשה עמק (רגילה) 28% שומן"
+},
+{
+"_id": 6,
+"update date": "01/05/2026",
+"retailer pricre without VAT": 4.19,
+"consumers price includes VAT": 5.87,
+"consumer price in Eilat": 4.97,
+"product": "גבינה לבנה 5%"
+},
+{
+"_id": 7,
+"update date": "01/05/2026",
+"retailer pricre without VAT": 5.08,
+"consumers price includes VAT": 6.92,
+"consumer price in Eilat": 5.86,
+"product": "חלב טרי בקרטון 1% שומן (רגיל)"
+},
+{
+"_id": 8,
+"update date": "01/05/2026",
+"retailer pricre without VAT": 5.36,
+"consumers price includes VAT": 7.35,
+"consumer price in Eilat": 6.23,
+"product": "חלב טרי בקרטון 3% שומן (רגיל)"
+},
+{
+"_id": 9,
+"update date": "01/05/2026",
+"retailer pricre without VAT": 4.55,
+"consumers price includes VAT": 5.95,
+"consumer price in Eilat": 5.05,
+"product": "חלב טרי בשקית 1% שומן (רגיל)"
+},
+{
+"_id": 10,
+"update date": "01/05/2026",
+"retailer pricre without VAT": 4.86,
+"consumers price includes VAT": 6.41,
+"consumer price in Eilat": 5.44,
+"product": "חלב טרי בשקית 3% שומן (רגיל)"
+},
+{
+"_id": 11,
+"update date": "01/05/2026",
+"retailer pricre without VAT": 1.41,
+"consumers price includes VAT": 1.99,
+"consumer price in Eilat": 1.69,
+"product": "אשל 4.5% שומן"
+},
+{
+"_id": 12,
+"update date": "01/05/2026",
+"retailer pricre without VAT": 1.29,
+"consumers price includes VAT": 1.78,
+"consumer price in Eilat": 1.51,
+"product": "גיל 3% שומן"
+},
+{
+"_id": 13,
+"update date": "01/05/2026",
+"retailer pricre without VAT": 2.1,
+"consumers price includes VAT": 2.84,
+"consumer price in Eilat": 2.41,
+"product": "שמנת חמוצה 15% שומן רגילה"
+},
+{
+"_id": 14,
+"update date": "01/05/2026",
+"retailer pricre without VAT": 5.28,
+"consumers price includes VAT": 7.64,
+"consumer price in Eilat": 6.47,
+"product": "שמנת מתוקה 38% שומן"
+},
+{
+"_id": 15,
+"update date": "01/11/2025",
+"retailer pricre without VAT": 10.63,
+"consumers price includes VAT": 14.24,
+"consumer price in Eilat": 12.07,
+"product": "ביצי מאכל - גודל גדול (L)"
+},
+{
+"_id": 16,
+"update date": "01/11/2025",
+"retailer pricre without VAT": 9.84,
+"consumers price includes VAT": 13.13,
+"consumer price in Eilat": 11.13,
+"product": "ביצי מאכל - גודל מדיום (M)"
+},
+{
+"_id": 17,
+"update date": "01/11/2025",
+"retailer pricre without VAT": 11.57,
+"consumers price includes VAT": 15.48,
+"consumer price in Eilat": 13.12,
+"product": "ביצי מאכל- גודל ענק (XL)"
+},
+{
+"_id": 18,
+"update date": "01/05/2025",
+"retailer pricre without VAT": 35.71,
+"consumers price includes VAT": 49.72,
+"consumer price in Eilat": 42.14,
+"product": "גבינה חצי קשה גלבוע 22% שומן"
+},
+{
+"_id": 19,
+"update date": "01/05/2025",
+"retailer pricre without VAT": 37.74,
+"consumers price includes VAT": 52.3,
+"consumer price in Eilat": 44.32,
+"product": "גבינה חצי קשה עמק (רגילה) 28% שומן"
+},
+{
+"_id": 20,
+"update date": "01/05/2025",
+"retailer pricre without VAT": 4.14,
+"consumers price includes VAT": 5.81,
+"consumer price in Eilat": 4.92,
+"product": "גבינה לבנה 5%"
+},
+{
+"_id": 21,
+"update date": "01/05/2025",
+"retailer pricre without VAT": 5.03,
+"consumers price includes VAT": 6.85,
+"consumer price in Eilat": 5.8,
+"product": "חלב טרי בקרטון 1% שומן (רגיל)"
+},
+{
+"_id": 22,
+"update date": "01/05/2025",
+"retailer pricre without VAT": 5.31,
+"consumers price includes VAT": 7.28,
+"consumer price in Eilat": 6.17,
+"product": "חלב טרי בקרטון 3% שומן (רגיל)"
+},
+{
+"_id": 23,
+"update date": "01/05/2025",
+"retailer pricre without VAT": 4.51,
+"consumers price includes VAT": 5.89,
+"consumer price in Eilat": 4.99,
+"product": "חלב טרי בשקית 1% שומן (רגיל)"
+},
+{
+"_id": 24,
+"update date": "01/05/2025",
+"retailer pricre without VAT": 4.81,
+"consumers price includes VAT": 6.35,
+"consumer price in Eilat": 5.38,
+"product": "חלב טרי בשקית 3% שומן (רגיל)"
+},
+{
+"_id": 25,
+"update date": "01/05/2025",
+"retailer pricre without VAT": 1.4,
+"consumers price includes VAT": 1.97,
+"consumer price in Eilat": 1.67,
+"product": "אשל 4.5% שומן"
+},
+{
+"_id": 26,
+"update date": "01/05/2025",
+"retailer pricre without VAT": 1.28,
+"consumers price includes VAT": 1.76,
+"consumer price in Eilat": 1.49,
+"product": "גיל 3% שומן"
+},
+{
+"_id": 27,
+"update date": "01/05/2025",
+"retailer pricre without VAT": 2.08,
+"consumers price includes VAT": 2.81,
+"consumer price in Eilat": 2.38,
+"product": "שמנת חמוצה 15% שומן רגילה"
+},
+{
+"_id": 28,
+"update date": "01/05/2025",
+"retailer pricre without VAT": 5.22,
+"consumers price includes VAT": 7.56,
+"consumer price in Eilat": 6.41,
+"product": "שמנת מתוקה 38% שומן"
+},
+{
+"_id": 29,
+"update date": "01/01/2025",
+"retailer pricre without VAT": 10.61,
+"consumers price includes VAT": 14.09,
+"consumer price in Eilat": 11.94,
+"product": "ביצי מאכל - גודל גדול (L)"
+},
+{
+"_id": 30,
+"update date": "01/01/2025",
+"retailer pricre without VAT": 9.81,
+"consumers price includes VAT": 13,
+"consumer price in Eilat": 11.01,
+"product": "ביצי מאכל - גודל מדיום (M)"
+},
+{
+"_id": 31,
+"update date": "01/01/2025",
+"retailer pricre without VAT": 11.55,
+"consumers price includes VAT": 15.32,
+"consumer price in Eilat": 12.98,
+"product": "ביצי מאכל- גודל ענק (XL)"
+},
+{
+"_id": 32,
+"update date": "01/01/2025",
+"retailer pricre without VAT": 35.21,
+"consumers price includes VAT": 49.03,
+"consumer price in Eilat": 41.55,
+"product": "גבינה חצי קשה גלבוע 22% שומן"
+},
+{
+"_id": 33,
+"update date": "01/01/2025",
+"retailer pricre without VAT": 37.21,
+"consumers price includes VAT": 51.58,
+"consumer price in Eilat": 43.71,
+"product": "גבינה חצי קשה עמק (רגילה) 28% שומן"
+},
+{
+"_id": 34,
+"update date": "01/01/2025",
+"retailer pricre without VAT": 4.08,
+"consumers price includes VAT": 5.73,
+"consumer price in Eilat": 4.85,
+"product": "גבינה לבנה 5%"
+},
+{
+"_id": 35,
+"update date": "01/01/2025",
+"retailer pricre without VAT": 4.96,
+"consumers price includes VAT": 6.75,
+"consumer price in Eilat": 5.72,
+"product": "חלב טרי בקרטון 1% שומן (רגיל)"
+},
+{
+"_id": 36,
+"update date": "01/01/2025",
+"retailer pricre without VAT": 5.23,
+"consumers price includes VAT": 7.17,
+"consumer price in Eilat": 6.08,
+"product": "חלב טרי בקרטון 3% שומן (רגיל)"
+},
+{
+"_id": 37,
+"update date": "01/01/2025",
+"retailer pricre without VAT": 4.44,
+"consumers price includes VAT": 5.81,
+"consumer price in Eilat": 4.92,
+"product": "חלב טרי בשקית 1% שומן (רגיל)"
+},
+{
+"_id": 38,
+"update date": "01/01/2025",
+"retailer pricre without VAT": 4.74,
+"consumers price includes VAT": 6.26,
+"consumer price in Eilat": 5.31,
+"product": "חלב טרי בשקית 3% שומן (רגיל)"
+},
+{
+"_id": 39,
+"update date": "01/01/2025",
+"retailer pricre without VAT": 5.03,
+"consumers price includes VAT": 6.62,
+"consumer price in Eilat": 5.61,
+"product": "חלה או מאפה שמרים"
+},
+{
+"_id": 40,
+"update date": "01/01/2025",
+"retailer pricre without VAT": 5.65,
+"consumers price includes VAT": 7.36,
+"consumer price in Eilat": 6.24,
+"product": "לחם אחיד (כהה)"
+},
+{
+"_id": 41,
+"update date": "01/01/2025",
+"retailer pricre without VAT": 6.24,
+"consumers price includes VAT": 8.38,
+"consumer price in Eilat": 7.1,
+"product": "לחם אחיד (כהה) פרוס וארוז"
+},
+{
+"_id": 42,
+"update date": "01/01/2025",
+"retailer pricre without VAT": 5.66,
+"consumers price includes VAT": 7.36,
+"consumer price in Eilat": 6.24,
+"product": "לחם לבן"
+},
+{
+"_id": 43,
+"update date": "01/01/2025",
+"retailer pricre without VAT": 4.56,
+"consumers price includes VAT": 6.41,
+"consumer price in Eilat": 5.43,
+"product": "לחם לבן פרוס וארוז"
+},
+{
+"_id": 44,
+"update date": "01/01/2025",
+"retailer pricre without VAT": 1.56,
+"consumers price includes VAT": 2.09,
+"consumer price in Eilat": 1.77,
+"product": "מלח מטבח רגיל, מלח מטבח מעולה"
+},
+{
+"_id": 45,
+"update date": "01/01/2025",
+"retailer pricre without VAT": 1.56,
+"consumers price includes VAT": 2.09,
+"consumer price in Eilat": 1.77,
+"product": "מלח שולחן מעולה ומלח שולחן מעולה גס"
+},
+{
+"_id": 46,
+"update date": "01/01/2025",
+"retailer pricre without VAT": 1.38,
+"consumers price includes VAT": 1.95,
+"consumer price in Eilat": 1.65,
+"product": "אשל 4.5% שומן"
+},
+{
+"_id": 47,
+"update date": "01/01/2025",
+"retailer pricre without VAT": 1.26,
+"consumers price includes VAT": 1.73,
+"consumer price in Eilat": 1.47,
+"product": "גיל 3% שומן"
+},
+{
+"_id": 48,
+"update date": "01/01/2025",
+"retailer pricre without VAT": 2.05,
+"consumers price includes VAT": 2.77,
+"consumer price in Eilat": 2.35,
+"product": "שמנת חמוצה 15% שומן רגילה"
+},
+{
+"_id": 49,
+"update date": "01/01/2025",
+"retailer pricre without VAT": 5.15,
+"consumers price includes VAT": 7.46,
+"consumer price in Eilat": 6.32,
+"product": "שמנת מתוקה 38% שומן"
+},
+{
+"_id": 50,
+"update date": "01/05/2024",
+"retailer pricre without VAT": 1.38,
+"consumers price includes VAT": 1.93,
+"consumer price in Eilat": 1.65,
+"product": "אשל 4.5% שומן"
+},
+{
+"_id": 51,
+"update date": "01/05/2024",
+"retailer pricre without VAT": 1.26,
+"consumers price includes VAT": 1.72,
+"consumer price in Eilat": 1.47,
+"product": "גיל 3% שומן"
+},
+{
+"_id": 52,
+"update date": "01/05/2024",
+"retailer pricre without VAT": 2.05,
+"consumers price includes VAT": 2.75,
+"consumer price in Eilat": 2.35,
+"product": "שמנת חמוצה 15% שומן רגילה"
+},
+{
+"_id": 53,
+"update date": "01/05/2024",
+"retailer pricre without VAT": 5.15,
+"consumers price includes VAT": 7.39,
+"consumer price in Eilat": 6.32,
+"product": "שמנת מתוקה 38% שומן"
+},
+{
+"_id": 54,
+"update date": "01/05/2024",
+"retailer pricre without VAT": 37.21,
+"consumers price includes VAT": 51.14,
+"consumer price in Eilat": 43.71,
+"product": "גבינה חצי קשה עמק (רגילה) 28% שומן"
+},
+{
+"_id": 55,
+"update date": "01/05/2024",
+"retailer pricre without VAT": 35.21,
+"consumers price includes VAT": 48.62,
+"consumer price in Eilat": 41.55,
+"product": "גבינה חצי קשה גלבוע 22% שומן"
+},
+{
+"_id": 56,
+"update date": "01/05/2024",
+"retailer pricre without VAT": 4.08,
+"consumers price includes VAT": 5.68,
+"consumer price in Eilat": 4.85,
+"product": "גבינה לבנה 5%"
+},
+{
+"_id": 57,
+"update date": "01/05/2024",
+"retailer pricre without VAT": 4.74,
+"consumers price includes VAT": 6.21,
+"consumer price in Eilat": 5.31,
+"product": "חלב טרי בשקית 3% שומן (רגיל)"
+},
+{
+"_id": 58,
+"update date": "01/05/2024",
+"retailer pricre without VAT": 4.44,
+"consumers price includes VAT": 5.76,
+"consumer price in Eilat": 4.91,
+"product": "חלב טרי בשקית 1% שומן (רגיל)"
+},
+{
+"_id": 59,
+"update date": "01/05/2024",
+"retailer pricre without VAT": 5.23,
+"consumers price includes VAT": 7.11,
+"consumer price in Eilat": 6.08,
+"product": "חלב טרי בקרטון 3% שומן (רגיל)"
+},
+{
+"_id": 60,
+"update date": "01/05/2024",
+"retailer pricre without VAT": 4.96,
+"consumers price includes VAT": 6.7,
+"consumer price in Eilat": 5.72,
+"product": "חלב טרי בקרטון 1% שומן (רגיל)"
+},
+{
+"_id": 61,
+"update date": "30/05/2023",
+"retailer pricre without VAT": 1.32,
+"consumers price includes VAT": 1.85,
+"consumer price in Eilat": 1.58,
+"product": "אשל 4.5% שומן"
+},
+{
+"_id": 62,
+"update date": "30/05/2023",
+"retailer pricre without VAT": 1.2,
+"consumers price includes VAT": 1.65,
+"consumer price in Eilat": 1.41,
+"product": "גיל 3% שומן"
+},
+{
+"_id": 63,
+"update date": "30/05/2023",
+"retailer pricre without VAT": 1.96,
+"consumers price includes VAT": 2.63,
+"consumer price in Eilat": 2.25,
+"product": "שמנת חמוצה 15% שומן רגילה"
+},
+{
+"_id": 64,
+"update date": "30/05/2023",
+"retailer pricre without VAT": 4.93,
+"consumers price includes VAT": 7.07,
+"consumer price in Eilat": 6.05,
+"product": "שמנת מתוקה 38% שומן"
+},
+{
+"_id": 65,
+"update date": "30/05/2023",
+"retailer pricre without VAT": 35.62,
+"consumers price includes VAT": 48.95,
+"consumer price in Eilat": 41.84,
+"product": "גבינה חצי קשה עמק (רגילה) 28% שומן"
+},
+{
+"_id": 66,
+"update date": "30/05/2023",
+"retailer pricre without VAT": 33.7,
+"consumers price includes VAT": 46.53,
+"consumer price in Eilat": 39.77,
+"product": "גבינה חצי קשה גלבוע 22% שומן"
+},
+{
+"_id": 67,
+"update date": "30/05/2023",
+"retailer pricre without VAT": 3.91,
+"consumers price includes VAT": 5.43,
+"consumer price in Eilat": 4.64,
+"product": "גבינה לבנה 5%"
+},
+{
+"_id": 68,
+"update date": "30/05/2023",
+"retailer pricre without VAT": 4.54,
+"consumers price includes VAT": 5.94,
+"consumer price in Eilat": 5.08,
+"product": "חלב טרי בשקית 3% שומן (רגיל)"
+},
+{
+"_id": 69,
+"update date": "30/05/2023",
+"retailer pricre without VAT": 4.25,
+"consumers price includes VAT": 5.51,
+"consumer price in Eilat": 4.71,
+"product": "חלב טרי בשקית 1% שומן (רגיל)"
+},
+{
+"_id": 70,
+"update date": "30/05/2023",
+"retailer pricre without VAT": 5.01,
+"consumers price includes VAT": 6.81,
+"consumer price in Eilat": 5.82,
+"product": "חלב טרי בקרטון 3% שומן (רגיל)"
+},
+{
+"_id": 71,
+"update date": "30/05/2023",
+"retailer pricre without VAT": 4.75,
+"consumers price includes VAT": 6.41,
+"consumer price in Eilat": 5.48,
+"product": "חלב טרי בקרטון 1% שומן (רגיל)"
+},
+{
+"_id": 72,
+"update date": "21/05/2023",
+"retailer pricre without VAT": 5.03,
+"consumers price includes VAT": 6.56,
+"consumer price in Eilat": 5.61,
+"product": "חלה או מאפה שמרים"
+},
+{
+"_id": 73,
+"update date": "21/05/2023",
+"retailer pricre without VAT": 5.65,
+"consumers price includes VAT": 7.3,
+"consumer price in Eilat": 6.24,
+"product": "לחם אחיד (כהה)"
+},
+{
+"_id": 74,
+"update date": "21/05/2023",
+"retailer pricre without VAT": 6.24,
+"consumers price includes VAT": 8.3,
+"consumer price in Eilat": 7.1,
+"product": "לחם אחיד (כהה) פרוס וארוז"
+},
+{
+"_id": 75,
+"update date": "21/05/2023",
+"retailer pricre without VAT": 5.66,
+"consumers price includes VAT": 7.31,
+"consumer price in Eilat": 6.24,
+"product": "לחם לבן"
+},
+{
+"_id": 76,
+"update date": "21/05/2023",
+"retailer pricre without VAT": 4.56,
+"consumers price includes VAT": 6.35,
+"consumer price in Eilat": 5.43,
+"product": "לחם לבן פרוס וארוז"
+},
+{
+"_id": 77,
+"update date": "01/05/2023",
+"retailer pricre without VAT": 1.31,
+"consumers price includes VAT": 1.83,
+"consumer price in Eilat": 1.56,
+"product": "אשל 4.5% שומן"
+},
+{
+"_id": 78,
+"update date": "01/05/2023",
+"retailer pricre without VAT": 1.19,
+"consumers price includes VAT": 1.64,
+"consumer price in Eilat": 1.4,
+"product": "גיל 3% שומן"
+},
+{
+"_id": 79,
+"update date": "01/05/2023",
+"retailer pricre without VAT": 1.94,
+"consumers price includes VAT": 2.6,
+"consumer price in Eilat": 2.23,
+"product": "שמנת חמוצה 15% שומן רגילה"
+},
+{
+"_id": 80,
+"update date": "01/05/2023",
+"retailer pricre without VAT": 4.88,
+"consumers price includes VAT": 7.01,
+"consumer price in Eilat": 5.99,
+"product": "שמנת מתוקה 38% שומן"
+},
+{
+"_id": 81,
+"update date": "01/05/2023",
+"retailer pricre without VAT": 35.29,
+"consumers price includes VAT": 48.5,
+"consumer price in Eilat": 41.45,
+"product": "גבינה חצי קשה עמק (רגילה) 28% שומן"
+},
+{
+"_id": 82,
+"update date": "01/05/2023",
+"retailer pricre without VAT": 33.4,
+"consumers price includes VAT": 46.11,
+"consumer price in Eilat": 39.41,
+"product": "גבינה חצי קשה גלבוע 22% שומן"
+},
+{
+"_id": 83,
+"update date": "01/05/2023",
+"retailer pricre without VAT": 3.87,
+"consumers price includes VAT": 5.38,
+"consumer price in Eilat": 4.6,
+"product": "גבינה לבנה 5%"
+},
+{
+"_id": 84,
+"update date": "01/05/2023",
+"retailer pricre without VAT": 4.5,
+"consumers price includes VAT": 5.89,
+"consumer price in Eilat": 5.03,
+"product": "חלב טרי בשקית 3% שומן (רגיל)"
+},
+{
+"_id": 85,
+"update date": "01/05/2023",
+"retailer pricre without VAT": 4.21,
+"consumers price includes VAT": 5.46,
+"consumer price in Eilat": 4.67,
+"product": "חלב טרי בשקית 1% שומן (רגיל)"
+},
+{
+"_id": 86,
+"update date": "01/05/2023",
+"retailer pricre without VAT": 4.96,
+"consumers price includes VAT": 6.75,
+"consumer price in Eilat": 5.77,
+"product": "חלב טרי בקרטון 3% שומן (רגיל)"
+},
+{
+"_id": 87,
+"update date": "01/05/2023",
+"retailer pricre without VAT": 4.7,
+"consumers price includes VAT": 6.35,
+"consumer price in Eilat": 5.43,
+"product": "חלב טרי בקרטון 1% שומן (רגיל)"
+},
+{
+"_id": 88,
+"update date": "01/02/2023",
+"retailer pricre without VAT": 9.81,
+"consumers price includes VAT": 12.89,
+"consumer price in Eilat": 11.01,
+"product": "ביצי מאכל - גודל מדיום (M)"
+},
+{
+"_id": 89,
+"update date": "01/02/2023",
+"retailer pricre without VAT": 11.55,
+"consumers price includes VAT": 15.19,
+"consumer price in Eilat": 12.98,
+"product": "ביצי מאכל- גודל ענק (XL)"
+},
+{
+"_id": 90,
+"update date": "01/02/2023",
+"retailer pricre without VAT": 10.61,
+"consumers price includes VAT": 13.97,
+"consumer price in Eilat": 11.94,
+"product": "ביצי מאכל - גודל גדול (L)"
+},
+{
+"_id": 91,
+"update date": "01/09/2022",
+"retailer pricre without VAT": 1.21,
+"consumers price includes VAT": 1.69,
+"consumer price in Eilat": 1.44,
+"product": "אשל 4.5% שומן"
+},
+{
+"_id": 92,
+"update date": "01/09/2022",
+"retailer pricre without VAT": 1.1,
+"consumers price includes VAT": 1.51,
+"consumer price in Eilat": 1.29,
+"product": "גיל 3% שומן"
+},
+{
+"_id": 93,
+"update date": "01/09/2022",
+"retailer pricre without VAT": 1.79,
+"consumers price includes VAT": 2.4,
+"consumer price in Eilat": 2.05,
+"product": "שמנת חמוצה 15% שומן רגילה"
+},
+{
+"_id": 94,
+"update date": "01/09/2022",
+"retailer pricre without VAT": 4.51,
+"consumers price includes VAT": 6.47,
+"consumer price in Eilat": 5.53,
+"product": "שמנת מתוקה 38% שומן"
+},
+{
+"_id": 95,
+"update date": "01/09/2022",
+"retailer pricre without VAT": 32.59,
+"consumers price includes VAT": 44.79,
+"consumer price in Eilat": 38.28,
+"product": "גבינה חצי קשה עמק (רגילה) 28% שומן"
+},
+{
+"_id": 96,
+"update date": "01/09/2022",
+"retailer pricre without VAT": 30.84,
+"consumers price includes VAT": 42.58,
+"consumer price in Eilat": 36.39,
+"product": "גבינה חצי קשה גלבוע 22% שומן"
+},
+{
+"_id": 97,
+"update date": "01/09/2022",
+"retailer pricre without VAT": 3.58,
+"consumers price includes VAT": 4.98,
+"consumer price in Eilat": 4.26,
+"product": "גבינה לבנה 5%"
+},
+{
+"_id": 98,
+"update date": "01/09/2022",
+"retailer pricre without VAT": 4.15,
+"consumers price includes VAT": 5.43,
+"consumer price in Eilat": 4.64,
+"product": "חלב טרי בשקית 3% שומן (רגיל)"
+},
+{
+"_id": 99,
+"update date": "01/09/2022",
+"retailer pricre without VAT": 3.89,
+"consumers price includes VAT": 5.04,
+"consumer price in Eilat": 4.31,
+"product": "חלב טרי בשקית 1% שומן (רגיל)"
+},
+{
+"_id": 100,
+"update date": "01/09/2022",
+"retailer pricre without VAT": 4.58,
+"consumers price includes VAT": 6.23,
+"consumer price in Eilat": 5.32,
+"product": "חלב טרי בקרטון 3% שומן (רגיל)"
+},
+{
+"_id": 101,
+"update date": "01/09/2022",
+"retailer pricre without VAT": 4.34,
+"consumers price includes VAT": 5.86,
+"consumer price in Eilat": 5.01,
+"product": "חלב טרי בקרטון 1% שומן (רגיל)"
+},
+{
+"_id": 102,
+"update date": "18/07/2022",
+"retailer pricre without VAT": 4.79,
+"consumers price includes VAT": 6.26,
+"consumer price in Eilat": 5.35,
+"product": "חלה או מאפה שמרים"
+},
+{
+"_id": 103,
+"update date": "18/07/2022",
+"retailer pricre without VAT": 5.38,
+"consumers price includes VAT": 6.96,
+"consumer price in Eilat": 5.95,
+"product": "לחם אחיד (כהה)"
+},
+{
+"_id": 104,
+"update date": "18/07/2022",
+"retailer pricre without VAT": 5.95,
+"consumers price includes VAT": 7.91,
+"consumer price in Eilat": 6.77,
+"product": "לחם אחיד (כהה) פרוס וארוז"
+},
+{
+"_id": 105,
+"update date": "18/07/2022",
+"retailer pricre without VAT": 5.39,
+"consumers price includes VAT": 6.97,
+"consumer price in Eilat": 5.95,
+"product": "לחם לבן"
+},
+{
+"_id": 106,
+"update date": "18/07/2022",
+"retailer pricre without VAT": 4.5,
+"consumers price includes VAT": 6.1,
+"consumer price in Eilat": 5.21,
+"product": "לחם לבן פרוס וארוז"
+},
+{
+"_id": 107,
+"update date": "08/07/2022",
+"retailer pricre without VAT": 8.37,
+"consumers price includes VAT": 11.15,
+"consumer price in Eilat": 9.5,
+"product": "ביצי מאכל - גודל מדיום (M)"
+},
+{
+"_id": 108,
+"update date": "08/07/2022",
+"retailer pricre without VAT": 9.85,
+"consumers price includes VAT": 13.1,
+"consumer price in Eilat": 11.2,
+"product": "ביצי מאכל- גודל ענק (XL)"
+},
+{
+"_id": 109,
+"update date": "08/07/2022",
+"retailer pricre without VAT": 9.05,
+"consumers price includes VAT": 12.05,
+"consumer price in Eilat": 10.3,
+"product": "ביצי מאכל - גודל גדול (L)"
+},
+{
+"_id": 110,
+"update date": "11/06/2019",
+"retailer pricre without VAT": 3.95,
+"consumers price includes VAT": 5.17,
+"consumer price in Eilat": 4.42,
+"product": "חלב טרי בשקית 3% שומן (רגיל)"
+},
+{
+"_id": 111,
+"update date": "11/06/2019",
+"retailer pricre without VAT": 3.71,
+"consumers price includes VAT": 4.81,
+"consumer price in Eilat": 4.11,
+"product": "חלב טרי בשקית 1% שומן (רגיל)"
+},
+{
+"_id": 112,
+"update date": "11/06/2019",
+"retailer pricre without VAT": 4.37,
+"consumers price includes VAT": 5.94,
+"consumer price in Eilat": 5.08,
+"product": "חלב טרי בקרטון 3% שומן (רגיל)"
+},
+{
+"_id": 113,
+"update date": "11/06/2019",
+"retailer pricre without VAT": 4.14,
+"consumers price includes VAT": 5.59,
+"consumer price in Eilat": 4.78,
+"product": "חלב טרי בקרטון 1% שומן (רגיל)"
+},
+{
+"_id": 114,
+"update date": "11/06/2019",
+"retailer pricre without VAT": 1.15,
+"consumers price includes VAT": 1.61,
+"consumer price in Eilat": 1.38,
+"product": "אשל 4.5% שומן"
+},
+{
+"_id": 115,
+"update date": "11/06/2019",
+"retailer pricre without VAT": 1.05,
+"consumers price includes VAT": 1.44,
+"consumer price in Eilat": 1.23,
+"product": "גיל 3% שומן"
+},
+{
+"_id": 116,
+"update date": "11/06/2019",
+"retailer pricre without VAT": 1.7,
+"consumers price includes VAT": 2.28,
+"consumer price in Eilat": 1.95,
+"product": "שמנת חמוצה 15% שומן רגילה"
+},
+{
+"_id": 117,
+"update date": "11/06/2019",
+"retailer pricre without VAT": 4.3,
+"consumers price includes VAT": 6.18,
+"consumer price in Eilat": 5.28,
+"product": "שמנת מתוקה 38% שומן"
+},
+{
+"_id": 118,
+"update date": "11/06/2019",
+"retailer pricre without VAT": 2.91,
+"consumers price includes VAT": 3.94,
+"consumer price in Eilat": 3.37,
+"product": "חמאה רגילה"
+},
+{
+"_id": 119,
+"update date": "11/06/2019",
+"retailer pricre without VAT": 31.07,
+"consumers price includes VAT": 42.7,
+"consumer price in Eilat": 36.5,
+"product": "גבינה חצי קשה עמק (רגילה) 28% שומן"
+},
+{
+"_id": 120,
+"update date": "11/06/2019",
+"retailer pricre without VAT": 29.4,
+"consumers price includes VAT": 40.59,
+"consumer price in Eilat": 34.69,
+"product": "גבינה חצי קשה גלבוע 22% שומן"
+},
+{
+"_id": 121,
+"update date": "11/06/2019",
+"retailer pricre without VAT": 3.41,
+"consumers price includes VAT": 4.75,
+"consumer price in Eilat": 4.06,
+"product": "גבינה לבנה 5%"
+},
+{
+"_id": 122,
+"update date": "03/02/2019",
+"retailer pricre without VAT": 3.94,
+"consumers price includes VAT": 5.17,
+"consumer price in Eilat": 4.41,
+"product": "חלה או מאפה שמרים"
+},
+{
+"_id": 123,
+"update date": "03/02/2019",
+"retailer pricre without VAT": 5.37,
+"consumers price includes VAT": 7.11,
+"consumer price in Eilat": 6.07,
+"product": "לחם אחיד (כהה) פרוס וארוז"
+},
+{
+"_id": 124,
+"update date": "22/01/2019",
+"retailer pricre without VAT": 7.81,
+"consumers price includes VAT": 10.4,
+"consumer price in Eilat": 8.9,
+"product": "ביצי מאכל - גודל מדיום (M)"
+},
+{
+"_id": 125,
+"update date": "22/01/2019",
+"retailer pricre without VAT": 8.49,
+"consumers price includes VAT": 11.3,
+"consumer price in Eilat": 9.7,
+"product": "ביצי מאכל - גודל גדול (L)"
+},
+{
+"_id": 126,
+"update date": "22/01/2019",
+"retailer pricre without VAT": 9.28,
+"consumers price includes VAT": 12.4,
+"consumer price in Eilat": 10.6,
+"product": "ביצי מאכל- גודל ענק (XL)"
+},
+{
+"_id": 127,
+"update date": "27/05/2018",
+"retailer pricre without VAT": 3.92,
+"consumers price includes VAT": 5.12,
+"consumer price in Eilat": 4.38,
+"product": "לחם אחיד (כהה)"
+},
+{
+"_id": 128,
+"update date": "27/05/2018",
+"retailer pricre without VAT": 3.88,
+"consumers price includes VAT": 5.12,
+"consumer price in Eilat": 4.38,
+"product": "לחם לבן"
+},
+{
+"_id": 129,
+"update date": "27/05/2018",
+"retailer pricre without VAT": 3.8,
+"consumers price includes VAT": 4.99,
+"consumer price in Eilat": 4.26,
+"product": "חלה או מאפה שמרים"
+},
+{
+"_id": 130,
+"update date": "27/05/2018",
+"retailer pricre without VAT": 5.18,
+"consumers price includes VAT": 6.86,
+"consumer price in Eilat": 5.86,
+"product": "לחם אחיד (כהה) פרוס וארוז"
+},
+{
+"_id": 131,
+"update date": "27/05/2018",
+"retailer pricre without VAT": 4.5,
+"consumers price includes VAT": 6.1,
+"consumer price in Eilat": 5.21,
+"product": "לחם לבן פרוס וארוז"
+},
+{
+"_id": 132,
+"update date": "01/04/2016",
+"retailer pricre without VAT": 3.76,
+"consumers price includes VAT": 4.94,
+"consumer price in Eilat": 4.22,
+"product": "חלה או מאפה שמרים"
+},
+{
+"_id": 133,
+"update date": "01/04/2016",
+"retailer pricre without VAT": 5.13,
+"consumers price includes VAT": 6.79,
+"consumer price in Eilat": 5.81,
+"product": "לחם אחיד (כהה) פרוס וארוז"
+},
+{
+"_id": 134,
+"update date": "01/04/2016",
+"retailer pricre without VAT": 4.46,
+"consumers price includes VAT": 6.04,
+"consumer price in Eilat": 5.16,
+"product": "לחם לבן פרוס וארוז"
+},
+{
+"_id": 135,
+"update date": "10/02/2016",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 5,
+"consumer price in Eilat": 4.27,
+"product": "חלב טרי בשקית 3% שומן (רגיל)"
+},
+{
+"_id": 136,
+"update date": "10/02/2016",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 4.65,
+"consumer price in Eilat": 3.97,
+"product": "חלב טרי בשקית 1% שומן (רגיל)"
+},
+{
+"_id": 137,
+"update date": "10/02/2016",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 5.75,
+"consumer price in Eilat": 4.91,
+"product": "חלב טרי בקרטון 3% שומן (רגיל)"
+},
+{
+"_id": 138,
+"update date": "10/02/2016",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 5.4,
+"consumer price in Eilat": 4.62,
+"product": "חלב טרי בקרטון 1% שומן (רגיל)"
+},
+{
+"_id": 139,
+"update date": "10/02/2016",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 1.55,
+"consumer price in Eilat": 1.32,
+"product": "אשל 4.5% שומן"
+},
+{
+"_id": 140,
+"update date": "10/02/2016",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 1.4,
+"consumer price in Eilat": 1.2,
+"product": "גיל 3% שומן"
+},
+{
+"_id": 141,
+"update date": "10/02/2016",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 2.2,
+"consumer price in Eilat": 1.88,
+"product": "שמנת חמוצה 15% שומן רגילה"
+},
+{
+"_id": 142,
+"update date": "10/02/2016",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 5.95,
+"consumer price in Eilat": 5.09,
+"product": "שמנת מתוקה 38% שומן"
+},
+{
+"_id": 143,
+"update date": "10/02/2016",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 3.8,
+"consumer price in Eilat": 3.25,
+"product": "חמאה רגילה"
+},
+{
+"_id": 144,
+"update date": "10/02/2016",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 41.3,
+"consumer price in Eilat": 35.3,
+"product": "גבינה חצי קשה עמק (רגילה) 28% שומן"
+},
+{
+"_id": 145,
+"update date": "10/02/2016",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 39.25,
+"consumer price in Eilat": 33.55,
+"product": "גבינה חצי קשה גלבוע 22% שומן"
+},
+{
+"_id": 146,
+"update date": "10/02/2016",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 4.6,
+"consumer price in Eilat": 3.93,
+"product": "גבינה לבנה 5%"
+},
+{
+"_id": 147,
+"update date": "10/02/2016",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 12.5,
+"consumer price in Eilat": 10.7,
+"product": "ביצי מאכל- גודל ענק (XL)"
+},
+{
+"_id": 148,
+"update date": "10/02/2016",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 11.45,
+"consumer price in Eilat": 9.75,
+"product": "ביצי מאכל - גודל גדול (L)"
+},
+{
+"_id": 149,
+"update date": "10/02/2016",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 10.55,
+"consumer price in Eilat": 9,
+"product": "ביצי מאכל - גודל מדיום (M)"
+},
+{
+"_id": 150,
+"update date": "01/10/2015",
+"retailer pricre without VAT": 3.88,
+"consumers price includes VAT": 5.07,
+"consumer price in Eilat": 4.33,
+"product": "לחם אחיד (כהה)"
+},
+{
+"_id": 151,
+"update date": "01/10/2015",
+"retailer pricre without VAT": 3.84,
+"consumers price includes VAT": 5.07,
+"consumer price in Eilat": 4.33,
+"product": "לחם לבן"
+},
+{
+"_id": 152,
+"update date": "01/10/2015",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 5.11,
+"consumer price in Eilat": null,
+"product": "חלה או מאפה שמרים"
+},
+{
+"_id": 153,
+"update date": "01/10/2015",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 7.02,
+"consumer price in Eilat": null,
+"product": "לחם אחיד (כהה) פרוס וארוז"
+},
+{
+"_id": 154,
+"update date": "01/10/2015",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 6.24,
+"consumer price in Eilat": null,
+"product": "לחם לבן פרוס וארוז"
+},
+{
+"_id": 155,
+"update date": "01/10/2015",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 2.07,
+"consumer price in Eilat": 1.77,
+"product": "מלח מטבח רגיל, מלח מטבח מעולה"
+},
+{
+"_id": 156,
+"update date": "01/10/2015",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 2.07,
+"consumer price in Eilat": 1.77,
+"product": "מלח שולחן מעולה ומלח שולחן מעולה גס"
+},
+{
+"_id": 157,
+"update date": "01/10/2015",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 5.11,
+"consumer price in Eilat": 4.36,
+"product": "חלב טרי בשקית 3% שומן (רגיל)"
+},
+{
+"_id": 158,
+"update date": "01/10/2015",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 4.76,
+"consumer price in Eilat": 4.07,
+"product": "חלב טרי בשקית 1% שומן (רגיל)"
+},
+{
+"_id": 159,
+"update date": "01/10/2015",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 5.9,
+"consumer price in Eilat": 5.04,
+"product": "חלב טרי בקרטון 3% שומן (רגיל)"
+},
+{
+"_id": 160,
+"update date": "01/10/2015",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 5.55,
+"consumer price in Eilat": 4.75,
+"product": "חלב טרי בקרטון 1% שומן (רגיל)"
+},
+{
+"_id": 161,
+"update date": "01/10/2015",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 1.59,
+"consumer price in Eilat": 1.36,
+"product": "אשל 4.5% שומן"
+},
+{
+"_id": 162,
+"update date": "01/10/2015",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 1.44,
+"consumer price in Eilat": 1.23,
+"product": "גיל 3% שומן"
+},
+{
+"_id": 163,
+"update date": "01/10/2015",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 2.28,
+"consumer price in Eilat": 1.95,
+"product": "שמנת חמוצה 15% שומן רגילה"
+},
+{
+"_id": 164,
+"update date": "01/10/2015",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 6.2,
+"consumer price in Eilat": 5.3,
+"product": "שמנת מתוקה 38% שומן"
+},
+{
+"_id": 165,
+"update date": "01/10/2015",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 3.92,
+"consumer price in Eilat": 3.35,
+"product": "חמאה רגילה"
+},
+{
+"_id": 166,
+"update date": "01/10/2015",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 42.93,
+"consumer price in Eilat": 36.69,
+"product": "גבינה חצי קשה עמק (רגילה) 28% שומן"
+},
+{
+"_id": 167,
+"update date": "01/10/2015",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 40.8,
+"consumer price in Eilat": 34.87,
+"product": "גבינה חצי קשה גלבוע 22% שומן"
+},
+{
+"_id": 168,
+"update date": "01/10/2015",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 4.8,
+"consumer price in Eilat": 4.11,
+"product": "גבינה לבנה 5%"
+},
+{
+"_id": 169,
+"update date": "01/10/2015",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 13.1,
+"consumer price in Eilat": 11.2,
+"product": "ביצי מאכל- גודל ענק (XL)"
+},
+{
+"_id": 170,
+"update date": "01/10/2015",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 12,
+"consumer price in Eilat": 10.25,
+"product": "ביצי מאכל - גודל גדול (L)"
+},
+{
+"_id": 171,
+"update date": "01/10/2015",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 11.1,
+"consumer price in Eilat": 9.5,
+"product": "ביצי מאכל - גודל מדיום (M)"
+},
+{
+"_id": 172,
+"update date": "01/09/2015",
+"retailer pricre without VAT": 3.88,
+"consumers price includes VAT": 5.11,
+"consumer price in Eilat": 4.33,
+"product": "לחם אחיד (כהה)"
+},
+{
+"_id": 173,
+"update date": "01/09/2015",
+"retailer pricre without VAT": 3.84,
+"consumers price includes VAT": 5.11,
+"consumer price in Eilat": 4.33,
+"product": "לחם לבן"
+},
+{
+"_id": 174,
+"update date": "01/09/2015",
+"retailer pricre without VAT": 3.89,
+"consumers price includes VAT": 5.15,
+"consumer price in Eilat": 4.36,
+"product": "חלה או מאפה שמרים"
+},
+{
+"_id": 175,
+"update date": "01/09/2015",
+"retailer pricre without VAT": 5.3,
+"consumers price includes VAT": 7.08,
+"consumer price in Eilat": 6,
+"product": "לחם אחיד (כהה) פרוס וארוז"
+},
+{
+"_id": 176,
+"update date": "01/09/2015",
+"retailer pricre without VAT": 4.61,
+"consumers price includes VAT": 6.29,
+"consumer price in Eilat": 5.33,
+"product": "לחם לבן פרוס וארוז"
+},
+{
+"_id": 177,
+"update date": "08/07/2015",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 5.15,
+"consumer price in Eilat": 4.36,
+"product": "חלב טרי בשקית 3% שומן (רגיל)"
+},
+{
+"_id": 178,
+"update date": "08/07/2015",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 4.8,
+"consumer price in Eilat": 4.07,
+"product": "חלב טרי בשקית 1% שומן (רגיל)"
+},
+{
+"_id": 179,
+"update date": "08/07/2015",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 5.95,
+"consumer price in Eilat": 5.04,
+"product": "חלב טרי בקרטון 3% שומן (רגיל)"
+},
+{
+"_id": 180,
+"update date": "08/07/2015",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 5.6,
+"consumer price in Eilat": 4.75,
+"product": "חלב טרי בקרטון 1% שומן (רגיל)"
+},
+{
+"_id": 181,
+"update date": "08/07/2015",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 1.6,
+"consumer price in Eilat": 1.36,
+"product": "אשל 4.5% שומן"
+},
+{
+"_id": 182,
+"update date": "08/07/2015",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 1.45,
+"consumer price in Eilat": 1.23,
+"product": "גיל 3% שומן"
+},
+{
+"_id": 183,
+"update date": "08/07/2015",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 2.3,
+"consumer price in Eilat": 1.95,
+"product": "שמנת חמוצה 15% שומן רגילה"
+},
+{
+"_id": 184,
+"update date": "08/07/2015",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 6.25,
+"consumer price in Eilat": 5.3,
+"product": "שמנת מתוקה 38% שומן"
+},
+{
+"_id": 185,
+"update date": "08/07/2015",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 3.95,
+"consumer price in Eilat": 3.35,
+"product": "חמאה רגילה"
+},
+{
+"_id": 186,
+"update date": "08/07/2015",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 43.3,
+"consumer price in Eilat": 36.69,
+"product": "גבינה חצי קשה עמק (רגילה) 28% שומן"
+},
+{
+"_id": 187,
+"update date": "08/07/2015",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 41.15,
+"consumer price in Eilat": 34.87,
+"product": "גבינה חצי קשה גלבוע 22% שומן"
+},
+{
+"_id": 188,
+"update date": "08/07/2015",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 4.85,
+"consumer price in Eilat": 4.11,
+"product": "גבינה לבנה 5%"
+},
+{
+"_id": 189,
+"update date": "08/07/2015",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 13.2,
+"consumer price in Eilat": 11.2,
+"product": "ביצי מאכל- גודל ענק (XL)"
+},
+{
+"_id": 190,
+"update date": "08/07/2015",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 12.1,
+"consumer price in Eilat": 10.25,
+"product": "ביצי מאכל - גודל גדול (L)"
+},
+{
+"_id": 191,
+"update date": "08/07/2015",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 11.2,
+"consumer price in Eilat": 9.5,
+"product": "ביצי מאכל - גודל מדיום (M)"
+},
+{
+"_id": 192,
+"update date": "01/06/2015",
+"retailer pricre without VAT": 3.88,
+"consumers price includes VAT": 5.11,
+"consumer price in Eilat": 4.33,
+"product": "לחם אחיד (כהה)"
+},
+{
+"_id": 193,
+"update date": "01/06/2015",
+"retailer pricre without VAT": 3.84,
+"consumers price includes VAT": 5.11,
+"consumer price in Eilat": 4.33,
+"product": "לחם לבן"
+},
+{
+"_id": 194,
+"update date": "01/06/2015",
+"retailer pricre without VAT": 4.01,
+"consumers price includes VAT": 5.31,
+"consumer price in Eilat": 4.5,
+"product": "חלה או מאפה שמרים"
+},
+{
+"_id": 195,
+"update date": "01/06/2015",
+"retailer pricre without VAT": 5.47,
+"consumers price includes VAT": 7.3,
+"consumer price in Eilat": 6.19,
+"product": "לחם אחיד (כהה) פרוס וארוז"
+},
+{
+"_id": 196,
+"update date": "01/06/2015",
+"retailer pricre without VAT": 4.75,
+"consumers price includes VAT": 6.49,
+"consumer price in Eilat": 5.5,
+"product": "לחם לבן פרוס וארוז"
+},
+{
+"_id": 197,
+"update date": "02/02/2015",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 5.3,
+"consumer price in Eilat": 4.49,
+"product": "חלב טרי בשקית 3% שומן (רגיל)"
+},
+{
+"_id": 198,
+"update date": "02/02/2015",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 4.95,
+"consumer price in Eilat": 4.19,
+"product": "חלב טרי בשקית 1% שומן (רגיל)"
+},
+{
+"_id": 199,
+"update date": "02/02/2015",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 6.3,
+"consumer price in Eilat": 5.34,
+"product": "חלב טרי בקרטון 3% שומן (רגיל)"
+},
+{
+"_id": 200,
+"update date": "02/02/2015",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 5.9,
+"consumer price in Eilat": 5,
+"product": "חלב טרי בקרטון 1% שומן (רגיל)"
+},
+{
+"_id": 201,
+"update date": "02/02/2015",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 1.65,
+"consumer price in Eilat": 1.4,
+"product": "אשל 4.5% שומן"
+},
+{
+"_id": 202,
+"update date": "02/02/2015",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 1.52,
+"consumer price in Eilat": 1.29,
+"product": "גיל 3% שומן"
+},
+{
+"_id": 203,
+"update date": "02/02/2015",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 2.44,
+"consumer price in Eilat": 2.07,
+"product": "שמנת חמוצה 15% שומן רגילה"
+},
+{
+"_id": 204,
+"update date": "02/02/2015",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 6.6,
+"consumer price in Eilat": 5.59,
+"product": "שמנת מתוקה 38% שומן"
+},
+{
+"_id": 205,
+"update date": "02/02/2015",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 4.13,
+"consumer price in Eilat": 3.5,
+"product": "חמאה רגילה"
+},
+{
+"_id": 206,
+"update date": "02/02/2015",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 45.45,
+"consumer price in Eilat": 38.52,
+"product": "גבינה חצי קשה עמק (רגילה) 28% שומן"
+},
+{
+"_id": 207,
+"update date": "02/02/2015",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 43.14,
+"consumer price in Eilat": 36.56,
+"product": "גבינה חצי קשה גלבוע 22% שומן"
+},
+{
+"_id": 208,
+"update date": "02/02/2015",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 5.11,
+"consumer price in Eilat": 4.33,
+"product": "גבינה לבנה 5%"
+},
+{
+"_id": 209,
+"update date": "02/02/2015",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 13.2,
+"consumer price in Eilat": 11.2,
+"product": "ביצי מאכל- גודל ענק (XL)"
+},
+{
+"_id": 210,
+"update date": "02/02/2015",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 12.1,
+"consumer price in Eilat": 10.25,
+"product": "ביצי מאכל - גודל גדול (L)"
+},
+{
+"_id": 211,
+"update date": "02/02/2015",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 11.2,
+"consumer price in Eilat": 9.5,
+"product": "ביצי מאכל - גודל מדיום (M)"
+},
+{
+"_id": 212,
+"update date": "01/01/2014",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 5.3,
+"consumer price in Eilat": 4.49,
+"product": "חלב טרי בשקית 3% שומן (רגיל)"
+},
+{
+"_id": 213,
+"update date": "01/01/2014",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 4.95,
+"consumer price in Eilat": 4.19,
+"product": "חלב טרי בשקית 1% שומן (רגיל)"
+},
+{
+"_id": 214,
+"update date": "01/01/2014",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 6.3,
+"consumer price in Eilat": 5.34,
+"product": "חלב טרי בקרטון 3% שומן (רגיל)"
+},
+{
+"_id": 215,
+"update date": "01/01/2014",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 5.9,
+"consumer price in Eilat": 5,
+"product": "חלב טרי בקרטון 1% שומן (רגיל)"
+},
+{
+"_id": 216,
+"update date": "01/01/2014",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 1.65,
+"consumer price in Eilat": 1.4,
+"product": "אשל 4.5% שומן"
+},
+{
+"_id": 217,
+"update date": "01/01/2014",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 1.52,
+"consumer price in Eilat": 1.29,
+"product": "גיל 3% שומן"
+},
+{
+"_id": 218,
+"update date": "01/01/2014",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 2.44,
+"consumer price in Eilat": 2.07,
+"product": "שמנת חמוצה 15% שומן רגילה"
+},
+{
+"_id": 219,
+"update date": "01/01/2014",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 6.6,
+"consumer price in Eilat": 5.59,
+"product": "שמנת מתוקה 38% שומן"
+},
+{
+"_id": 220,
+"update date": "01/01/2014",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 4.13,
+"consumer price in Eilat": 3.5,
+"product": "חמאה רגילה"
+},
+{
+"_id": 221,
+"update date": "01/01/2014",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 45.45,
+"consumer price in Eilat": 38.52,
+"product": "גבינה חצי קשה עמק (רגילה) 28% שומן"
+},
+{
+"_id": 222,
+"update date": "01/01/2014",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 43.14,
+"consumer price in Eilat": 36.56,
+"product": "גבינה חצי קשה גלבוע 22% שומן"
+},
+{
+"_id": 223,
+"update date": "01/01/2014",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 5.11,
+"consumer price in Eilat": 4.33,
+"product": "גבינה לבנה 5%"
+},
+{
+"_id": 224,
+"update date": "01/01/2014",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 13.6,
+"consumer price in Eilat": 11.5,
+"product": "ביצי מאכל- גודל ענק (XL)"
+},
+{
+"_id": 225,
+"update date": "01/01/2014",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 12.5,
+"consumer price in Eilat": 10.6,
+"product": "ביצי מאכל - גודל גדול (L)"
+},
+{
+"_id": 226,
+"update date": "01/01/2014",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 11.5,
+"consumer price in Eilat": 9.75,
+"product": "ביצי מאכל - גודל מדיום (M)"
+},
+{
+"_id": 227,
+"update date": "21/11/2013",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 5.28,
+"consumer price in Eilat": 4.47,
+"product": "חלב טרי בשקית 3% שומן (רגיל)"
+},
+{
+"_id": 228,
+"update date": "21/11/2013",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 4.95,
+"consumer price in Eilat": 4.2,
+"product": "חלב טרי בשקית 1% שומן (רגיל)"
+},
+{
+"_id": 229,
+"update date": "21/11/2013",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 6.54,
+"consumer price in Eilat": 5.55,
+"product": "חלב טרי בקרטון 3% שומן (רגיל)"
+},
+{
+"_id": 230,
+"update date": "21/11/2013",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 6.11,
+"consumer price in Eilat": 5.18,
+"product": "חלב טרי בקרטון 1% שומן (רגיל)"
+},
+{
+"_id": 231,
+"update date": "21/11/2013",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 1.66,
+"consumer price in Eilat": 1.41,
+"product": "אשל 4.5% שומן"
+},
+{
+"_id": 232,
+"update date": "21/11/2013",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 1.52,
+"consumer price in Eilat": 1.29,
+"product": "גיל 3% שומן"
+},
+{
+"_id": 233,
+"update date": "21/11/2013",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 2.47,
+"consumer price in Eilat": 2.09,
+"product": "שמנת חמוצה 15% שומן רגילה"
+},
+{
+"_id": 234,
+"update date": "21/11/2013",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 4.08,
+"consumer price in Eilat": 3.46,
+"product": "חמאה רגילה"
+},
+{
+"_id": 235,
+"update date": "21/11/2013",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 45.96,
+"consumer price in Eilat": 38.95,
+"product": "גבינה חצי קשה עמק (רגילה) 28% שומן"
+},
+{
+"_id": 236,
+"update date": "21/11/2013",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 43.72,
+"consumer price in Eilat": 37.05,
+"product": "גבינה חצי קשה גלבוע 22% שומן"
+},
+{
+"_id": 237,
+"update date": "21/11/2013",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 13.6,
+"consumer price in Eilat": 11.5,
+"product": "ביצי מאכל- גודל ענק (XL)"
+},
+{
+"_id": 238,
+"update date": "21/11/2013",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 12.5,
+"consumer price in Eilat": 10.6,
+"product": "ביצי מאכל - גודל גדול (L)"
+},
+{
+"_id": 239,
+"update date": "21/11/2013",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 11.5,
+"consumer price in Eilat": 9.75,
+"product": "ביצי מאכל - גודל מדיום (M)"
+},
+{
+"_id": 240,
+"update date": "02/06/2013",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 2.09,
+"consumer price in Eilat": 1.77,
+"product": "מלח מטבח רגיל, מלח מטבח מעולה"
+},
+{
+"_id": 241,
+"update date": "02/06/2013",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 2.09,
+"consumer price in Eilat": 1.77,
+"product": "מלח שולחן מעולה ומלח שולחן מעולה גס"
+},
+{
+"_id": 242,
+"update date": "02/06/2013",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 5.28,
+"consumer price in Eilat": 4.47,
+"product": "חלב טרי בשקית 3% שומן (רגיל)"
+},
+{
+"_id": 243,
+"update date": "02/06/2013",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 4.95,
+"consumer price in Eilat": 4.2,
+"product": "חלב טרי בשקית 1% שומן (רגיל)"
+},
+{
+"_id": 244,
+"update date": "02/06/2013",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 6.54,
+"consumer price in Eilat": 5.55,
+"product": "חלב טרי בקרטון 3% שומן (רגיל)"
+},
+{
+"_id": 245,
+"update date": "02/06/2013",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 6.11,
+"consumer price in Eilat": 5.18,
+"product": "חלב טרי בקרטון 1% שומן (רגיל)"
+},
+{
+"_id": 246,
+"update date": "02/06/2013",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 1.66,
+"consumer price in Eilat": 1.41,
+"product": "אשל 4.5% שומן"
+},
+{
+"_id": 247,
+"update date": "02/06/2013",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 1.52,
+"consumer price in Eilat": 1.29,
+"product": "גיל 3% שומן"
+},
+{
+"_id": 248,
+"update date": "02/06/2013",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 2.47,
+"consumer price in Eilat": 2.09,
+"product": "שמנת חמוצה 15% שומן רגילה"
+},
+{
+"_id": 249,
+"update date": "02/06/2013",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 4.08,
+"consumer price in Eilat": 3.46,
+"product": "חמאה רגילה"
+},
+{
+"_id": 250,
+"update date": "02/06/2013",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 45.96,
+"consumer price in Eilat": 38.95,
+"product": "גבינה חצי קשה עמק (רגילה) 28% שומן"
+},
+{
+"_id": 251,
+"update date": "02/06/2013",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 43.72,
+"consumer price in Eilat": 37.05,
+"product": "גבינה חצי קשה גלבוע 22% שומן"
+},
+{
+"_id": 252,
+"update date": "02/06/2013",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 14,
+"consumer price in Eilat": 11.9,
+"product": "ביצי מאכל- גודל ענק (XL)"
+},
+{
+"_id": 253,
+"update date": "02/06/2013",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 12.9,
+"consumer price in Eilat": 10.95,
+"product": "ביצי מאכל - גודל גדול (L)"
+},
+{
+"_id": 254,
+"update date": "02/06/2013",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 11.9,
+"consumer price in Eilat": 10.1,
+"product": "ביצי מאכל - גודל מדיום (M)"
+},
+{
+"_id": 255,
+"update date": "01/06/2013",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 5.11,
+"consumer price in Eilat": null,
+"product": "לחם אחיד (כהה)"
+},
+{
+"_id": 256,
+"update date": "01/06/2013",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 5.11,
+"consumer price in Eilat": null,
+"product": "לחם לבן"
+},
+{
+"_id": 257,
+"update date": "01/06/2013",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 5.58,
+"consumer price in Eilat": null,
+"product": "חלה או מאפה שמרים"
+},
+{
+"_id": 258,
+"update date": "01/06/2013",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 7.67,
+"consumer price in Eilat": null,
+"product": "לחם אחיד (כהה) פרוס וארוז"
+},
+{
+"_id": 259,
+"update date": "01/06/2013",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 6.82,
+"consumer price in Eilat": null,
+"product": "לחם לבן פרוס וארוז"
+},
+{
+"_id": 260,
+"update date": "01/04/2013",
+"retailer pricre without VAT": 3.88,
+"consumers price includes VAT": 5.07,
+"consumer price in Eilat": 4.33,
+"product": "לחם אחיד (כהה)"
+},
+{
+"_id": 261,
+"update date": "01/04/2013",
+"retailer pricre without VAT": 3.84,
+"consumers price includes VAT": 5.07,
+"consumer price in Eilat": 4.33,
+"product": "לחם לבן"
+},
+{
+"_id": 262,
+"update date": "01/04/2013",
+"retailer pricre without VAT": 4.21,
+"consumers price includes VAT": 5.53,
+"consumer price in Eilat": 4.73,
+"product": "חלה או מאפה שמרים"
+},
+{
+"_id": 263,
+"update date": "01/04/2013",
+"retailer pricre without VAT": 5.74,
+"consumers price includes VAT": 7.6,
+"consumer price in Eilat": 6.5,
+"product": "לחם אחיד (כהה) פרוס וארוז"
+},
+{
+"_id": 264,
+"update date": "01/04/2013",
+"retailer pricre without VAT": 4.99,
+"consumers price includes VAT": 6.76,
+"consumer price in Eilat": 5.78,
+"product": "לחם לבן פרוס וארוז"
+},
+{
+"_id": 265,
+"update date": "17/02/2013",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 5.23,
+"consumer price in Eilat": 4.47,
+"product": "חלב טרי בשקית 3% שומן (רגיל)"
+},
+{
+"_id": 266,
+"update date": "17/02/2013",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 4.91,
+"consumer price in Eilat": 4.2,
+"product": "חלב טרי בשקית 1% שומן (רגיל)"
+},
+{
+"_id": 267,
+"update date": "17/02/2013",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 6.49,
+"consumer price in Eilat": 5.55,
+"product": "חלב טרי בקרטון 3% שומן (רגיל)"
+},
+{
+"_id": 268,
+"update date": "17/02/2013",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 6.06,
+"consumer price in Eilat": 5.18,
+"product": "חלב טרי בקרטון 1% שומן (רגיל)"
+},
+{
+"_id": 269,
+"update date": "17/02/2013",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 1.65,
+"consumer price in Eilat": 1.41,
+"product": "אשל 4.5% שומן"
+},
+{
+"_id": 270,
+"update date": "17/02/2013",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 1.51,
+"consumer price in Eilat": 1.29,
+"product": "גיל 3% שומן"
+},
+{
+"_id": 271,
+"update date": "17/02/2013",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 2.45,
+"consumer price in Eilat": 2.09,
+"product": "שמנת חמוצה 15% שומן רגילה"
+},
+{
+"_id": 272,
+"update date": "17/02/2013",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 4.05,
+"consumer price in Eilat": 3.46,
+"product": "חמאה רגילה"
+},
+{
+"_id": 273,
+"update date": "17/02/2013",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 45.57,
+"consumer price in Eilat": 38.95,
+"product": "גבינה חצי קשה עמק (רגילה) 28% שומן"
+},
+{
+"_id": 274,
+"update date": "17/02/2013",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 43.35,
+"consumer price in Eilat": 37.05,
+"product": "גבינה חצי קשה גלבוע 22% שומן"
+},
+{
+"_id": 275,
+"update date": "17/02/2013",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 13.9,
+"consumer price in Eilat": 11.9,
+"product": "ביצי מאכל- גודל ענק (XL)"
+},
+{
+"_id": 276,
+"update date": "17/02/2013",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 12.8,
+"consumer price in Eilat": 10.95,
+"product": "ביצי מאכל - גודל גדול (L)"
+},
+{
+"_id": 277,
+"update date": "17/02/2013",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 11.8,
+"consumer price in Eilat": 10.1,
+"product": "ביצי מאכל - גודל מדיום (M)"
+},
+{
+"_id": 278,
+"update date": "22/11/2012",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 2.07,
+"consumer price in Eilat": 1.77,
+"product": "מלח מטבח רגיל, מלח מטבח מעולה"
+},
+{
+"_id": 279,
+"update date": "22/11/2012",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 2.07,
+"consumer price in Eilat": 1.77,
+"product": "מלח שולחן מעולה ומלח שולחן מעולה גס"
+},
+{
+"_id": 280,
+"update date": "08/11/2012",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 5.04,
+"consumer price in Eilat": 4.31,
+"product": "חלב טרי בשקית 3% שומן (רגיל)"
+},
+{
+"_id": 281,
+"update date": "08/11/2012",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 4.74,
+"consumer price in Eilat": 4.05,
+"product": "חלב טרי בשקית 1% שומן (רגיל)"
+},
+{
+"_id": 282,
+"update date": "08/11/2012",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 6.27,
+"consumer price in Eilat": 5.36,
+"product": "חלב טרי בקרטון 3% שומן (רגיל)"
+},
+{
+"_id": 283,
+"update date": "08/11/2012",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 5.84,
+"consumer price in Eilat": 5.02,
+"product": "חלב טרי בקרטון 1% שומן (רגיל)"
+},
+{
+"_id": 284,
+"update date": "08/11/2012",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 1.59,
+"consumer price in Eilat": 1.36,
+"product": "אשל 4.5% שומן"
+},
+{
+"_id": 285,
+"update date": "08/11/2012",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 1.45,
+"consumer price in Eilat": 1.24,
+"product": "גיל 3% שומן"
+},
+{
+"_id": 286,
+"update date": "08/11/2012",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 2.37,
+"consumer price in Eilat": 2.03,
+"product": "שמנת חמוצה 15% שומן רגילה"
+},
+{
+"_id": 287,
+"update date": "08/11/2012",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 3.73,
+"consumer price in Eilat": 3.19,
+"product": "חמאה רגילה"
+},
+{
+"_id": 288,
+"update date": "08/11/2012",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 44.52,
+"consumer price in Eilat": 38.05,
+"product": "גבינה חצי קשה עמק (רגילה) 28% שומן"
+},
+{
+"_id": 289,
+"update date": "08/11/2012",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 42.21,
+"consumer price in Eilat": 36.08,
+"product": "גבינה חצי קשה גלבוע 22% שומן"
+},
+{
+"_id": 290,
+"update date": "08/11/2012",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 13.9,
+"consumer price in Eilat": 11.9,
+"product": "ביצי מאכל- גודל ענק (XL)"
+},
+{
+"_id": 291,
+"update date": "08/11/2012",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 12.8,
+"consumer price in Eilat": 10.95,
+"product": "ביצי מאכל - גודל גדול (L)"
+},
+{
+"_id": 292,
+"update date": "08/11/2012",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 11.8,
+"consumer price in Eilat": 10.1,
+"product": "ביצי מאכל - גודל מדיום (M)"
+},
+{
+"_id": 293,
+"update date": "01/09/2012",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 5.29,
+"consumer price in Eilat": null,
+"product": "לחם אחיד (כהה)"
+},
+{
+"_id": 294,
+"update date": "01/09/2012",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 5.29,
+"consumer price in Eilat": null,
+"product": "לחם לבן"
+},
+{
+"_id": 295,
+"update date": "01/09/2012",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 5.77,
+"consumer price in Eilat": null,
+"product": "חלה או מאפה שמרים"
+},
+{
+"_id": 296,
+"update date": "01/09/2012",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 7.93,
+"consumer price in Eilat": null,
+"product": "לחם אחיד (כהה) פרוס וארוז"
+},
+{
+"_id": 297,
+"update date": "01/09/2012",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 7.05,
+"consumer price in Eilat": null,
+"product": "לחם לבן פרוס וארוז"
+},
+{
+"_id": 298,
+"update date": "01/09/2012",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 1.97,
+"consumer price in Eilat": 1.68,
+"product": "מלח מטבח רגיל, מלח מטבח מעולה"
+},
+{
+"_id": 299,
+"update date": "01/09/2012",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 1.97,
+"consumer price in Eilat": 1.68,
+"product": "מלח שולחן מעולה ומלח שולחן מעולה גס"
+},
+{
+"_id": 300,
+"update date": "01/09/2012",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 5.04,
+"consumer price in Eilat": 4.31,
+"product": "חלב טרי בשקית 3% שומן (רגיל)"
+},
+{
+"_id": 301,
+"update date": "01/09/2012",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 4.74,
+"consumer price in Eilat": 4.05,
+"product": "חלב טרי בשקית 1% שומן (רגיל)"
+},
+{
+"_id": 302,
+"update date": "01/09/2012",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 6.27,
+"consumer price in Eilat": 5.36,
+"product": "חלב טרי בקרטון 3% שומן (רגיל)"
+},
+{
+"_id": 303,
+"update date": "01/09/2012",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 5.84,
+"consumer price in Eilat": 5.02,
+"product": "חלב טרי בקרטון 1% שומן (רגיל)"
+},
+{
+"_id": 304,
+"update date": "01/09/2012",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 1.59,
+"consumer price in Eilat": 1.36,
+"product": "אשל 4.5% שומן"
+},
+{
+"_id": 305,
+"update date": "01/09/2012",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 1.45,
+"consumer price in Eilat": 1.24,
+"product": "גיל 3% שומן"
+},
+{
+"_id": 306,
+"update date": "01/09/2012",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 2.37,
+"consumer price in Eilat": 2.03,
+"product": "שמנת חמוצה 15% שומן רגילה"
+},
+{
+"_id": 307,
+"update date": "01/09/2012",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 3.73,
+"consumer price in Eilat": 3.19,
+"product": "חמאה רגילה"
+},
+{
+"_id": 308,
+"update date": "01/09/2012",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 44.52,
+"consumer price in Eilat": 38.05,
+"product": "גבינה חצי קשה עמק (רגילה) 28% שומן"
+},
+{
+"_id": 309,
+"update date": "01/09/2012",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 42.21,
+"consumer price in Eilat": 36.08,
+"product": "גבינה חצי קשה גלבוע 22% שומן"
+},
+{
+"_id": 310,
+"update date": "01/09/2012",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 13.4,
+"consumer price in Eilat": 11.45,
+"product": "ביצי מאכל- גודל ענק (XL)"
+},
+{
+"_id": 311,
+"update date": "01/09/2012",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 12.25,
+"consumer price in Eilat": 10.5,
+"product": "ביצי מאכל - גודל גדול (L)"
+},
+{
+"_id": 312,
+"update date": "01/09/2012",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 11.1,
+"consumer price in Eilat": 9.5,
+"product": "ביצי מאכל - גודל מדיום (M)"
+},
+{
+"_id": 313,
+"update date": "01/06/2012",
+"retailer pricre without VAT": 4.05,
+"consumers price includes VAT": 5.24,
+"consumer price in Eilat": 4.52,
+"product": "לחם אחיד (כהה)"
+},
+{
+"_id": 314,
+"update date": "01/06/2012",
+"retailer pricre without VAT": 4,
+"consumers price includes VAT": 5.24,
+"consumer price in Eilat": 4.52,
+"product": "לחם לבן"
+},
+{
+"_id": 315,
+"update date": "01/06/2012",
+"retailer pricre without VAT": 4.4,
+"consumers price includes VAT": 5.72,
+"consumer price in Eilat": 4.93,
+"product": "חלה או מאפה שמרים"
+},
+{
+"_id": 316,
+"update date": "01/06/2012",
+"retailer pricre without VAT": 5.99,
+"consumers price includes VAT": 7.87,
+"consumer price in Eilat": 6.78,
+"product": "לחם אחיד (כהה) פרוס וארוז"
+},
+{
+"_id": 317,
+"update date": "01/06/2012",
+"retailer pricre without VAT": 5.21,
+"consumers price includes VAT": 6.99,
+"consumer price in Eilat": 6.03,
+"product": "לחם לבן פרוס וארוז"
+},
+{
+"_id": 318,
+"update date": "17/07/2011",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 1.95,
+"consumer price in Eilat": 1.68,
+"product": "מלח מטבח רגיל, מלח מטבח מעולה"
+},
+{
+"_id": 319,
+"update date": "17/07/2011",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 1.95,
+"consumer price in Eilat": 1.68,
+"product": "מלח שולחן מעולה ומלח שולחן מעולה גס"
+},
+{
+"_id": 320,
+"update date": "24/05/2011",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 5,
+"consumer price in Eilat": 4.31,
+"product": "חלב טרי בשקית 3% שומן (רגיל)"
+},
+{
+"_id": 321,
+"update date": "24/05/2011",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 4.7,
+"consumer price in Eilat": 4.05,
+"product": "חלב טרי בשקית 1% שומן (רגיל)"
+},
+{
+"_id": 322,
+"update date": "24/05/2011",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 6.22,
+"consumer price in Eilat": 5.36,
+"product": "חלב טרי בקרטון 3% שומן (רגיל)"
+},
+{
+"_id": 323,
+"update date": "24/05/2011",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 5.82,
+"consumer price in Eilat": 5.02,
+"product": "חלב טרי בקרטון 1% שומן (רגיל)"
+},
+{
+"_id": 324,
+"update date": "24/05/2011",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 1.58,
+"consumer price in Eilat": 1.36,
+"product": "אשל 4.5% שומן"
+},
+{
+"_id": 325,
+"update date": "24/05/2011",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 1.44,
+"consumer price in Eilat": 1.24,
+"product": "גיל 3% שומן"
+},
+{
+"_id": 326,
+"update date": "24/05/2011",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 2.35,
+"consumer price in Eilat": 2.03,
+"product": "שמנת חמוצה 15% שומן רגילה"
+},
+{
+"_id": 327,
+"update date": "24/05/2011",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 3.7,
+"consumer price in Eilat": 3.19,
+"product": "חמאה רגילה"
+},
+{
+"_id": 328,
+"update date": "24/05/2011",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 44.14,
+"consumer price in Eilat": 38.05,
+"product": "גבינה חצי קשה עמק (רגילה) 28% שומן"
+},
+{
+"_id": 329,
+"update date": "24/05/2011",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 41.85,
+"consumer price in Eilat": 36.08,
+"product": "גבינה חצי קשה גלבוע 22% שומן"
+},
+{
+"_id": 330,
+"update date": "24/05/2011",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 13.25,
+"consumer price in Eilat": 11.45,
+"product": "ביצי מאכל- גודל ענק (XL)"
+},
+{
+"_id": 331,
+"update date": "24/05/2011",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 12.15,
+"consumer price in Eilat": 10.5,
+"product": "ביצי מאכל - גודל גדול (L)"
+},
+{
+"_id": 332,
+"update date": "24/05/2011",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 11,
+"consumer price in Eilat": 9.5,
+"product": "ביצי מאכל - גודל מדיום (M)"
+},
+{
+"_id": 333,
+"update date": "01/02/2011",
+"retailer pricre without VAT": 3.8,
+"consumers price includes VAT": 4.92,
+"consumer price in Eilat": 4.24,
+"product": "לחם אחיד (כהה)"
+},
+{
+"_id": 334,
+"update date": "01/02/2011",
+"retailer pricre without VAT": 3.76,
+"consumers price includes VAT": 4.92,
+"consumer price in Eilat": 4.24,
+"product": "לחם לבן"
+},
+{
+"_id": 335,
+"update date": "01/02/2011",
+"retailer pricre without VAT": 4.13,
+"consumers price includes VAT": 5.37,
+"consumer price in Eilat": 4.63,
+"product": "חלה או מאפה שמרים"
+},
+{
+"_id": 336,
+"update date": "01/02/2011",
+"retailer pricre without VAT": 5.63,
+"consumers price includes VAT": 7.38,
+"consumer price in Eilat": 6.37,
+"product": "לחם אחיד (כהה) פרוס וארוז"
+},
+{
+"_id": 337,
+"update date": "01/02/2011",
+"retailer pricre without VAT": 4.89,
+"consumers price includes VAT": 6.56,
+"consumer price in Eilat": 5.66,
+"product": "לחם לבן פרוס וארוז"
+},
+{
+"_id": 338,
+"update date": "01/10/2010",
+"retailer pricre without VAT": 3.68,
+"consumers price includes VAT": 4.76,
+"consumer price in Eilat": 4.11,
+"product": "לחם אחיד (כהה)"
+},
+{
+"_id": 339,
+"update date": "01/10/2010",
+"retailer pricre without VAT": 3.64,
+"consumers price includes VAT": 4.76,
+"consumer price in Eilat": 4.11,
+"product": "לחם לבן"
+},
+{
+"_id": 340,
+"update date": "01/10/2010",
+"retailer pricre without VAT": 3.99,
+"consumers price includes VAT": 5.2,
+"consumer price in Eilat": 4.48,
+"product": "חלה או מאפה שמרים"
+},
+{
+"_id": 341,
+"update date": "01/10/2010",
+"retailer pricre without VAT": 5.44,
+"consumers price includes VAT": 7.15,
+"consumer price in Eilat": 6.16,
+"product": "לחם אחיד (כהה) פרוס וארוז"
+},
+{
+"_id": 342,
+"update date": "01/10/2010",
+"retailer pricre without VAT": 4.73,
+"consumers price includes VAT": 6.35,
+"consumer price in Eilat": 5.48,
+"product": "לחם לבן פרוס וארוז"
+},
+{
+"_id": 343,
+"update date": "03/08/2010",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 1.83,
+"consumer price in Eilat": 1.58,
+"product": "מלח מטבח רגיל, מלח מטבח מעולה"
+},
+{
+"_id": 344,
+"update date": "03/08/2010",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 1.83,
+"consumer price in Eilat": 1.58,
+"product": "מלח שולחן מעולה ומלח שולחן מעולה גס"
+},
+{
+"_id": 345,
+"update date": "01/08/2010",
+"retailer pricre without VAT": 3.55,
+"consumers price includes VAT": 4.6,
+"consumer price in Eilat": 3.96,
+"product": "לחם אחיד (כהה)"
+},
+{
+"_id": 346,
+"update date": "01/08/2010",
+"retailer pricre without VAT": 3.51,
+"consumers price includes VAT": 4.6,
+"consumer price in Eilat": 3.96,
+"product": "לחם לבן"
+},
+{
+"_id": 347,
+"update date": "01/08/2010",
+"retailer pricre without VAT": 3.86,
+"consumers price includes VAT": 5.02,
+"consumer price in Eilat": 4.32,
+"product": "חלה או מאפה שמרים"
+},
+{
+"_id": 348,
+"update date": "01/08/2010",
+"retailer pricre without VAT": 5.25,
+"consumers price includes VAT": 6.9,
+"consumer price in Eilat": 5.95,
+"product": "לחם אחיד (כהה) פרוס וארוז"
+},
+{
+"_id": 349,
+"update date": "01/08/2010",
+"retailer pricre without VAT": 4.56,
+"consumers price includes VAT": 6.13,
+"consumer price in Eilat": 5.29,
+"product": "לחם לבן פרוס וארוז"
+},
+{
+"_id": 350,
+"update date": "01/01/2010",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 4.44,
+"consumer price in Eilat": null,
+"product": "לחם אחיד (כהה)"
+},
+{
+"_id": 351,
+"update date": "01/01/2010",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 4.44,
+"consumer price in Eilat": null,
+"product": "לחם לבן"
+},
+{
+"_id": 352,
+"update date": "01/01/2010",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 4.84,
+"consumer price in Eilat": null,
+"product": "חלה או מאפה שמרים"
+},
+{
+"_id": 353,
+"update date": "01/01/2010",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 6.66,
+"consumer price in Eilat": null,
+"product": "לחם אחיד (כהה) פרוס וארוז"
+},
+{
+"_id": 354,
+"update date": "01/01/2010",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 5.92,
+"consumer price in Eilat": null,
+"product": "לחם לבן פרוס וארוז"
+},
+{
+"_id": 355,
+"update date": "01/10/2009",
+"retailer pricre without VAT": 3.43,
+"consumers price includes VAT": 4.46,
+"consumer price in Eilat": 3.83,
+"product": "לחם אחיד (כהה)"
+},
+{
+"_id": 356,
+"update date": "01/10/2009",
+"retailer pricre without VAT": 3.39,
+"consumers price includes VAT": 4.46,
+"consumer price in Eilat": 3.83,
+"product": "לחם לבן"
+},
+{
+"_id": 357,
+"update date": "01/10/2009",
+"retailer pricre without VAT": 3.72,
+"consumers price includes VAT": 4.86,
+"consumer price in Eilat": 4.18,
+"product": "חלה או מאפה שמרים"
+},
+{
+"_id": 358,
+"update date": "01/10/2009",
+"retailer pricre without VAT": 5.07,
+"consumers price includes VAT": 6.69,
+"consumer price in Eilat": 5.74,
+"product": "לחם אחיד (כהה) פרוס וארוז"
+},
+{
+"_id": 359,
+"update date": "01/10/2009",
+"retailer pricre without VAT": 4.41,
+"consumers price includes VAT": 5.95,
+"consumer price in Eilat": 5.1,
+"product": "לחם לבן פרוס וארוז"
+},
+{
+"_id": 360,
+"update date": "01/07/2009",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 4.63,
+"consumer price in Eilat": null,
+"product": "לחם אחיד (כהה)"
+},
+{
+"_id": 361,
+"update date": "01/07/2009",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 4.63,
+"consumer price in Eilat": null,
+"product": "לחם לבן"
+},
+{
+"_id": 362,
+"update date": "01/07/2009",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 5.05,
+"consumer price in Eilat": null,
+"product": "חלה או מאפה שמרים"
+},
+{
+"_id": 363,
+"update date": "01/07/2009",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 6.94,
+"consumer price in Eilat": null,
+"product": "לחם אחיד (כהה) פרוס וארוז"
+},
+{
+"_id": 364,
+"update date": "01/07/2009",
+"retailer pricre without VAT": null,
+"consumers price includes VAT": 6.17,
+"consumer price in Eilat": null,
+"product": "לחם לבן פרוס וארוז"
+},
+{
+"_id": 365,
+"update date": "01/06/2009",
+"retailer pricre without VAT": 3.56,
+"consumers price includes VAT": 4.59,
+"consumer price in Eilat": 3.97,
+"product": "לחם אחיד (כהה)"
+},
+{
+"_id": 366,
+"update date": "01/06/2009",
+"retailer pricre without VAT": 3.52,
+"consumers price includes VAT": 4.59,
+"consumer price in Eilat": 3.97,
+"product": "לחם לבן"
+},
+{
+"_id": 367,
+"update date": "01/06/2009",
+"retailer pricre without VAT": 3.86,
+"consumers price includes VAT": 5,
+"consumer price in Eilat": 4.33,
+"product": "חלה או מאפה שמרים"
+},
+{
+"_id": 368,
+"update date": "01/06/2009",
+"retailer pricre without VAT": 5.26,
+"consumers price includes VAT": 6.88,
+"consumer price in Eilat": 5.96,
+"product": "לחם אחיד (כהה) פרוס וארוז"
+},
+{
+"_id": 369,
+"update date": "01/06/2009",
+"retailer pricre without VAT": 4.57,
+"consumers price includes VAT": 6.11,
+"consumer price in Eilat": 5.29,
+"product": "לחם לבן פרוס וארוז"
+},
+{
+"_id": 370,
+"update date": "01/03/2009",
+"retailer pricre without VAT": 3.44,
+"consumers price includes VAT": 4.44,
+"consumer price in Eilat": 3.85,
+"product": "לחם אחיד (כהה)"
+},
+{
+"_id": 371,
+"update date": "01/03/2009",
+"retailer pricre without VAT": 3.41,
+"consumers price includes VAT": 4.44,
+"consumer price in Eilat": 3.85,
+"product": "לחם לבן"
+},
+{
+"_id": 372,
+"update date": "01/03/2009",
+"retailer pricre without VAT": 3.74,
+"consumers price includes VAT": 4.84,
+"consumer price in Eilat": 4.19,
+"product": "חלה או מאפה שמרים"
+},
+{
+"_id": 373,
+"update date": "01/03/2009",
+"retailer pricre without VAT": 5.1,
+"consumers price includes VAT": 6.66,
+"consumer price in Eilat": 5.77,
+"product": "לחם אחיד (כהה) פרוס וארוז"
+},
+{
+"_id": 374,
+"update date": "01/03/2009",
+"retailer pricre without VAT": 4.43,
+"consumers price includes VAT": 5.92,
+"consumer price in Eilat": 5.13,
+"product": "לחם לבן פרוס וארוז"
+},
+{
+"_id": 375,
+"update date": "01/01/2009",
+"retailer pricre without VAT": 3.6,
+"consumers price includes VAT": 4.64,
+"consumer price in Eilat": 4.02,
+"product": "לחם אחיד (כהה)"
+},
+{
+"_id": 376,
+"update date": "01/01/2009",
+"retailer pricre without VAT": 3.56,
+"consumers price includes VAT": 4.64,
+"consumer price in Eilat": 4.02,
+"product": "לחם לבן"
+},
+{
+"_id": 377,
+"update date": "01/01/2009",
+"retailer pricre without VAT": 3.91,
+"consumers price includes VAT": 5.07,
+"consumer price in Eilat": 4.39,
+"product": "חלה או מאפה שמרים"
+},
+{
+"_id": 378,
+"update date": "01/01/2009",
+"retailer pricre without VAT": 5.33,
+"consumers price includes VAT": 6.96,
+"consumer price in Eilat": 6.03,
+"product": "לחם אחיד (כהה) פרוס וארוז"
+},
+{
+"_id": 379,
+"update date": "01/01/2009",
+"retailer pricre without VAT": 4.63,
+"consumers price includes VAT": 6.19,
+"consumer price in Eilat": 5.36,
+"product": "לחם לבן פרוס וארוז"
+},
+{
+"_id": 380,
+"update date": "01/04/2008",
+"retailer pricre without VAT": 3.7,
+"consumers price includes VAT": 4.77,
+"consumer price in Eilat": 4.13,
+"product": "לחם אחיד (כהה)"
+},
+{
+"_id": 381,
+"update date": "01/04/2008",
+"retailer pricre without VAT": 3.66,
+"consumers price includes VAT": 4.77,
+"consumer price in Eilat": 4.13,
+"product": "לחם לבן"
+},
+{
+"_id": 382,
+"update date": "01/04/2008",
+"retailer pricre without VAT": 4.02,
+"consumers price includes VAT": 5.21,
+"consumer price in Eilat": 4.51,
+"product": "חלה או מאפה שמרים"
+},
+{
+"_id": 383,
+"update date": "01/04/2008",
+"retailer pricre without VAT": 5.48,
+"consumers price includes VAT": 7.16,
+"consumer price in Eilat": 6.2,
+"product": "לחם אחיד (כהה) פרוס וארוז"
+},
+{
+"_id": 384,
+"update date": "01/04/2008",
+"retailer pricre without VAT": 4.76,
+"consumers price includes VAT": 6.36,
+"consumer price in Eilat": 5.51,
+"product": "לחם לבן פרוס וארוז"
+},
+{
+"_id": 385,
+"update date": "01/12/2007",
+"retailer pricre without VAT": 3.56,
+"consumers price includes VAT": 4.59,
+"consumer price in Eilat": 3.97,
+"product": "לחם אחיד (כהה)"
+},
+{
+"_id": 386,
+"update date": "01/12/2007",
+"retailer pricre without VAT": 3.52,
+"consumers price includes VAT": 4.59,
+"consumer price in Eilat": 3.97,
+"product": "לחם לבן"
+},
+{
+"_id": 387,
+"update date": "01/12/2007",
+"retailer pricre without VAT": 3.86,
+"consumers price includes VAT": 5.01,
+"consumer price in Eilat": 4.33,
+"product": "חלה או מאפה שמרים"
+},
+{
+"_id": 388,
+"update date": "01/12/2007",
+"retailer pricre without VAT": 5.27,
+"consumers price includes VAT": 6.88,
+"consumer price in Eilat": 5.96,
+"product": "לחם אחיד (כהה) פרוס וארוז"
+},
+{
+"_id": 389,
+"update date": "01/12/2007",
+"retailer pricre without VAT": 4.57,
+"consumers price includes VAT": 6.12,
+"consumer price in Eilat": 5.3,
+"product": "לחם לבן פרוס וארוז"
+},
+{
+"_id": 390,
+"update date": "25/07/2007",
+"retailer pricre without VAT": 3.22,
+"consumers price includes VAT": 4.15,
+"consumer price in Eilat": 3.59,
+"product": "לחם אחיד (כהה)"
+},
+{
+"_id": 391,
+"update date": "25/07/2007",
+"retailer pricre without VAT": 3.18,
+"consumers price includes VAT": 4.15,
+"consumer price in Eilat": 3.59,
+"product": "לחם לבן"
+},
+{
+"_id": 392,
+"update date": "25/07/2007",
+"retailer pricre without VAT": 3.49,
+"consumers price includes VAT": 4.52,
+"consumer price in Eilat": 3.92,
+"product": "חלה או מאפה שמרים"
+},
+{
+"_id": 393,
+"update date": "25/07/2007",
+"retailer pricre without VAT": 4.76,
+"consumers price includes VAT": 6.22,
+"consumer price in Eilat": 5.39,
+"product": "לחם אחיד (כהה) פרוס וארוז"
+},
+{
+"_id": 394,
+"update date": "25/07/2007",
+"retailer pricre without VAT": 4.14,
+"consumers price includes VAT": 5.53,
+"consumer price in Eilat": 4.79,
+"product": "לחם לבן פרוס וארוז"
+}
+]
+}

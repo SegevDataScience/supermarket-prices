@@ -217,6 +217,12 @@ a.navb{display:inline-flex;align-items:center;min-height:44px;padding:6px 14px;b
 a.navb:hover{background:var(--accent-soft)}
 .leaflet-popup-content .nav{gap:6px;margin-top:6px} .leaflet-popup-content a.navb{min-height:32px;padding:2px 10px;font-size:.82rem;background:#fff;color:#0b6b50;border-color:#0b6b50}
 details.all>summary{min-height:44px;display:flex;align-items:center;cursor:pointer}
+.addr label.conv{display:flex;flex-direction:row;align-items:center;gap:10px;min-height:44px;color:var(--text);font-weight:500;font-size:.95rem}
+.addr label.conv input{width:22px;height:22px;min-height:0;margin:0;accent-color:var(--accent)}
+.oddp{color:var(--warn);font-weight:700;font-size:.85em}
+.notice.bad{background:color-mix(in srgb,#d93025 14%,var(--card));border-color:color-mix(in srgb,#d93025 55%,transparent)}
+.htable{display:grid;gap:4px;font-size:.85rem} .htable>div{display:grid;grid-template-columns:1.2fr 1fr 1fr .8fr 1.2fr;gap:6px;padding:6px 8px;border-radius:8px;background:var(--card2)}
+.htable>div.stale{color:var(--warn)} @media (max-width:560px){.htable>div{grid-template-columns:1fr 1fr}}
 small.miss,.pmiss{display:block;color:var(--warn);font-size:.82rem} .pmiss{margin-top:4px}
 small.code{display:block;color:var(--muted);font-size:.75rem;font-variant-numeric:tabular-nums}
 dialog#picker[open]{display:flex;flex-direction:column}
@@ -275,8 +281,12 @@ SEARCH_JS = r'''<script>
   const DELIVERY = {
     fee: 30,       // assumed fee (₪), shown as "משוער"
     perChain: {},  // a chain's own fee when known, e.g. { shufersal: 29.9 }
-    chains: ["shufersal", "RamiLevi", "carrefour", "victory", "TivTaam", "hazihinam", "yohananof", "Keshet"],  // online shop with home delivery (checked by hand)
+    // chains with an online shop and home delivery - MAINTAINED BY HAND (the price files don't say). Osher Ad: no.
+    chains: ["shufersal", "RamiLevi", "carrefour", "victory", "TivTaam", "hazihinam", "yohananof", "Keshet",
+      "mahsaniashuk", "shukhair", "kingstore", "supersapir"],
   };
+  const MAX_BRANCHES = 150;   // a big distance in a dense area: only the nearest branches are loaded (light on phones)
+  const STALE_DAYS = 3;       // a chain whose newest prices are this much older than the newest chain: not recommended
   const feeOf = (st) => DELIVERY.perChain[String(st.ref || "").split(":")[0]] ?? DELIVERY.fee;
   const ROAD_FACTOR = 1.4, AVG_KMH = 30;   // drive time estimate: straight line × 1.4 at 30 km/h
   const mode = () => (document.querySelector("input[name=mode]:checked") || {}).value || "both";
@@ -298,18 +308,21 @@ SEARCH_JS = r'''<script>
     try { localStorage.setItem("shopmode", mode()); } catch {}
     if (LAST) render(LAST.items, LAST.home);
   }));
-  $("rad").addEventListener("change", async () => {
-    try { localStorage.setItem("rad", $("rad").value); } catch {}
+  const showConv = () => $("conv").checked;
+  try { $("conv").checked = localStorage.getItem("conv") === "1"; } catch {}
+  $("conv").addEventListener("change", () => { try { localStorage.setItem("conv", showConv() ? "1" : "0"); } catch {} refreshStores(); });
+  $("rad").addEventListener("change", () => { try { localStorage.setItem("rad", $("rad").value); } catch {} refreshStores(); });
+  async function refreshStores() {
     if (!LAST || !DATA) return;
     const r = +$("rad").value, token = ++RAD_TOKEN;
-    if (r <= DATA.radius) { render(LAST.items, LAST.home); return; }  // already loaded: just filter
+    if (r <= DATA.radius && (!showConv() || DATA.conv)) { render(LAST.items, LAST.home); return; }  // already loaded: just filter
     $("out").insertAdjacentHTML("afterbegin", `<div class=notice role=status>טוען חנויות עד ${r} ק"מ…</div>`);
     try {
       await loadStores(LAST.home, r, DATA.town);
       if (token !== RAD_TOKEN) return;
       render(LAST.items.map((it) => ({ ...it, r: solve(it, it.r.ref ?? undefined) })), LAST.home);  // same products, more stores
     } catch (e) { if (token === RAD_TOKEN) showError(e); }
-  });
+  }
   // the browser's own location: used for this search only, never saved or sent to us
   let GEO = null;
   const geoMsg = (t, on) => { $("geo-status").textContent = t; $("geo").setAttribute("aria-pressed", on ? "true" : "false"); };
@@ -367,6 +380,7 @@ SEARCH_JS = r'''<script>
       box.scrollIntoView({ behavior: "smooth", block: "center" }); MAP.setView(m.getLatLng(), Math.max(MAP.getZoom(), 14)); m.openPopup();
     }));
   }
+  let STALE = new Set(), HEALTH = null;
   let PLACES = [], STORES = null, PRODUCTS = null, WORDS = null, REFS = new Map(), STREETS = [];
   const fileCache = new Map();
   let DATA = null;
@@ -411,11 +425,32 @@ SEARCH_JS = r'''<script>
       autocomplete($("street"), $("street-list"), () => STREETS, () => {});
       const meta = await get("data/stores.json");
       STORES = meta.stores;
+      dataAge(meta.date);
+      get("data/health.json").then((h) => { HEALTH = h; healthTable(); }).catch(() => {});
       $("datapill").textContent = `${PLACES.length} יישובים · ${STORES.filter((s) => s.kind !== "delivery").length} סניפים · מחירים מעודכנים ל-${meta.date.split("-").reverse().join(".")}`;
     } catch (e) {
       $("datapill").textContent = "לא נטענו נתוני המחירים";
       $("out").innerHTML = `<div class=notice role=alert>לא הצלחנו לטעון את נתוני המחירים. בדקו את החיבור לאינטרנט ורעננו את העמוד.</div>`;
     }
+  }
+  // how old the prices are: a banner when the newest prices are over 3 days old (red over 7); a chain much older than
+  // the newest one is "stale" - shown, never recommended
+  function dataAge(date) {
+    const days = Math.floor((Date.now() - new Date(date + "T00:00:00")) / 864e5);
+    const newest = {};
+    STORES.forEach((st) => { const c = String(st.ref).split(":")[0]; if (!newest[c] || st.date > newest[c]) newest[c] = st.date; });
+    const top = Object.values(newest).sort().pop();
+    STALE = new Set(Object.keys(newest).filter((c) => (new Date(top) - new Date(newest[c])) / 864e5 > STALE_DAYS));
+    if (days > 3) $("databanner").innerHTML = `<div class="notice${days > 7 ? " bad" : ""}" role=alert>${days > 7
+      ? `המחירים לא עודכנו מאז ${date.split("-").reverse().join(".")} – ייתכנו פערים.` : `המחירים מעודכנים ל-${date.split("-").reverse().join(".")} (לפני ${days} ימים).`}</div>`;
+  }
+  function healthTable() {
+    const box = $("health-table"); if (!box || !HEALTH || !HEALTH.chains) return;
+    const d = (x) => (x ? `${x.slice(6, 8)}.${x.slice(4, 6)}` : "-");
+    box.innerHTML = `<p class=fine>מצב הנתונים לפי רשת (עדכון ${esc(String(HEALTH.generated || "").replace("T", " "))}):</p><div class=htable role=table>`
+      + Object.entries(HEALTH.chains).filter(([, c]) => c.expected).map(([k, c]) => `<div role=row class="${c.stale ? "stale" : ""}"><span role=cell>${esc(c.name || k)}</span>
+        <span role=cell>${c.stores}/${c.expected} סניפים</span><span role=cell>~${(c.avg_items || 0).toLocaleString("he-IL")} מוצרים</span>
+        <span role=cell>${d(c.newest)}${c.stale ? " ⚠ ישן" : ""}</span><span role=cell>${c.rejected ? `${c.rejected} קבצים נדחו` : c.fallback ? `${c.fallback} מקובץ קודם` : "תקין"}</span></div>`).join("") + `</div>`;
   }
   const place = () => { const v = L($("city").value); return v ? PLACES.find((p) => L(p.n) === v) : null; };
   async function cityPicked() {
@@ -485,7 +520,15 @@ SEARCH_JS = r'''<script>
   // every chain has its own internal codes, they are compared by name and weight)
   const generic = (pi) => { const k = String(PRODUCTS[pi][0]); return k.includes(":") || k.startsWith("7290000"); };  // produce / deli codes
   const exclusive = (pi) => !(PRODUCTS[pi][2] === 1 && generic(pi)) && (CH(pi) < 2 || String(PRODUCTS[pi][0]).includes(":"));
-  const codeLabel = (pi) => { const k = String(PRODUCTS[pi][0]); return k.includes(":") ? "קוד פנימי של הרשת" : "ברקוד " + k; };
+  const codeLabel = (pi) => { const k = String(PRODUCTS[pi][0]); return k.includes(":") ? "קוד פנימי של הרשת" : "ברקוד " + k.split("~")[0] + (k.endsWith("~u") ? " (ליחידה / לאריזה)" : ""); };
+  // the build flags products whose chain medians differ > 3x and by > 5 NIS: shown, never compared
+  const odd = (x) => !!x && PRODUCTS[x.pi].length > 5 && PRODUCTS[x.pi][5] === 1;
+  // price-controlled products (official maximum, proportional for other package sizes): a price above it is flagged,
+  // never dropped - it may be a reading / matching error or a real overcharge
+  let CTRL = {};
+  const overMax = (x, st) => { const c = x && CTRL[x.pi]; if (!c) return null;
+    const lim = String(st.addr || "").split(",").pop().trim() === "אילת" && c[1] ? c[1] : c[0];
+    return x.price > lim + (c[2] ? 0.005 : Math.max(0.10, 0.01 * lim)) ? lim : null; };
   let KEYIDX = null, WIDX = null;
   const withWord = (w) => WIDX.get(w.slice(0, 3)) || [];
   const hasBoth = (a, b) => withWord(a).some((pi) => WORDS[pi].includes(a) && WORDS[pi].includes(b));
@@ -497,8 +540,10 @@ SEARCH_JS = r'''<script>
   function fixWord(w) {
     if (STOP.has(w)) return "";
     // "וחלב" / "החלב" -> "חלב": the conjunction ו and the article ה come first, even if "וחלב" appears in some name
-    if (/^[וה]/.test(w) && w.length >= 3) { const r = w.slice(1); if (VOCAB.has(r) || (r.length >= 4 && known(r))) return r; }
-    if (/^(וה|ול|וב|ומ|וש)/.test(w) && w.length >= 4) { const r = w.slice(2); if (VOCAB.has(r) || (r.length >= 4 && known(r))) return r; }
+    // ...but a word sold as it is ("ואקום") keeps its ו unless the rest is itself a word ("אקום" only starts "אקומנומיקה")
+    const whole = VOCAB.has(w);
+    if (/^[וה]/.test(w) && w.length >= 3) { const r = w.slice(1); if (VOCAB.has(r) || (!whole && r.length >= 4 && known(r))) return r; }
+    if (/^(וה|ול|וב|ומ|וש)/.test(w) && w.length >= 4) { const r = w.slice(2); if (VOCAB.has(r) || (!whole && r.length >= 4 && known(r))) return r; }
     if (VOCAB.has(w)) return w;  // the word exactly as sold ("מלח")
     for (let k = 1; k <= 2 && k < w.length - 1; k++) {  // "האורז" -> "אורז" even if some product word starts with "האור"
       if (!/^[והבלמכש]+$/.test(w.slice(0, k))) break;
@@ -630,7 +675,7 @@ SEARCH_JS = r'''<script>
   };
   // the items every option has (the shared basket), and each option's price on them (+ its delivery fee)
   const onShared = (opts, items) => {
-    const shared = items.map((_, ii) => ii).filter((ii) => opts.every((o) => items[ii].r.picks[o.si]));
+    const shared = items.map((_, ii) => ii).filter((ii) => opts.every((o) => items[ii].r.picks[o.si]) && !opts.some((o) => odd(items[ii].r.picks[o.si])));
     opts.forEach((o) => { o.cmp = +shared.reduce((t, ii) => t + items[ii].r.picks[o.si].total, 0).toFixed(2); o.final = +(o.cmp + o.fee).toFixed(2); });
     return shared;
   };
@@ -638,7 +683,7 @@ SEARCH_JS = r'''<script>
   function leaders(pool, items) {
     const ranked = pool.filter((o) => o.found).sort((a, b) => (a.st.kind === "convenience") - (b.st.kind === "convenience")
       || b.found - a.found || (a.total + a.fee) - (b.total + b.fee));
-    const main = ranked.filter((o) => o.st.kind !== "convenience");
+    const main = ranked.filter((o) => o.st.kind !== "convenience" && !STALE.has(chainOf(o.st)));  // a stale chain is never recommended
     if (!main.length) return { ranked, cards: [], shared: [] };
     const maxFound = main[0].found, tol = Math.floor(items.length * 0.05), ok = (o) => o.found >= maxFound - tol;
     let cards = main.filter(ok).slice(0, 4);
@@ -651,7 +696,8 @@ SEARCH_JS = r'''<script>
   // what can be compared now: stores within the chosen distance, the delivery options, branches with no location
   function pools(items) {
     const R = +$("rad").value, all = DATA.stores.map((st, si) => ({ si, st }));
-    const store = all.filter((o) => o.st.kind !== "delivery" && !o.st.unknown && o.st.km <= R).map((o) => optTotals({ ...o, via: "store" }, items));
+    const store = all.filter((o) => o.st.kind !== "delivery" && !o.st.unknown && o.st.km <= R && (showConv() || o.st.kind !== "convenience"))
+      .map((o) => optTotals({ ...o, via: "store" }, items));
     // delivery: a chain's own online store when its price file is published; else the chain's nearest branch (its prices)
     const own = all.filter((o) => o.st.kind === "delivery").map((o) => optTotals({ ...o, via: "delivery", own: true }, items));
     const ownChains = new Set(own.map((o) => chainOf(o.st))), branch = [];
@@ -735,6 +781,13 @@ SEARCH_JS = r'''<script>
     const notes = [];
     if (md !== "delivery" && noStore) notes.push(`אין חנויות עם המוצרים האלה עד ${R} ק"מ - אפשר להגדיל את המרחק המקסימלי.`);
     if (md === "both" && noDeliv) notes.push(`לא נמצאה אפשרות משלוח לסל הזה (אין עד ${R} ק"מ סניף של רשת שמוכרת באינטרנט).`);
+    const oddItems = items.filter((it) => cards.some((o) => odd(it.r.picks[o.si])));
+    const staleHere = [...new Set([...P.store, ...P.delivery].filter((o) => o.found && STALE.has(chainOf(o.st))).map((o) => o.st.name.split(" ")[0]))];
+    if (staleHere.length) notes.push(`לא עודכנו לאחרונה ולכן לא נכללות בהמלצה (מופיעות בדירוג): ${esc(staleHere.join(", "))}.`);
+    const cd = [...new Set(cards.map((o) => o.st.date))].sort();
+    if (cd.length > 1 && (new Date(cd[cd.length - 1]) - new Date(cd[0])) / 864e5 > 2)
+      notes.push(`המחירים מתאריכים שונים: ${cards.map((o) => `${esc(o.st.name)} ${dateHe(o.st.date)}`).join(" · ")}.`);
+    if (DATA.capped) notes.push(`מוצגים ${DATA.capped.shown} הסניפים הקרובים מתוך ${DATA.capped.total} עד ${R} ק"מ.`);
     if (md !== "store" && cards.some((o) => o.via === "delivery" && !o.own)) notes.push("במשלוח מוצגים מחירי הסניף הקרוב של הרשת - באתר ההזמנות המחיר עשוי להיות שונה.");
 
     // ---------- 2. where the savings come from: the recommended option against the next one, item by item ----------
@@ -780,12 +833,12 @@ SEARCH_JS = r'''<script>
     const itemRow = (f) => `<li class=prod data-i="${f.ii}" data-name="${esc(N(f.it.text))}"><details class=it><summary>
       <span class=it-name>${esc(f.it.text)}${f.it.r.weighted ? ` <small class=muted>(${f.it.r.units} ק"ג)</small>` : f.it.r.units !== 1 && f.it.r.units ? ` <small class=muted>(${f.it.r.units} יח')</small>` : ""}${f.it.auto ? ` <small class=muted>· נבחר אוטומטית</small>` : ""}</span>
       <span class=it-mine>${f.mine ? money(f.mine.total) : `<i class=miss>חסר</i>`}</span>
-      <small class=it-meta>${f.it.r.ref == null || !f.n ? "לא נמצא בחנויות במרחק שנבחר" : `${f.low ? `הכי זול ${money(f.low.total)} (${esc(f.low.o.st.name)})` : ""} · ב-${f.n} מתוך ${nAll} ${md === "delivery" ? "אפשרויות" : "חנויות"}`}</small></summary><div class=it-body></div></details></li>`;
+      <small class=it-meta>${f.mine && odd(f.mine) ? `<span class=oddp>⚠ מחיר חריג – כדאי לוודא</span> · לא נכלל בהשוואה · ` : ""}${f.it.r.ref == null || !f.n ? "לא נמצא בחנויות במרחק שנבחר" : `${f.low ? `הכי זול ${money(f.low.total)} (${esc(f.low.o.st.name)})` : ""} · ב-${f.n} מתוך ${nAll} ${md === "delivery" ? "אפשרויות" : "חנויות"}`}</small></summary><div class=it-body></div></details></li>`;
     const itemBody = (it, ii) => {
       if (it.r.ref === null || it.r.ref === undefined) return `<div class=pcheap>לא נמצא בחנויות במרחק שנבחר</div>`;
       const opts = it.r.cands.map((pi) => `<option value="${pi}"${pi === it.r.ref ? " selected" : ""}>${esc(PRODUCTS[pi][1])}</option>`).join("");
       const lines = lineOpts.map((o) => (it.r.picks[o.si] ? { ...it.r.picks[o.si], o } : null)).filter(Boolean).sort((a, b) => a.total - b.total)
-        .map((x, j) => `<div class="pline${j === 0 ? " cheap" : ""}"><span>${esc(x.o.st.name)}${x.o.via === "delivery" && x.o.own ? " (משלוח)" : ""} · ${esc(PRODUCTS[x.pi][1])}${x.sub ? " <i>תחליף</i>" : ""}<small class=code>${codeLabel(x.pi)}</small></span><b>${money(x.total)}</b></div>`);
+        .map((x, j) => `<div class="pline${j === 0 ? " cheap" : ""}"><span>${esc(x.o.st.name)}${x.o.via === "delivery" && x.o.own ? " (משלוח)" : ""} · ${esc(PRODUCTS[x.pi][1])}${x.sub ? " <i>תחליף</i>" : ""}${odd(x) ? ` <span class=oddp>⚠ מחיר חריג – כדאי לוודא</span>` : ""}${overMax(x, x.o.st) ? ` <span class=oddp>⚠ מעל המחיר המפוקח (${money(overMax(x, x.o.st))})</span>` : ""}<small class=code>${codeLabel(x.pi)}</small></span><b>${money(x.total)}</b></div>`);
       const miss = cards.filter((o) => !it.r.picks[o.si]).map((o) => o.st.name);
       return `<label class=refsel>מוצר להשוואה: <select data-i="${ii}">${opts}</select></label>
         <small class=code>${codeLabel(it.r.ref)} · נמכר ב-${CH(it.r.ref)} ${CH(it.r.ref) === 1 ? "רשת" : "רשתות"}</small>${lines.slice(0, 4).join("")}
@@ -802,6 +855,8 @@ SEARCH_JS = r'''<script>
       <section class="cards${md === "both" ? " pair" : ""}" aria-label="${md === "both" ? "החנות הכי טובה מול המשלוח הכי טוב" : "סיכום האפשרויות המובילות"}">${cards.map(card).join("")}</section>
       <p class=fine style="margin:4px 0 0">🏷️ מחירי מדף בלבד - בלי מבצעים ומחירי מועדון.</p>
       ${trade ? `<div class=tradeoff>${trade}</div>` : ""}
+      ${md === "both" && next && next.si === w.si ? `<p class=fine>אותו סניף – ההבדל הוא דמי המשלוח.</p>` : ""}
+      ${oddItems.length ? `<p class=fine>⚠ ${oddItems.length === 1 ? "מוצר אחד" : `${oddItems.length} מוצרים`} עם מחיר חריג (פער של יותר מפי 3 בין הרשתות) לא ${oddItems.length === 1 ? "נכלל" : "נכללו"} בהשוואה: ${esc(oddItems.slice(0, 5).map((it) => it.text).join(", "))}${oddItems.length > 5 ? " ועוד" : ""}. כדאי לוודא את המחיר בחנות.</p>` : ""}
       ${showShared ? `<p class=fine>${cards.length > 1 ? `לאפשרויות כאן חסרים מוצרים שונים, ולכן הן מושוות על ${shared.length} המוצרים שיש בכולן (הסל המשותף).` : `ההשוואה על ${shared.length} המוצרים שנמצאו.`} הסכום המלא מופיע מתחת לכל מחיר.</p>` : ""}
       ${savings}
       ${md !== "delivery" && P.store.length ? `<div id=map role=region aria-label="מפת החנויות: הבית והחנויות לפי המקום בדירוג"></div>` : ""}
@@ -908,18 +963,24 @@ SEARCH_JS = r'''<script>
   // every branch in the price data within the distance (all chains, no cap), the delivery services, and branches with no
   // location in the chosen locality (listed apart). Kept loaded: a smaller distance later is only a filter.
   async function loadStores(home, radius, town) {
-    const chosen = STORES.map((st, i) => ({ ...st, i, km: st.kind === "delivery" ? 0 : st.la == null ? null : km(home.xy, [st.la, st.lo]) }))
+    const conv = showConv();
+    let chosen = STORES.map((st, i) => ({ ...st, i, km: st.kind === "delivery" ? 0 : st.la == null ? null : km(home.xy, [st.la, st.lo]) }))
       .filter((st) => !/ליקוט|\bBE\d*\b/i.test(st.name))  // picking centres, beauty branches: not shops
+      .filter((st) => conv || st.kind !== "convenience")
       .filter((st) => st.kind === "delivery" || (st.km != null ? st.km <= radius : !!town && L(st.addr || "").includes(town)))
       .map((st) => (st.km == null ? { ...st, unknown: true } : st))
       .sort((a, b) => (a.kind === "delivery") - (b.kind === "delivery") || (a.km ?? 1e9) - (b.km ?? 1e9));
+    // the nearest MAX_BRANCHES branches (located ones); delivery services and unknown-location branches always
+    const located = chosen.filter((st) => st.kind !== "delivery" && !st.unknown);
+    const capped = located.length > MAX_BRANCHES ? { shown: MAX_BRANCHES, total: located.length } : null;
+    if (capped) { const keep = new Set(located.slice(0, MAX_BRANCHES)); chosen = chosen.filter((st) => st.kind === "delivery" || st.unknown || keep.has(st)); }
     const toLoad = chosen.filter((st) => !fileCache.has(st.i)).length;
     if (toLoad > 40) $("out").innerHTML = `<div class=notice role=status>טוען מחירים מ-${toLoad} סניפים…${toLoad > 200 ? " (מרחק גדול באזור צפוף - זה עלול לקחת כמה שניות)" : ""}</div>`;
     const rows = await Promise.all(chosen.map(async (st) => { if (!fileCache.has(st.i)) fileCache.set(st.i, await get(`data/s/${st.i}.json`)); return fileCache.get(st.i); }));
     // product -> stores and prices, once (a long list in a dense area no longer rescans every store per line)
     const byProduct = new Map();
     rows.forEach((r, si) => r.forEach(([pi, price]) => { let a = byProduct.get(pi); if (!a) byProduct.set(pi, (a = [])); a.push(si, price); }));  // flat: si, price, si, price…
-    DATA = { stores: chosen, s: rows, byProduct, radius, town };
+    DATA = { stores: chosen, s: rows, byProduct, radius, town, conv, capped };
   }
   // a failure the user can act on, in Hebrew
   function showError(e) {
@@ -946,6 +1007,7 @@ SEARCH_JS = r'''<script>
       // word index: the first 3 letters of each product word -> products (a 150-line list no longer scans 130k products per line)
       WIDX = new Map();
       WORDS.forEach((ws, pi) => ws.forEach((w) => { if (w.length < 2) return; const k = w.slice(0, 3); let a = WIDX.get(k); if (!a) WIDX.set(k, (a = [])); if (a[a.length - 1] !== pi) a.push(pi); }));
+      try { CTRL = await get("data/controlled.json"); } catch { CTRL = {}; }  // optional: the page works without it
       Object.entries(await get("data/refs.json")).forEach(([k, v]) => {
         const pk = pct(k), words = N(prep(k).replace(/\d+(?:\.\d+)?%/g, " ")).split(" ").filter((w) => w.length > 1 && !/^\d+$/.test(w) && !UNITW.test(w));
         REFS.set(words.join(" ") + "|" + (pk ?? ""), v);
@@ -1085,6 +1147,7 @@ def render(jobs, titles, stamp, notice=""):
 <header><div class=logo aria-hidden=true>🛒</div><div><h1>איפה הכי זול לקנות?</h1>
 <p>עודכן {e(stamp)} · מחירי מדף מהקבצים הרשמיים של הרשתות (בלי מבצעים ומחירי מועדון)</p></div></header>
 {f'<div class=notice>⚠ {e(notice)}</div>' if notice else ""}
+<div id=databanner></div>
 <section class=list id=search aria-labelledby=search-title>
   <div class=list-head><h2 id=search-title>השוואת מחירים</h2><span class=pill id=datapill>טוען נתונים…</span></div>
   <div class=step><span class=num aria-hidden=true>1</span>איפה קונים?</div>
@@ -1098,6 +1161,7 @@ def render(jobs, titles, stamp, notice=""):
       <label class=seg><input type=radio name=mode value=both checked> ⚖️ גם וגם – האפשרות הכי טובה</label>
       <label class=seg><input type=radio name=mode value=store> 🚗 אני נוסע לחנות</label>
       <label class=seg><input type=radio name=mode value=delivery> 🚚 משלוח</label></fieldset>
+    <label class="wide conv"><input type=checkbox id=conv> הצג גם חנויות נוחות (חנויות של תחנות דלק וכדומה)</label>
   </div>
   <div class=step><span class=num aria-hidden=true>2</span><label for=q>מה קונים?</label></div>
   <p class=hint id=q-hint>מוצר בכל שורה, אפשר עם כמות: "10 מלפפונים", "חלב 2".</p>
@@ -1123,10 +1187,14 @@ def render(jobs, titles, stamp, notice=""):
   <li><b>זמן נסיעה:</b> הערכה גסה בלבד: המרחק בקו אוויר × 1.4 (הכבישים לא ישרים), במהירות ממוצעת של 30 קמ"ש. לזמן אמיתי - כפתורי Waze / Google Maps. כשהחנות הזולה רחוקה יותר מחנות אחרת בכרטיסים, מופיעה שורה אחת: בכמה היא זולה ובכמה דקות היא רחוקה יותר. ההחלטה שלכם.</li>
   <li><b>דמי משלוח:</b> ₪30 משוערים לכל רשת (המחיר האמיתי משתנה לפי הרשת, הסל והאזור). רשתות עם משלוח (רשימה שנבדקה ידנית, ייתכן שלא מלאה): שופרסל, רמי לוי, קרפור, ויקטורי, טיב טעם, חצי חינם, יוחננוף, קשת טעמים. לשופרסל ולטיב טעם יש קובץ מחירים של אתר המשלוחים עצמו; בשאר הרשתות מוצגים מחירי הסניף הקרוב של הרשת (עד המרחק שבחרתם) - באתר ההזמנות המחיר עשוי להיות שונה. יש לוודא באתר הרשת שמגיעים לכתובת.</li>
   <li><b>מיקום החנויות:</b> הכתובת של כל סניף אותרה פעם אחת במפה של OpenStreetMap (בקצב של בקשה אחת לשנייה, ונשמרה במטמון). סניף שהרחוב שלו לא אותר מוצב במרכז היישוב ומסומן ≈. סניף בלי מיקום בכלל מופיע בנפרד תחת "מיקום לא ידוע", ולא נכלל בסינון לפי מרחק.</li>
+  <li><b>מוצרים בפיקוח:</b> המחירים המרביים הרשמיים (משרד הכלכלה ומשרד החקלאות, מתוך data.gov.il) נבדקים כל יום. מחיר בחנות שגבוה מהמחיר המרבי (או מהמחיר היחסי לאריזה אחרת של ביצים, חלב, גבינות, אשל, גיל ושמנת) מסומן "⚠ מעל המחיר המפוקח" - זה יכול להיות טעות בקובץ או מחיר גבוה באמת.</li>
+  <li><b>מחיר חריג:</b> מוצר שהמחיר החציוני שלו ברשת אחת גבוה פי 3 ויותר מברשת אחרת (ובפער של יותר מ-₪5) מסומן "⚠ מחיר חריג – כדאי לוודא", ולא נכלל בהשוואה ובחישוב החיסכון. קודי תוצרת כלליים (7290000…) מושווים רק כשגם אופן המכירה זהה (לפי ק"ג או ליחידה).</li>
+  <li><b>חנויות נוחות</b> (בתחנות דלק וכדומה) מוסתרות כברירת מחדל - אפשר להציג אותן. באזור צפוף נטענים 150 הסניפים הקרובים.</li>
+  <li><b>עדכניות:</b> כשהמחירים בני יותר מ-3 ימים מופיעה הודעה צהובה, ויותר מ-7 ימים - אדומה. רשת שהמחירים שלה ישנים ב-3 ימים ויותר מהרשת העדכנית ביותר לא נכללת בהמלצה. כשהחנויות בהשוואה מתאריכים שונים (פער של יותר מיומיים) זה כתוב בתוצאה.</li>
   <li><b>המיקום שלך:</b> "השתמשו במיקום הנוכחי שלי" משמש רק לחיפוש הזה, בתוך הדפדפן - לא נשמר ולא נשלח אלינו.</li>
   <li><b>בחירת מוצר:</b> כשמילה מתאימה לכמה מוצרים שונים נשאל "התכוונת ל...?". הבחירה נשמרת רק בטלפון שלכם, ואפשר לשנות אותה בפירוט לפי מוצר.</li>
   <li><b>פירוט:</b> בכל מוצר רואים איזה מוצר בדיוק נלקח בכל חנות, עם הברקוד שלו.</li>
-</ul></details>
+</ul><div id=health-table></div></details>
 {("<h2 class=section-title>📋 הרשימות השמורות</h2>" + (f'<nav class=tabs>{"".join(tabs)}</nav>' if len(tabs) > 1 else "") + "".join(sections)) if sections else ""}
 <footer>מתעדכן אוטומטית כל 3 ימים. הסל הכי זול = הסכום הנמוך ביותר לכל המוצרים יחד, מבין החנויות שיש בהן הכי הרבה מהמוצרים (כולל תחליפים).
 <span id=local-tools hidden><br><a href="/advanced">הכלי המלא במחשב (בדיקה חיה של המחירים)</a></span></footer>

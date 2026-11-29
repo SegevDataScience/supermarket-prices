@@ -1990,7 +1990,12 @@ def fast_download(job_id, stores, env, cities_mode, prof=None):
 
 def _load_tsv(path):
     rows = []
-    for line in path.read_text(encoding="utf-8").splitlines():
+    if not path.exists() and path.with_name(path.name + ".gz").exists():  # old cache files are gzipped in place
+        import gzip
+        text = gzip.decompress(path.with_name(path.name + ".gz").read_bytes()).decode("utf-8")
+    else:
+        text = path.read_text(encoding="utf-8")
+    for line in text.splitlines():
         p = line.split("\t")
         if len(p) < 8:
             continue

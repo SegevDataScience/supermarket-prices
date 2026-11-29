@@ -1,0 +1,181 @@
+"""Synthetic tests for reading and checking the chains' price files (no network).
+
+Run: python -m unittest tests/test_integrity.py -v
+Covers: tag aliases / case / namespaces / <Product> records, gz + zip, validation (renamed price or code tag,
+non-barcode codes, a big drop vs the previous file, a file declaring more items than it has), the row funnel and
+duplicate rules, ChainId checks, barcode check digits, the generic-code unit rule, the outlier rule, the 7-day
+fallback, gzip of old cache files, and that a branch is always identified by chain + store id.
+"""
+import gzip
+import io
+import json
+import sys
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+from xml.etree import ElementTree as ET
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path[:0] = [str(ROOT), str(ROOT / "family")]
+import fresh_prices as F  # noqa: E402
+import integrity as I  # noqa: E402
+
+
+def xml(items, root="Root", item="Item", fields=("ItemCode", "ItemName", "ItemPrice", "bIsWeighted"), extra=""):
+    body = "".join("<%s>%s</%s>" % (item, "".join(f"<{f}>{v}</{f}>" for f, v in zip(fields, row)), item) for row in items)
+    return f"<{root}>{extra}<Items>{body}</Items></{root}>".encode("utf-8")
+
+
+def rows(n, code=lambda i: f"7290{i:09d}", price="5.90"):
+    return [(code(i), f"מוצר {i}", price, "0") for i in range(n)]
+
+
+class Reading(unittest.TestCase):
+    def test_standard_tags(self):
+        r = F.read_items(ET.fromstring(xml(rows(3))))
+        self.assertEqual(len(r), 3)
+        self.assertEqual(r[0]["itemcode"], "7290000000000")
+        self.assertEqual(r[0]["itemprice"], "5.90")
+
+    def test_case_and_namespace(self):
+        raw = b'<root xmlns="urn:x"><ITEMS><ITEM><ITEMCODE>7290000000017</ITEMCODE><ITEMPRICE>3</ITEMPRICE></ITEM></ITEMS></root>'
+        r = F.read_items(ET.fromstring(raw))
+        self.assertEqual((r[0]["itemcode"], r[0]["itemprice"]), ("7290000000017", "3"))
+
+    def test_product_records_and_aliases(self):
+        raw = xml(rows(2), item="Product", fields=("Barcode", "ProductName", "Price", "IsWeighted"))
+        r = F.read_items(ET.fromstring(raw))
+        self.assertEqual(len(r), 2)
+        self.assertEqual((r[1]["itemcode"], r[1]["itemname"], r[1]["itemprice"]), ("7290000000001", "מוצר 1", "5.90"))
+
+    def test_gz_and_zip(self):
+        raw = xml(rows(2))
+        zbuf = io.BytesIO()
+        with zipfile.ZipFile(zbuf, "w") as z:
+            z.writestr("PriceFull.xml", raw)
+        for packed in (gzip.compress(raw), zbuf.getvalue()):
+            self.assertEqual(len(F.read_items(F.X.parse_xml(packed))), 2)
+
+
+class Validation(unittest.TestCase):
+    def test_valid(self):
+        self.assertIn("valid", F.validate(F.read_items(ET.fromstring(xml(rows(300)))), previous=310))
+
+    def test_renamed_price_tag(self):
+        raw = xml(rows(300), fields=("ItemCode", "ItemName", "Cost", "bIsWeighted"))
+        with self.assertRaisesRegex(F.Rejected, "numeric price"):
+            F.validate(F.read_items(ET.fromstring(raw)))
+
+    def test_renamed_code_tag(self):
+        raw = xml(rows(300), fields=("Sku", "ItemName", "ItemPrice", "bIsWeighted"))
+        with self.assertRaisesRegex(F.Rejected, "no <Item>"):
+            F.validate(F.read_items(ET.fromstring(raw)))
+
+    def test_codes_not_barcodes(self):
+        with self.assertRaisesRegex(F.Rejected, "barcodes"):
+            F.validate(F.read_items(ET.fromstring(xml(rows(300, code=lambda i: f"A{i}")))))
+
+    def test_big_drop(self):
+        with self.assertRaisesRegex(F.Rejected, "fewer"):
+            F.validate(F.read_items(ET.fromstring(xml(rows(300)))), previous=1000)
+
+    def test_declared_count(self):
+        root = ET.fromstring(xml(rows(3), extra="<ItemsCount>5</ItemsCount>"))
+        _, a = F.audit_file(root, "PriceFull7290027600007-001-001-20261129-0300.gz", F.read_items(root))
+        self.assertEqual((a["declared"], a["raw"]), (5, 3))  # refresh() rejects declared > raw
+
+
+class Funnel(unittest.TestCase):
+    def audit(self, items, extra_fields=()):
+        fields = ("ItemCode", "ItemName", "ItemPrice", "bIsWeighted") + tuple(extra_fields)
+        root = ET.fromstring(xml(items, fields=fields))
+        return F.audit_file(root, "PriceFull7290027600007-001-001-20261129-0300.gz", F.read_items(root))
+
+    def test_every_row_explained(self):
+        items = rows(5) + [("", "בלי קוד", "1", "0"), ("7290000000099", "בלי מחיר", "", "0"), ("7290000000098", "אפס", "0", "0")]
+        keep, a = self.audit(items)
+        self.assertEqual(len(keep), 5)
+        self.assertEqual(a["unexplained"], 0)
+        self.assertEqual(a["drops"], {"no_code": 1, "no_price": 1, "zero_price": 1})
+
+    def test_duplicates(self):
+        same = [("7290000000001", "א", "5", "0")] * 2
+        newer = [("7290000000002", "ב", "5", "0", "2026-11-28 10:00"), ("7290000000002", "ב", "6", "0", "2026-11-29 10:00")]
+        conflict = [("7290000000003", "ג", "5", "0", ""), ("7290000000003", "ג", "7", "0", "")]
+        keep, a = self.audit([x + ("",) for x in same] + newer + conflict, extra_fields=("PriceUpdateDate",))
+        prices = {r["itemcode"]: r["itemprice"] for r in keep}
+        self.assertEqual(prices, {"7290000000001": "5", "7290000000002": "6"})  # the newer price; the conflict left out
+        self.assertEqual(a["drops"], {"dup_same": 1, "dup_older": 1, "dup_conflict": 2})
+        self.assertEqual(a["unexplained"], 0)
+
+    def test_chain_check(self):
+        a = {"chain_id": "7290058140886", "chain_id_file": "7290027600007"}
+        with self.assertRaisesRegex(F.Rejected, "ChainId"):
+            F.check_chain("shufersal", a)
+        with tempfile.TemporaryDirectory() as d:
+            old = F.X.CACHE
+            F.X.CACHE = Path(d)
+            try:
+                F.check_chain("shufersal", {"chain_id": "7290027600007", "chain_id_file": "7290027600007"})  # learned
+                with self.assertRaisesRegex(F.Rejected, "not shufersal"):
+                    F.check_chain("shufersal", {"chain_id": "7290058140886", "chain_id_file": "7290058140886"})
+            finally:
+                F.X.CACHE = old
+
+    def test_check_digit(self):
+        self.assertTrue(F.gtin_ok("7290000000046"))
+        self.assertFalse(F.gtin_ok("7290000000047"))
+        self.assertTrue(F.gtin_ok("96385074"))
+
+
+class BuildRules(unittest.TestCase):
+    def test_product_key_units(self):
+        kg = ["7290000001692", "תפוח אדמה", "6.9", "1", "1 קילוגרם", "1", "6.9", ""]
+        bag = ["7290000001692", "תפוח אדמה", "31.9", "1", "קג", "0", "31.9", ""]
+        liter = ["7290000000114", "פטריות", "39.9", "1", "ליטר 1", "1", "39.9", ""]
+        self.assertEqual(I.product_key("shufersal", kg), "7290000001692")
+        self.assertEqual(I.product_key("osherad", bag), "7290000001692~u")
+        self.assertEqual(I.product_key("carrefour", liter), "7290000000114~u")
+        self.assertEqual(I.product_key("RamiLevi", ["7290011018832", "קולה", "19.9", "1", "ליטר", "0", "", ""]), "7290011018832")
+        self.assertEqual(I.product_key("victory", ["123", "פנימי", "5", "1", "", "0", "", ""]), "victory:123")
+
+    def test_outlier_rule(self):
+        products = [["7290000000001", "a"], ["7290000000002", "b"], ["7290000000003", "c"]]
+        # 0: 3.45x but only 4.9 NIS apart -> not flagged; 1: 3.5x and 25 NIS -> flagged; 2: 2.5x -> not flagged
+        med = {0: {"x": 2.0, "y": 6.9}, 1: {"x": 10.0, "y": 35.0}, 2: {"x": 10.0, "y": 25.0}}
+        self.assertEqual(set(I.outliers(products, med)), {1})
+
+    def test_outlier_rule_exact(self):
+        products = [["7290000000001", "a"], ["7290000000002", "b"]]
+        self.assertEqual(set(I.outliers(products, {0: {"x": 1.0, "y": 4.0}, 1: {"x": 2.0, "y": 8.0}})), {1})
+
+    def test_dedupe(self):
+        out, drops, conflicts = I.dedupe([[1, 5.0], [1, 5.0], [2, 3.0], [2, 4.0], [3, 1.0]])
+        self.assertEqual(sorted(out), [[1, 5.0], [3, 1.0]])
+        self.assertEqual((drops, conflicts), ({"dup_same": 1, "dup_conflict": 2}, [2]))
+
+    def test_fallback_and_gzip(self):
+        with tempfile.TemporaryDirectory() as d:
+            c = Path(d)
+            (c / "victory-1-20261125.tsv").write_text("x\tא\t1\t1\t\t0\t\t", encoding="utf-8")
+            (c / "victory-1-20261125.src").write_text("PriceFull.gz\tstore id in file 1", encoding="utf-8")
+            (c / "victory-1-20261110.tsv").write_text("old", encoding="utf-8")
+            self.assertEqual(I.find_tsv(c, "victory", "1", "20261129")[1], "20261125")  # 4 days: used
+            self.assertIsNone(I.find_tsv(c, "victory", "1", "20261203"))               # 8 days: too old
+            from datetime import datetime
+            n, _ = I.tidy_cache(c, keep_days={"20261125"}, now=datetime(2026, 12, 20), log=lambda *a: None)
+            self.assertEqual(n, 1)  # 20261110 gzipped, 20261125 kept (a build day)
+            self.assertEqual(gzip.decompress((c / "victory-1-20261110.tsv.gz").read_bytes()), b"old")
+            self.assertFalse((c / "victory-1-20261110.tsv").exists())
+            self.assertTrue((c / "victory-1-20261125.tsv").exists())
+
+    def test_branch_key_unique(self):
+        stores = json.loads((ROOT / "site" / "data" / "stores.json").read_text(encoding="utf-8"))["stores"]
+        refs = [s["ref"] for s in stores]
+        self.assertTrue(all(":" in r for r in refs))
+        self.assertEqual(len(refs), len(set(refs)))
+
+
+if __name__ == "__main__":
+    unittest.main()
