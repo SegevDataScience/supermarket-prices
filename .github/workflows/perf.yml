@@ -1,0 +1,74 @@
+# Site speed (P1a/P1b/P1c/P2/P3/P4) on a GitHub runner with the throttled mobile profile, median of 3 runs.
+# The site bundle comes from the PRIVATE data repo (release "state", the asset named in the input) - the public repo
+# never holds data. Result: the run summary + artifact perf.json. With baseline=true it fails on a > 20% regression
+# of P1a, P1b or the site data size vs ops/perf_baseline.json (the CI check before a merge).
+name: Site speed
+
+on:
+  workflow_dispatch:
+    inputs:
+      asset:
+        description: "site bundle in the data repo's release 'state'"
+        default: "site.tar.gz"
+      baseline:
+        description: "compare with ops/perf_baseline.json"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  perf:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Site bundle from the private data repo
+        env:
+          GH_TOKEN: ${{ secrets.ACTIONS_DATA_TOKEN }}
+        run: |
+          gh release download state -R SegevDataScience/supermarket-prices-data -p "${{ inputs.asset }}" -D "$RUNNER_TEMP"
+          mkdir site && tar -xzf "$RUNNER_TEMP/${{ inputs.asset }}" -C site
+          python ops/privacy_check.py site
+      - name: 3 runs
+        env:
+          CHROME: /usr/bin/google-chrome
+        run: for i in 1 2 3; do node ops/perf_check.mjs site --out "run$i.json"; done
+      - name: Median
+        run: |
+          python - <<'PY'
+          import json, statistics
+          runs = [json.load(open(f"run{i}.json")) for i in (1, 2, 3)]
+          def med(path):
+              vals = []
+              for r in runs:
+                  v = r
+                  for k in path.split("."): v = (v or {}).get(k)
+                  if isinstance(v, (int, float)): vals.append(v)
+              return statistics.median(vals) if vals else None
+          keys = ["p1.click_to_results_ms", "p1.click_immediately_ms", "p1.total_downloaded_kb", "p2.repeat_visit_kb",
+                  "p3.to_picker_ms", "p3.results_after_picker_ms", "p3.radius_change_ms", "p4.results_ms", "p4.heap_mb",
+                  "site.gzip_mb"]
+          out = {k: med(k) for k in keys}
+          out["runs"] = runs
+          json.dump(out, open("perf.json", "w"), indent=1)
+          with open(__import__("os").environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              f.write("| measure (median of 3, Fast 4G + 4x CPU) | value |\n|---|---|\n")
+              for k in keys: f.write(f"| {k} | {out[k]} |\n")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: perf
+          path: perf.json
+      - name: Regression check (> 20% vs baseline)
+        if: inputs.baseline
+        run: |
+          if [ -f ops/perf_baseline.json ]; then node -e '
+            const m = require("./perf.json"), b = require("./ops/perf_baseline.json"); const bad = [];
+            for (const k of ["p1.click_to_results_ms", "p1.click_immediately_ms", "site.gzip_mb"]) if (m[k] > b[k] * 1.2) bad.push(`${k} ${m[k]} > ${b[k]} +20%`);
+            if (bad.length) { console.error("PERFORMANCE REGRESSION: " + bad.join("; ")); process.exit(1); } console.log("OK vs baseline");'
+          else echo "no baseline yet"; fi
