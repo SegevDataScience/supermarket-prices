@@ -280,6 +280,7 @@ SEARCH_JS = r'''<script>
   const feeOf = (st) => DELIVERY.perChain[String(st.ref || "").split(":")[0]] ?? DELIVERY.fee;
   const ROAD_FACTOR = 1.4, AVG_KMH = 30;   // drive time estimate: straight line × 1.4 at 30 km/h
   const mode = () => (document.querySelector("input[name=mode]:checked") || {}).value || "both";
+  const minsHe = (n) => (n === 1 ? "דקה אחת" : `${n} דקות`);
   const driveMin = (k) => Math.max(1, Math.round((k * ROAD_FACTOR / AVG_KMH) * 60));
   const nav = (st) => {
     if (st.kind === "delivery") return "";
@@ -722,14 +723,14 @@ SEARCH_JS = r'''<script>
     if (md === "store") {
       const nearest = cards.reduce((m, o) => (!m || o.st.km < m.st.km ? o : m), null);
       if (nearest && nearest !== w && !nearest.st.approx && !w.st.approx && nearest.final - w.final >= 0.005 && driveMin(w.st.km) > driveMin(nearest.st.km))
-        trade = `⚖️ <b>${esc(w.st.name)}</b> זולה ב-${money(nearest.final - w.final)} מ-${esc(nearest.st.name)}, אבל רחוקה ב-${driveMin(w.st.km) - driveMin(nearest.st.km)} דקות נסיעה יותר (${w.st.km.toFixed(1)} לעומת ${nearest.st.km.toFixed(1)} ק"מ, הערכה). ההחלטה שלכם.`;
+        trade = `⚖️ <b>${esc(w.st.name)}</b> זולה ב-${money(nearest.final - w.final)} מ-${esc(nearest.st.name)}, אבל רחוקה ב-${minsHe(driveMin(w.st.km) - driveMin(nearest.st.km))} נסיעה יותר (${w.st.km.toFixed(1)} לעומת ${nearest.st.km.toFixed(1)} ק"מ, הערכה). ההחלטה שלכם.`;
     } else if (md === "both" && next) {
       const s = cards.find((o) => o.via === "store"), d = cards.find((o) => o.via === "delivery");
       const diff = +(d.final - s.final).toFixed(2), mins = driveMin(s.st.km);
       if (s.st.approx) trade = `⚖️ ${diff >= 0.005 ? `משלוח יקר ב-${money(diff)}` : diff <= -0.005 ? `משלוח זול ב-${money(-diff)}` : "אותו מחיר"}. זמן הנסיעה ל-${esc(s.st.name)} לא ידוע (מיקום משוער).`;
-      else trade = diff >= 0.005 ? `⚖️ משלוח יקר ב-${money(diff)}, אבל חוסך נסיעה של כ-${mins} דקות לכל כיוון (הערכה) ל-${esc(s.st.name)}. ההחלטה שלכם.`
-        : diff <= -0.005 ? `⚖️ משלוח זול ב-${money(-diff)} וגם חוסך נסיעה של כ-${mins} דקות לכל כיוון (הערכה).`
-        : `⚖️ אותו מחיר - והמשלוח חוסך נסיעה של כ-${mins} דקות לכל כיוון (הערכה).`;
+      else trade = diff >= 0.005 ? `⚖️ משלוח יקר ב-${money(diff)}, אבל חוסך נסיעה של ${mins === 1 ? "כדקה" : `כ-${mins} דקות`} לכל כיוון (הערכה) ל-${esc(s.st.name)}. ההחלטה שלכם.`
+        : diff <= -0.005 ? `⚖️ משלוח זול ב-${money(-diff)} וגם חוסך נסיעה של ${mins === 1 ? "כדקה" : `כ-${mins} דקות`} לכל כיוון (הערכה).`
+        : `⚖️ אותו מחיר - והמשלוח חוסך נסיעה של ${mins === 1 ? "כדקה" : `כ-${mins} דקות`} לכל כיוון (הערכה).`;
     }
     const notes = [];
     if (md !== "delivery" && noStore) notes.push(`אין חנויות עם המוצרים האלה עד ${R} ק"מ - אפשר להגדיל את המרחק המקסימלי.`);
