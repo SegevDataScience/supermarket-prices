@@ -1,14 +1,20 @@
-# Family page (GitHub Pages).
-# The home PC builds the whole site every 3 days (price data for the chosen areas + the saved lists;
-# all chains answer from Israel) and force-pushes it to the "pages" branch, then touches
-# family/last_publish.txt on main; this workflow (running from main) publishes the "pages" branch as is. Prices on the page always show their date.
+# Family page (GitHub Pages), deployed from an Actions artifact.
+#   workflow_dispatch (source = vm | actions | pc): started by ops/pipeline.py after a successful run; takes the site
+#     bundle from the PRIVATE data repo (release "state", site.tar.gz) - the public repo holds no price data.
+#   push of family/last_publish.txt: the old PC flow (the "pages" branch) - kept only until the VM takes over,
+#     then removed together with the "pages" branch.
+# Either way the privacy check runs first: a personal file, a log or a token in the site fails the deploy.
 name: Family page
 
 on:
-  push:                      # the PC updates family/last_publish.txt on main right after pushing "pages"
+  push:
     branches: [main]
-    paths: ["family/last_publish.txt", ".github/workflows/family-page.yml"]
-  workflow_dispatch: {}
+    paths: ["family/last_publish.txt"]
+  workflow_dispatch:
+    inputs:
+      source:
+        description: "who built the site (vm / actions / pc)"
+        default: "pc"
 
 permissions:
   contents: read
@@ -22,18 +28,32 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url || steps.retry.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - name: Site from the private data repo
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ secrets.ACTIONS_DATA_TOKEN }}
+        run: |
+          gh release download state -R SegevDataScience/supermarket-prices-data -p site.tar.gz -D "$RUNNER_TEMP"
+          mkdir _site && tar -xzf "$RUNNER_TEMP/site.tar.gz" -C _site
+      - name: Site from the "pages" branch (old PC flow)
+        if: github.event_name == 'push'
+        uses: actions/checkout@v4
         with:
           ref: pages
-      - name: Remove repository files from the site
-        run: rm -rf .git .github
+          path: _site
+      - name: Privacy check (fails the deploy on personal files, logs or tokens)
+        run: |
+          rm -rf _site/.git _site/.github _site/.gitignore _site/data.build _site/data.old
+          python ops/privacy_check.py _site
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: _site
       - id: deployment
         uses: actions/deploy-pages@v4
         continue-on-error: true   # GitHub sometimes doesn't see the fresh artifact yet ("No artifacts named github-pages")

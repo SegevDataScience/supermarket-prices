@@ -34,6 +34,43 @@ sys.path.insert(0, str(HERE / "ext"))
 sys.path.insert(1, str(HERE / "vendor" / "il-supermarket-compare" / "skills" / "il-supermarket-compare" / "scripts"))
 import chains as V  # noqa: E402  vendor: shufersal, carrefour, publishedprices users
 import extra_chains as X  # noqa: E402  ext: the extra chains
+sys.path.insert(2, str(HERE / "family"))
+import integrity as I  # noqa: E402  family/integrity.py: the Carrefour branch-ID rule
+import os  # noqa: E402
+
+# Carrefour branch -> old inner id table (restored from / saved to the private data repo by ops/pipeline.py)
+CARREFOUR_IDS = Path(os.environ.get("IL_CARREFOUR_IDS")
+                     or Path(os.environ.get("IL_SUPERMARKET_WORK_DIR") or HERE / ".il-supermarket-work") / "carrefour_ids.json")
+
+
+def carrefour_table():
+    try:
+        return json.loads(CARREFOUR_IDS.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {"mappings": {}, "blocked": {}}
+
+
+def save_carrefour_mapping(sid, entry):
+    """A new mapping (passed the name rule): added with status "new"; the pipeline opens an issue to review it."""
+    t = carrefour_table()
+    t.setdefault("mappings", {})[str(int(sid))] = entry
+    CARREFOUR_IDS.parent.mkdir(parents=True, exist_ok=True)
+    tmp = CARREFOUR_IDS.with_suffix(".tmp")
+    tmp.write_text(json.dumps(t, ensure_ascii=False, indent=1, sort_keys=True), encoding="utf-8")
+    tmp.replace(CARREFOUR_IDS)
+
+
+def carrefour_name(sid):
+    """The branch's name in the newest Carrefour Stores file in the cache ("" if none)."""
+    for p in sorted(X.CACHE.glob("stores-carrefour-*.json"), reverse=True):
+        try:
+            for s in json.loads(p.read_text(encoding="utf-8")):
+                if str(s.get("store_id")).lstrip("0") == str(int(sid)):
+                    return s.get("name", "")
+            return ""
+        except (OSError, ValueError):
+            continue
+    return ""
 
 TODAY = X.TODAY
 # ---------- reading a price file by tag name ----------
@@ -258,8 +295,16 @@ def refresh(chain, sid):
     # The prices must belong to THIS branch: the file's own <StoreId> has to match the one asked for
     # (the file name is only a listing label).
     inside = next(((el.text or "").strip() for el in root.iter() if el.tag.lower() == "storeid" and (el.text or "").strip()), "")
+    mapped = ""
     if inside and inside.isdigit() and int(inside) != int(sid):
-        raise RuntimeError(f"file {fname} is for store {int(inside)}, not {sid}")
+        if chain != "carrefour":
+            raise RuntimeError(f"file {fname} is for store {int(inside)}, not {sid}")
+        ok, note, new = I.carrefour_resolve(carrefour_table(), sid, inside, carrefour_name(sid), TODAY)
+        if not ok:
+            raise RuntimeError(f"file {fname}: {note}")
+        if new:
+            save_carrefour_mapping(sid, new)
+        mapped = f" ({note})"
     items = read_items(root)
     note = validate(items, previous_count(chain, sid))  # Rejected: nothing is written, the old data stays
     kept, audit = audit_file(root, fname, items)
@@ -273,7 +318,7 @@ def refresh(chain, sid):
     rows = tsv_lines(kept)
     X.write_cache(tsv.name, "\n".join(rows))
     X.write_cache(side.name, day)
-    check = f"store id in file {int(inside)}" if inside.isdigit() else "no store id inside the file"
+    check = f"store id in file {int(inside)}{mapped}" if inside.isdigit() else "no store id inside the file"
     X.write_cache(src.name, f"{fname}\t{check}")
     return f"{note}  {tsv.name}  newest file {fname}  file date {day}  {check}"
 

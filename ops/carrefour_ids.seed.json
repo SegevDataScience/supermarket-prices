@@ -1,0 +1,512 @@
+{
+ "about": "Carrefour branch id (file name / Stores file) -> old branch code inside the PriceFull file. Accepted only with this table or the name rule; status new = waiting for review. Kept in the private data repo.",
+ "blocked": {
+  "473": 520
+ },
+ "mappings": {
+  "400": {
+   "evidence": "קרפור סיטי  קניון כפר סבא (1030)",
+   "first_seen": "20261129",
+   "inner": 103,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "401": {
+   "evidence": "קרפור סיטי  הוד השרון (1040)",
+   "first_seen": "20261129",
+   "inner": 104,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "402": {
+   "evidence": "קרפור סיטי  לב דיזנגוף (1090)",
+   "first_seen": "20261129",
+   "inner": 109,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "403": {
+   "evidence": "קרפור סיטי  הצרכנייה רמלה (1112)",
+   "first_seen": "20261129",
+   "inner": 111,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "404": {
+   "evidence": "קרפור סיטי  רון כפר סבא (1139)",
+   "first_seen": "20261129",
+   "inner": 113,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "405": {
+   "evidence": "קרפור סיטי  נווה כרמית (1147)",
+   "first_seen": "20261129",
+   "inner": 114,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "406": {
+   "evidence": "קרפור סיטי  מכבים (1150)",
+   "first_seen": "20261129",
+   "inner": 115,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "407": {
+   "evidence": "בעיר חפץ חיים (1171)",
+   "first_seen": "20261129",
+   "inner": 117,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "408": {
+   "evidence": "קרפור סיטי  צמרות (1190)",
+   "first_seen": "20261129",
+   "inner": 119,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "409": {
+   "evidence": "קרפור מרקט  יהלומים (1201)",
+   "first_seen": "20261129",
+   "inner": 120,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "410": {
+   "evidence": "קרפור מרקט  תל כביר (1228)",
+   "first_seen": "20261129",
+   "inner": 122,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "411": {
+   "evidence": "קרפור סיטי  מגדלי דוד (1236)",
+   "first_seen": "20261129",
+   "inner": 123,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "412": {
+   "evidence": "קרפור מעלה אילת (1252)",
+   "first_seen": "20261129",
+   "inner": 125,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "413": {
+   "evidence": "קרפור סיטי  בילינסון פ\"ת (1279)",
+   "first_seen": "20261129",
+   "inner": 127,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "414": {
+   "evidence": "קרפור סיטי  מאוז אביב (1295)",
+   "first_seen": "20261129",
+   "inner": 129,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "415": {
+   "evidence": "קרפור סיטי  רמת אביב ג (1309)",
+   "first_seen": "20261129",
+   "inner": 130,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "416": {
+   "evidence": "בעיר שדרות B (1340)",
+   "first_seen": "20261129",
+   "inner": 134,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "417": {
+   "evidence": "קרפור סיטי  קיראון (1430)",
+   "first_seen": "20261129",
+   "inner": 143,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "418": {
+   "evidence": "קרפור כרמליה (2040)",
+   "first_seen": "20261129",
+   "inner": 204,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "419": {
+   "evidence": "קרפור סיטי  כפר יונה דרום (2070)",
+   "first_seen": "20261129",
+   "inner": 207,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "420": {
+   "evidence": "קרפור מרקט   אילת (2150)",
+   "first_seen": "20261129",
+   "inner": 215,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "421": {
+   "evidence": "קרפור סיטי  אבן יהודה (2180)",
+   "first_seen": "20261129",
+   "inner": 218,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "423": {
+   "evidence": "קרפור מרקט  גני אביב לוד (2230)",
+   "first_seen": "20261129",
+   "inner": 223,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "424": {
+   "evidence": "קרפור מרקט  בית וגן ק.אתא (2240)",
+   "first_seen": "20261129",
+   "inner": 224,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "425": {
+   "evidence": "קרפור מרקט  גן יבנה (2310)",
+   "first_seen": "20261129",
+   "inner": 231,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "426": {
+   "evidence": "קרפור סיטי  קניון גבעתיים (2320)",
+   "first_seen": "20261129",
+   "inner": 232,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "427": {
+   "evidence": "קרפור סיטי  אשדוד י\"ב (2330)",
+   "first_seen": "20261129",
+   "inner": 233,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "428": {
+   "evidence": "קרפור מרקט  עיר ימים נתניה (2410)",
+   "first_seen": "20261129",
+   "inner": 241,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "429": {
+   "evidence": "קרפור מרקט  נאות חן חדרה (2470)",
+   "first_seen": "20261129",
+   "inner": 247,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "430": {
+   "evidence": "קרפור סיטי  כפר שלם (2490)",
+   "first_seen": "20261129",
+   "inner": 249,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "431": {
+   "evidence": "בעיר פארק הירקון (2518)",
+   "first_seen": "20261129",
+   "inner": 251,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "432": {
+   "evidence": "בעיר בת גלים (2530)",
+   "first_seen": "20261129",
+   "inner": 253,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "433": {
+   "evidence": "קרפור מרקט  מודיעין שמשוני (2540)",
+   "first_seen": "20261129",
+   "inner": 254,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "434": {
+   "evidence": "קרפור סיטי לב נתניה (2577)",
+   "first_seen": "20261129",
+   "inner": 257,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "435": {
+   "evidence": "קרפור מרקט מגדל העמק (2730)",
+   "first_seen": "20261129",
+   "inner": 273,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "436": {
+   "evidence": "קרפור מרקט  שרונה רחובות (2740)",
+   "first_seen": "20261129",
+   "inner": 274,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "437": {
+   "evidence": "קרפור  עמישב פ\"ת (2750)",
+   "first_seen": "20261129",
+   "inner": 275,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "438": {
+   "evidence": "קרפור מרקט  אשדוד ח (2840)",
+   "first_seen": "20261129",
+   "inner": 284,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "439": {
+   "evidence": "קרפור סיטי  נוף זכרון (2960)",
+   "first_seen": "20261129",
+   "inner": 296,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "440": {
+   "evidence": "קרפור סיטי  צפון באר-שבע (2976)",
+   "first_seen": "20261129",
+   "inner": 297,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "441": {
+   "evidence": "קרפור מרקט בית אליעזר (3020)",
+   "first_seen": "20261129",
+   "inner": 302,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "442": {
+   "evidence": "קרפור סיטי  כפר יונה (3050)",
+   "first_seen": "20261129",
+   "inner": 305,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "443": {
+   "evidence": "קרפור סיטי  בר אילן (3174)",
+   "first_seen": "20261129",
+   "inner": 317,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "444": {
+   "evidence": "קרפור סיטי  רמות צהלה (3180)",
+   "first_seen": "20261129",
+   "inner": 318,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "445": {
+   "evidence": "קרפור סיטי לב אשקלון (3210)",
+   "first_seen": "20261129",
+   "inner": 321,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "446": {
+   "evidence": "קרפור סיטי  אלוני השרון נתניה (3280)",
+   "first_seen": "20261129",
+   "inner": 328,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "447": {
+   "evidence": "קרפור מרקט  קניון אביה (3300)",
+   "first_seen": "20261129",
+   "inner": 330,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "448": {
+   "evidence": "קרפור מרקט  אלנבי ירושלים (3420)",
+   "first_seen": "20261129",
+   "inner": 342,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "449": {
+   "evidence": "קרפור סיטי  מזכרת בתיה (3440)",
+   "first_seen": "20261129",
+   "inner": 344,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "450": {
+   "evidence": "קרפור סיטי  גבעת סביון (3506)",
+   "first_seen": "20261129",
+   "inner": 350,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "451": {
+   "evidence": "קרפור סיטי  רמות אלון (3580)",
+   "first_seen": "20261129",
+   "inner": 358,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "452": {
+   "evidence": "קרפור מרקט  שטמפפר פ\"ת (3600)",
+   "first_seen": "20261129",
+   "inner": 360,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "453": {
+   "evidence": "שוק מהדרין הרצל חיפה (3610)",
+   "first_seen": "20261129",
+   "inner": 361,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "454": {
+   "evidence": "קרפור מרקט בית שמש (3680)",
+   "first_seen": "20261129",
+   "inner": 368,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "455": {
+   "evidence": "קרפור מרקט  נווה זאב (3700)",
+   "first_seen": "20261129",
+   "inner": 370,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "456": {
+   "evidence": "קרפור מרקט  אפרידר אשקלון (3740)",
+   "first_seen": "20261129",
+   "inner": 374,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "457": {
+   "evidence": "קרפור סיטי  בית הכרם (3850)",
+   "first_seen": "20261129",
+   "inner": 385,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "458": {
+   "evidence": "קרפור סיטי  תל ברוך (3990)",
+   "first_seen": "20261129",
+   "inner": 399,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "459": {
+   "evidence": "קרפור מרקט לב הרצלה (4110)",
+   "first_seen": "20261129",
+   "inner": 411,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "460": {
+   "evidence": "קרפור הדר הרצליה (4120)",
+   "first_seen": "20261129",
+   "inner": 412,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "461": {
+   "evidence": "קרפור סיטי  נווה אמירים (4130)",
+   "first_seen": "20261129",
+   "inner": 413,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "462": {
+   "evidence": "קרפור סיטי  הרצליה פיתוח (4150)",
+   "first_seen": "20261129",
+   "inner": 415,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "463": {
+   "evidence": "קרפור סיטי  נוף ים (4160)",
+   "first_seen": "20261129",
+   "inner": 416,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "464": {
+   "evidence": "בעיר נווה עמל (4170)",
+   "first_seen": "20261129",
+   "inner": 417,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "465": {
+   "evidence": "קרפור סיטי  זרובבל רמה\"ש (4200)",
+   "first_seen": "20261129",
+   "inner": 420,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "466": {
+   "evidence": "קרפור סיטי  נצר סירני (4220)",
+   "first_seen": "20261129",
+   "inner": 422,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "467": {
+   "evidence": "אלעד קרפור מרקט (4270)",
+   "first_seen": "20261129",
+   "inner": 427,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "468": {
+   "evidence": "קרפור מרקט  אודיטוריום חיפה (4280)",
+   "first_seen": "20261129",
+   "inner": 428,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "469": {
+   "evidence": "קרפור מרקט  אואזיס רמת גן  (4420) (4420)",
+   "first_seen": "20261129",
+   "inner": 442,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "470": {
+   "evidence": "קרפור מגדלי כרמל (4640)",
+   "first_seen": "20261129",
+   "inner": 464,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "471": {
+   "evidence": "קרפור אונליין   כפר סבא @ קרפור (5304)",
+   "first_seen": "20261129",
+   "inner": 530,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  },
+  "472": {
+   "evidence": "@ יהלומים ביתן (9032)",
+   "first_seen": "20261129",
+   "inner": 903,
+   "note": "seeded 2026-11-29: name rule, approved by the owner",
+   "status": "reviewed"
+  }
+ }
+}

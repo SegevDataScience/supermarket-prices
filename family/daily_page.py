@@ -1308,7 +1308,7 @@ def main():
     (SITE / "status.txt").write_text(text, encoding="utf-8")
     if "--publish" in sys.argv:  # the PC run: stamp for the page (pushed to the "pages" branch by the .bat)
         (SITE / "stamp.json").write_text(json.dumps({"date": datetime.now().strftime("%Y-%m-%d"), "stamp": stamp,
-                                                     "source": "pc"}, ensure_ascii=False), encoding="utf-8")
+                                                     "source": os.environ.get("IL_RUNNER", "pc")}, ensure_ascii=False), encoding="utf-8")
     print(f"page: {SITE / 'index.html'}")
 
 

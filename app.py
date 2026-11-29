@@ -48,7 +48,7 @@ BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
 SITE_DIR = BASE_DIR / "site"  # the family page, exactly as published on GitHub Pages (family/daily_page.py)
 SITE_TYPES = {".html": "text/html; charset=utf-8", ".json": "application/json; charset=utf-8", ".txt": "text/plain; charset=utf-8"}
-WORK_DIR = BASE_DIR / ".il-supermarket-work"
+WORK_DIR = Path(os.environ.get("IL_SUPERMARKET_WORK_DIR") or BASE_DIR / ".il-supermarket-work")
 # Shared with the plugin when it's used directly in Claude Code (its default cache).
 CACHE_DIR = Path(
     os.environ.get("IL_SUPERMARKETS_CACHE", Path.home() / ".cache" / "il-supermarkets")

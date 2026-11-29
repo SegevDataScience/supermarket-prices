@@ -177,5 +177,35 @@ class BuildRules(unittest.TestCase):
         self.assertEqual(len(refs), len(set(refs)))
 
 
+class CarrefourIds(unittest.TestCase):
+    """The old branch code inside Carrefour's files: accepted only with the table or the name rule."""
+    T = {"mappings": {"402": {"inner": 109, "status": "reviewed"}}, "blocked": {"473": 520}}
+
+    def test_known_new_blocked_changed(self):
+        r = I.carrefour_resolve
+        self.assertTrue(r(self.T, "402", "109", "", "20261130")[0])                       # in the table
+        ok, note, new = r(self.T, "407", "117", "קרפור מרקט פרדס חנה (1171)", "20261130")  # new, name rule holds
+        self.assertTrue(ok)
+        self.assertEqual((new["inner"], new["status"]), (117, "new"))
+        self.assertFalse(r(self.T, "408", "119", "קרפור מרקט (1290)", "20261130")[0])     # name has another code
+        self.assertFalse(r(self.T, "473", "520", "x (5201)", "20261130")[0])               # blocked, even with a code
+        self.assertIn("mapping changed", r(self.T, "402", "110", "x (1100)", "20261130")[1])
+
+    def test_two_files_same_inner_id_both_rejected(self):
+        with tempfile.TemporaryDirectory() as d:
+            c = Path(d)
+            for sid, inner in (("117", 117), ("407", 117), ("10", 10)):
+                (c / f"carrefour-{sid}-20261130.tsv").write_text("x", encoding="utf-8")
+                (c / f"carrefour-{sid}-20261130.src").write_text(f"PriceFull-{sid}.gz	store id in file {inner}", encoding="utf-8")
+            (c / "carrefour-117-20261127.tsv").write_text("old", encoding="utf-8")
+            (c / "carrefour-117-20261127.src").write_text("f	store id in file 117", encoding="utf-8")
+            self.assertEqual(I.carrefour_collisions(c, "20261130"), {117: ["117", "407"]})
+            self.assertFalse((c / "carrefour-407-20261130.tsv").exists())
+            self.assertTrue((c / "carrefour-407-20261130.tsv-rejected").exists())
+            self.assertIsNone(I.find_tsv(c, "carrefour", "407", "20261130"))                      # nothing else to use
+            self.assertEqual(I.find_tsv(c, "carrefour", "117", "20261130")[1], "20261127")        # its last good file
+            self.assertEqual(I.find_tsv(c, "carrefour", "10", "20261130")[1], "20261130")         # untouched
+
+
 if __name__ == "__main__":
     unittest.main()

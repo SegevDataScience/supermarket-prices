@@ -127,12 +127,20 @@ def main():
     job = str(uuid.uuid4())
     app.JOBS[job] = {"id": job, "status": "running", "created_at": app.time.time(), "last_activity_at": app.time.time()}
     env = os.environ.copy()
-    extra = app.refresh_extra_store_lists(job, env)
-    codes = FS.city_names()
     today = datetime.now().strftime("%Y%m%d")
+    if SKIP:  # a runner abroad: don't even try the Israel-only portals (their last good data is used instead)
+        subprocess.run([sys.executable, str(app.EXT_SCRIPT), "stores", "--chains",
+                        ",".join(k for k in app.EXTRA_CHAIN_NAMES if k not in SKIP)],
+                       cwd=str(WORK), env=env, capture_output=True, timeout=600, check=False)
+    else:
+        app.refresh_extra_store_lists(job, env)
+    week_ago = (datetime.now() - timedelta(days=I.FALLBACK_DAYS)).strftime("%Y%m%d")
+    codes = FS.city_names()
     rows = []
     for chain in V.all_chain_keys():
         try:
+            if chain in SKIP:
+                raise RuntimeError("not reachable from this runner")
             rows += V.cached_json(f"stores-{chain}", lambda c=chain: V.stores_for(c))
         except Exception as exc:  # noqa: BLE001 - the chain's store list failed today: its last list (<= 7 days) instead,
             old = sorted(app.CACHE_DIR.glob(f"stores-{chain}-*.json"))  # so its branches still count as expected
@@ -142,10 +150,12 @@ def main():
                 log(f"{chain}: store list failed today ({exc}) - using {old[-1].name}")
             else:
                 log(f"skip {chain}: {exc} (no store list within {I.FALLBACK_DAYS} days)")
-    for key in extra:
-        f = app.CACHE_DIR / f"stores-{key}-{today}.json"
-        if f.exists():
-            rows += json.loads(f.read_text(encoding="utf-8"))
+    for key in app.EXTRA_CHAIN_NAMES:  # today's list, else the newest one up to 7 days old (the branches stay expected)
+        lists = [p for p in sorted(app.CACHE_DIR.glob(f"stores-{key}-*.json")) if p.stem.rsplit("-", 1)[-1] >= week_ago]
+        if lists:
+            rows += json.loads(lists[-1].read_text(encoding="utf-8"))
+            if not lists[-1].stem.endswith(today):
+                log(f"{key}: no store list today - using {lists[-1].name}")
     stores = []
     nulls_before = app.vendor_geo_nulls()
     for s in rows:
@@ -168,12 +178,14 @@ def main():
     log(f"branches in the areas: {len(stores)}")
     purged = app.forget_failed_vendor_lookups(nulls_before)
     if purged or app.GEO_STATE["failures"] > 20:
-        raise SystemExit(f"the map service refused {app.GEO_STATE['failures']} lookups ({purged} store lookups "
-                         "to retry) - keeping the current data; the next run continues from the cache")
+        # never fail the run because of the map service: new branches it could not place wait for the next run
+        GEO_NOTE.append(f"the map service refused {app.GEO_STATE['failures']} lookups ({purged} branch lookups to retry next run)")
+        log("warning: " + GEO_NOTE[-1])
 
     # ---- newest prices for all of them (fresh_prices.py, 40 per call) ----
     refs = [f'{s["chain"]}:{s["store_id"]}' for s in stores] + [f'{d["chain"]}:{d["store_id"]}' for d in app.DELIVERY_STORES]
-    ok, failed = set(), {}
+    ok, failed = set(), {r: "not reachable from this runner (Israel-only portal)" for r in refs if r.split(":")[0] in SKIP}
+    refs = [r for r in refs if r not in failed]
     for i in range(0, len(refs), 40):
         part = refs[i:i + 40]
         out = subprocess.run([sys.executable, "-B", str(app.FRESH_SCRIPT), *part], capture_output=True, text=True,
@@ -186,6 +198,9 @@ def main():
     finish(entries, ok, failed, today, len(places), network=True)
 
 
+# IL_SKIP_CHAINS: chains this runner can't reach (the Actions fallback abroad); they keep their last good files
+SKIP = {c for c in os.environ.get("IL_SKIP_CHAINS", "").split(",") if c}
+GEO_NOTE = []  # map-service trouble: reported in health.json, never fatal
 FAIL_LINE = re.compile(r"^FAIL\s+([A-Za-z_]+:\d+)\s+(.*)$", re.M)
 
 
@@ -216,6 +231,22 @@ def finish(entries, fresh_ok, failed, today, n_places, network):
                                       "reasons": Counter(), "raw": 0, "lines": 0, "published": 0, "drops": Counter(),
                                       "bad_check_digit": 0, "unit_inconsistent": 0, "dup_conflict": 0, "dates": []})
     funnel, processed, newest_listed, canary_pick, canary_seen = {}, {}, {}, {}, Counter()
+    # Carrefour: two files of today with the same inner store id -> both rejected (see integrity.carrefour_*)
+    car_collisions = I.carrefour_collisions(app.CACHE_DIR, today)
+    car_table = app._read_json(Path(os.environ.get("IL_CARREFOUR_IDS") or WORK / "carrefour_ids.json"), {}) or {}
+    car_new = {k: v for k, v in car_table.get("mappings", {}).items() if v.get("status") == "new"}
+    car_mapped = sum(1 for p in app.CACHE_DIR.glob(f"carrefour-*-{today}.src") if "mapping" in p.read_text(encoding="utf-8"))
+    carrefour_ids = {"mapped_today": car_mapped, "table_size": len(car_table.get("mappings", {})),
+                     "new_to_review": car_new, "collisions": {str(k): v for k, v in car_collisions.items()},
+                     "blocked": car_table.get("blocked", {})}
+    log(f"carrefour: {car_mapped} files accepted by the branch-ID table, {len(car_new)} new mappings to review, "
+        f"{len(car_collisions)} inner ids in two files ({sum(len(v) for v in car_collisions.values())} branches rejected)")
+    ctl.add("carrefour_ids", not car_new and not car_collisions, {"new": len(car_new), "collisions": len(car_collisions)},
+            "no new mapping, no inner id twice", False, "review new mappings in carrefour_ids.json (status new -> reviewed)")
+    ctl.add("map_service", not GEO_NOTE, "; ".join(GEO_NOTE) or "ok", "no refused lookups", False,
+            "never fatal: branches it could not place are added on a later run")
+    if SKIP:
+        ctl.add("runner_skipped_chains", False, sorted(SKIP), "none", False, "Actions fallback: last good data for these chains")
     keys = [b["ref"] for b, _ in entries]
     ctl.add("store_key_unique", len(keys) == len(set(keys)) and all(":" in k for k in keys), len(keys) - len(set(keys)), 0, True,
             "a branch is always chain:store_id")
@@ -378,6 +409,7 @@ def finish(entries, fresh_ok, failed, today, n_places, network):
                            "examples": [{"code": str(prods[pi][0]), "name": prods[pi][1], "low": lo, "high": hi}
                                         for pi, (lo, hi) in list(flagged.items())[:15]]},
               "controlled_prices": ctrl,
+              "carrefour_ids": carrefour_ids,
               "name_mismatches": {"count_all": mism_n, "generic_codes": mism_gen, "review": mism,
                                   "note": "packaged barcodes are unique - different wording is normal; generic produce codes are reused by chains"}, "canary": canary_res, "controls": ctl.items}
     text = json.dumps(health, ensure_ascii=False, indent=1)

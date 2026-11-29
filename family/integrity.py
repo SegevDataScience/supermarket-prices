@@ -9,6 +9,7 @@ swapped in, so the site keeps the last good data. No AI, no network here (the ca
   outliers          products whose chain medians differ > 3x AND by > 5 NIS ("מחיר חריג – כדאי לוודא")
   name_mismatches   the same barcode with very different names in different chains (for review)
   tidy_cache        gzip raw cache files older than 30 days in place (never deletes price data)
+  carrefour_*       Carrefour files whose inner <StoreId> is an old branch code: accepted only with evidence
 """
 import gzip
 import json
@@ -187,3 +188,52 @@ class Controls:
 
     def failed(self):
         return [c for c in self.items if c["fatal"] and not c["ok"]]
+
+
+# ---------------- Carrefour: the old branch code inside the price file ----------------
+# About half of Carrefour's PriceFull files carry an old branch code as <StoreId> (file "...-402-..." says 109).
+# The Stores file shows that code inside the branch's own name: branch 402 is "... (1090)" -> 109 + one digit.
+# A file whose inner id differs from the branch asked for is accepted only when
+#   (1) the mapping table (kept in the private data repo) has exactly this branch -> inner id, or
+#   (2) the mapping is new AND the name rule holds: then it is added with status "new" and an issue asks for review;
+# never when the table blocks it or already maps the branch to another id. Two files of the same day with the same
+# inner id: both are rejected (carrefour_collisions).
+def carrefour_name_ok(name, inner):
+    return re.search(r"\(%d\d\)" % int(inner), name or "") is not None
+
+
+def carrefour_resolve(table, sid, inner, name, today):
+    """(accepted, note, new_entry or None). table = {"mappings": {sid: {...}}, "blocked": {sid: inner}}."""
+    sid, inner = str(int(sid)), int(inner)
+    if table.get("blocked", {}).get(sid) == inner:
+        return False, f"blocked mapping {sid} -> {inner}", None
+    known = table.get("mappings", {}).get(sid)
+    if known:
+        if known["inner"] == inner:
+            return True, f"known mapping {sid} -> {inner}", None
+        return False, f"mapping changed: the table has {sid} -> {known['inner']}, the file says {inner}", None
+    if carrefour_name_ok(name, inner):
+        return True, f"NEW mapping {sid} -> {inner}", {"inner": inner, "evidence": name, "first_seen": today, "status": "new"}
+    return False, f"file is for store {inner}, not {sid} (no name evidence)", None
+
+
+INNER = re.compile(r"store id in file (\d+)")
+
+
+def carrefour_collisions(cache, day):
+    """Two Carrefour files of `day` with the same inner store id: reject both (the TSV is renamed *.tsv-rejected,
+    nothing is deleted; the branch may fall back to its last good file). Returns {inner id: [branch ids]}."""
+    by_inner = defaultdict(list)
+    for src in Path(cache).glob(f"carrefour-*-{day}.src"):
+        m = INNER.search(src.read_text(encoding="utf-8"))
+        if m and src.with_suffix(".tsv").exists():
+            by_inner[int(m.group(1))].append(src.stem.split("-")[1])
+    bad = {inner: sorted(sids, key=int) for inner, sids in by_inner.items() if len(sids) > 1}
+    for inner, sids in bad.items():
+        for sid in sids:
+            base = Path(cache) / f"carrefour-{sid}-{day}"
+            base.with_suffix(".tsv").replace(base.with_name(base.name + ".tsv-rejected"))
+            src = base.with_suffix(".src")
+            src.write_text(f"REJECTED: inner id {inner} also in branch(es) {', '.join(s for s in sids if s != sid)}\t"
+                           + src.read_text(encoding="utf-8").replace("store id in file", "inner id"), encoding="utf-8")
+    return bad
