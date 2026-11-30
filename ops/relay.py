@@ -27,6 +27,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "ops"))
+import history as H  # noqa: E402
 import pipeline as P  # noqa: E402
 
 CHAINS = ["carrefour", "victory", "mahsaniashuk", "hazihinam"]
@@ -62,8 +63,16 @@ def main():
     ap.add_argument("--chains", default=",".join(CHAINS))
     ap.add_argument("--store-dir", help="a local folder instead of the private repo (tests)")
     ap.add_argument("--keep", action="store_true", help="keep the temp folder (debugging only)")
+    ap.add_argument("--skip-if-done", action="store_true", help="exit if today's relay already succeeded (catch-up runs)")
     a = ap.parse_args()
     day = datetime.now().strftime("%Y%m%d")
+    if a.skip_if_done:
+        st = P.LocalStore(a.store_dir) if a.store_dir else P.GitHubStore(
+            os.environ.get("DATA_REPO", "SegevDataScience/supermarket-prices-data"), gcm_token())
+        hb, _ = st.get_control("relay-heartbeat.json")
+        if hb and hb.get("day") == day and hb.get("ok"):
+            print("today's relay already done")
+            return
     tmp = Path(tempfile.mkdtemp(prefix="relay-"))
     cache, work = tmp / "cache", tmp / "work"
     cache.mkdir()
@@ -89,15 +98,26 @@ def main():
             report[chain] = {"expected": len(ids), "ok": len(ok), "failed": dict(failed), "newest": max(dates, default=None),
                              "status": "ok" if ok else ("no files published" if ids else "no store list")}
             print(chain, report[chain], flush=True)
-        bundle = tmp / f"relay-{day}.tar.gz"
-        P.tar_dir(cache, bundle)
+        # transport format = the history format: Parquet + zstd, integer agorot, descriptions once (+ store lists)
+        refs = sorted({f"{m.group(1)}:{m.group(2)}" for f in os.listdir(cache)
+                       if (m := re.match(r"([A-Za-z_]+)-(\d+)-\d{8}\.tsv$", f))})
+        snap = tmp / f"relay-{day}.parquet"
+        sn = H.snapshot(cache, refs, day, snap)
+        lists = tmp / "lists"
+        lists.mkdir()
+        for f in cache.glob("stores-*.json"):
+            shutil.copyfile(f, lists / f.name)
+        P.tar_dir(lists, tmp / f"relay-{day}-stores.tar.gz")
         tag = f"relay-{day[:4]}-{day[4:6]}-{day[6:]}"
-        store.put_asset(tag, bundle.name, bundle)  # the privacy check runs inside put_asset
+        size = 0
+        for f in (snap, H.items_path(snap), tmp / f"relay-{day}-stores.tar.gz"):
+            store.put_asset(tag, f.name, f)  # the privacy check runs inside put_asset
+            size += f.stat().st_size
         cur, sha = store.get_control("relay-heartbeat.json")
         store.put_control("relay-heartbeat.json", {"at": datetime.now().astimezone().isoformat(timespec="seconds"),
                                                    "ok": any(r["ok"] for r in report.values()), "day": day,
                                                    "chains": report, "release": tag}, sha)
-        print(f"relay done: {tag}, {bundle.stat().st_size / 1e6:.1f} MB")
+        print(f"relay done: {tag}, {sn['branches']} branches, {sn['rows']} rows, {size / 1e6:.2f} MB")
     finally:
         if a.keep:
             print("kept", tmp)
