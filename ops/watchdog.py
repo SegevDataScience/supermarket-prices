@@ -42,7 +42,10 @@ def main():
     repo = os.environ.get("DATA_REPO", "SegevDataScience/supermarket-prices-data")
     store = GitHubStore(repo, os.environ["DATA_TOKEN"])
     hb, _ = store.get_control("heartbeat.json")
+    flags, _ = store.get_control("flags.json")
     vm_down, fallback, stale, vm_age, ok_age = decide(hb, now)
+    if not (flags or {}).get("vm_enabled"):  # no VM yet: no "VM down" alert, no fallback run, no stale alert
+        vm_down = fallback = stale = False
     os.environ["GH_TOKEN"] = os.environ["DATA_TOKEN"]
 
     def issue(title, is_open, body):
