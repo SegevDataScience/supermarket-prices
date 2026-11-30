@@ -22,7 +22,7 @@ echo "== packages"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
 apt-get -y -q upgrade
-apt-get install -y -q python3 python3-venv git ca-certificates unattended-upgrades time
+apt-get install -y -q python3 python3-venv git ca-certificates unattended-upgrades time nodejs
 
 echo "== automatic security updates"
 cat > /etc/apt/apt.conf.d/20auto-upgrades <<'EOF'
