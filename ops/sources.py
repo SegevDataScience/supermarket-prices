@@ -116,10 +116,12 @@ def import_chain(chain, csv_path, cache, day, table, names):
 def cross_check(cache, day, tmp):
     """Today's accuracy check: Kaggle vs our direct download, same source files. -> (rate, pairs, details)."""
     # runs before today's downloads: yesterday's Kaggle version vs our own direct files of yesterday (restored)
+    # matched by exact source file name, so any of our recent direct files count: the current and the previous Kaggle
+    # version are compared with every direct file in the cache (restored snapshot = our last direct downloads)
     meta = kaggle_meta()
-    version = meta.get("currentVersionNumber") - 1
-    yday = (datetime.strptime(day, "%Y%m%d") - timedelta(days=1)).strftime("%Y%m%d")
-    res = [KC.check(c, version, yday, cache, tmp) for c in CROSS_CHAINS]
+    cur = meta.get("currentVersionNumber")
+    res = [KC.check(c, v, "*", cache, tmp) for v in (cur, cur - 1) for c in CROSS_CHAINS]
+    version = cur
     pairs, matches = sum(r["pairs"] for r in res), sum(r["matches"] for r in res)
     return (matches / pairs if pairs else 0.0), pairs, {"version": version, "chains": [{k: r.get(k) for k in
             ("chain", "same_files", "pairs", "rate", "error", "examples")} for r in res]}
