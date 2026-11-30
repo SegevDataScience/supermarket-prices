@@ -1,0 +1,36 @@
+# One-off check of the ACTIONS_DATA_TOKEN secret: write / read / delete a test file in the private data repo and
+# open + close a test issue there. Runs when this file changes, or by hand.
+name: Verify data token
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/verify-data-token.yml"]
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ secrets.ACTIONS_DATA_TOKEN }}
+      REPO: SegevDataScience/supermarket-prices-data
+    steps:
+      - name: secret present
+        run: test -n "$GH_TOKEN" && echo "secret is set"
+      - name: write a test file
+        run: |
+          body=$(printf '{"test": "%s"}' "$GITHUB_RUN_ID" | base64 -w0)
+          gh api -X PUT "repos/$REPO/contents/verify/token-test.json" -f message="token test $GITHUB_RUN_ID" -f content="$body" --jq .content.sha > sha.txt
+          echo "written, sha $(cat sha.txt)"
+      - name: read it back
+        run: |
+          got=$(gh api "repos/$REPO/contents/verify/token-test.json" --jq .content | base64 -d)
+          echo "read: $got"; echo "$got" | grep -q "$GITHUB_RUN_ID"
+      - name: delete it
+        run: gh api -X DELETE "repos/$REPO/contents/verify/token-test.json" -f message="token test done" -f sha="$(cat sha.txt)" --jq .commit.sha
+      - name: open and close a test issue
+        run: |
+          n=$(gh api -X POST "repos/$REPO/issues" -f title="Token test $GITHUB_RUN_ID" -f body="Automatic check of ACTIONS_DATA_TOKEN; closed right away." --jq .number)
+          echo "opened #$n"
+          gh api -X PATCH "repos/$REPO/issues/$n" -f state=closed -f state_reason=completed --jq .state
