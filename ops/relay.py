@@ -1,0 +1,109 @@
+"""PC relay for the chains GitHub Actions can't reach (Israel-only portals): download + validate, upload, forget.
+
+    python ops/relay.py [--chains carrefour,victory,mahsaniashuk,hazihinam] [--store-dir DIR] [--keep]
+
+Run daily by the Windows task "SupermarketRelay" (06:30, and at logon to catch up). Everything happens in a temporary
+folder that is deleted at the end; nothing stays on the PC. Uses the PC's existing GitHub login (Git Credential
+Manager, in memory only). Uploads to the private data repo:
+  release "relay-YYYY-MM-DD"   relay-YYYYMMDD.tar.gz: the validated per-branch files (.tsv/.date/.src/.audit) and the
+                               chains' store lists - same validation as a direct download (fresh_prices.py: StoreId /
+                               ChainId, the Carrefour branch-ID table, row funnel, duplicates, file-level checks)
+  control/relay-heartbeat.json {at, ok, chains: {chain: {expected, ok, failed, newest}}}
+Mahsanei HaShuk / Victory use laibcatalog.co.il's web API (their current source); a chain with no files today is
+reported as such ("no files published"), and is included again automatically as soon as it publishes.
+Portable: needs only Python + the repo + a GitHub login, so it can move to another always-on device.
+"""
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from collections import Counter
+from datetime import datetime
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "ops"))
+import pipeline as P  # noqa: E402
+
+CHAINS = ["carrefour", "victory", "mahsaniashuk", "hazihinam"]
+OK_LINE = re.compile(r"^ok\s+([A-Za-z_]+):(\d+)\s", re.M)
+FAIL_LINE = re.compile(r"^FAIL\s+([A-Za-z_]+):(\d+)\s+(.*)$", re.M)
+
+
+def gcm_token():
+    out = subprocess.run(["git", "credential", "fill"], input="protocol=https\nhost=github.com\n\n", text=True,
+                         capture_output=True, check=True).stdout
+    tok = dict(line.split("=", 1) for line in out.splitlines() if "=" in line).get("password", "")
+    if not tok:
+        sys.exit("no GitHub credential from git")
+    return tok
+
+
+def store_ids(chain, cache, env):
+    """Today's branch ids of a chain (its Stores file), written to the temp cache like the build does."""
+    if chain == "carrefour":
+        code = ("import sys, json; sys.path.insert(0, r'%s'); import chains as V; "
+                "print(json.dumps([s['store_id'] for s in V.cached_json('stores-carrefour', V.carrefour_stores)]))"
+                % (ROOT / "vendor" / "il-supermarket-compare" / "skills" / "il-supermarket-compare" / "scripts"))
+        out = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, timeout=600)
+        return json.loads(out.stdout.strip().splitlines()[-1]) if out.returncode == 0 and out.stdout.strip() else []
+    subprocess.run([sys.executable, str(ROOT / "ext" / "extra_chains.py"), "stores", "--chains", chain], env=env,
+                   capture_output=True, timeout=600)
+    lists = sorted(Path(cache).glob(f"stores-{chain}-*.json"))
+    return [str(s["store_id"]) for s in json.loads(lists[-1].read_text(encoding="utf-8"))] if lists else []
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--chains", default=",".join(CHAINS))
+    ap.add_argument("--store-dir", help="a local folder instead of the private repo (tests)")
+    ap.add_argument("--keep", action="store_true", help="keep the temp folder (debugging only)")
+    a = ap.parse_args()
+    day = datetime.now().strftime("%Y%m%d")
+    tmp = Path(tempfile.mkdtemp(prefix="relay-"))
+    cache, work = tmp / "cache", tmp / "work"
+    cache.mkdir()
+    work.mkdir()
+    car = ROOT / ".il-supermarket-work" / "carrefour_ids.json"  # the reviewed table (also on the control branch)
+    if car.exists():
+        shutil.copyfile(car, work / "carrefour_ids.json")
+    env = {**os.environ, "IL_SUPERMARKETS_CACHE": str(cache), "IL_SUPERMARKET_WORK_DIR": str(work),
+           "PYTHONIOENCODING": "utf-8", "IL_SUPERMARKET_PLUGIN_DIR": str(ROOT / "vendor" / "il-supermarket-compare")}
+    report = {}
+    try:
+        store = P.LocalStore(a.store_dir) if a.store_dir else P.GitHubStore(
+            os.environ.get("DATA_REPO", "SegevDataScience/supermarket-prices-data"), gcm_token())
+        for chain in a.chains.split(","):
+            ids = store_ids(chain, cache, env)
+            ok, failed = set(), Counter()
+            for i in range(0, len(ids), 40):
+                out = subprocess.run([sys.executable, "-B", str(ROOT / "fresh_prices.py"), *[f"{chain}:{s}" for s in ids[i:i + 40]]],
+                                     env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=3600).stdout
+                ok |= {sid for _, sid in OK_LINE.findall(out)}
+                failed.update(re.sub(r"\d+", "N", why)[:80] for _, _, why in FAIL_LINE.findall(out))
+            dates = [p.read_text(encoding="utf-8").strip() for p in cache.glob(f"{chain}-*-{day}.date")]
+            report[chain] = {"expected": len(ids), "ok": len(ok), "failed": dict(failed), "newest": max(dates, default=None),
+                             "status": "ok" if ok else ("no files published" if ids else "no store list")}
+            print(chain, report[chain], flush=True)
+        bundle = tmp / f"relay-{day}.tar.gz"
+        P.tar_dir(cache, bundle)
+        tag = f"relay-{day[:4]}-{day[4:6]}-{day[6:]}"
+        store.put_asset(tag, bundle.name, bundle)  # the privacy check runs inside put_asset
+        cur, sha = store.get_control("relay-heartbeat.json")
+        store.put_control("relay-heartbeat.json", {"at": datetime.now().astimezone().isoformat(timespec="seconds"),
+                                                   "ok": any(r["ok"] for r in report.values()), "day": day,
+                                                   "chains": report, "release": tag}, sha)
+        print(f"relay done: {tag}, {bundle.stat().st_size / 1e6:.1f} MB")
+    finally:
+        if a.keep:
+            print("kept", tmp)
+        else:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    main()
