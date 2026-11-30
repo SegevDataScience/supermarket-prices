@@ -58,6 +58,55 @@ def store_ids(chain, cache, env):
     return [str(s["store_id"]) for s in json.loads(lists[-1].read_text(encoding="utf-8"))] if lists else []
 
 
+def pc_cutover(store, report, tmp):
+    """After the automatic cutover (control/flags.json cutover=done), once: disable the old PC full-build task, and -
+    pre-approved by the owner, only if the history backfill is confirmed in the private repo AND a restore test from
+    it passes - delete the price/history data on this PC (the price cache + price data in the project folder; code,
+    config, lists.json and history.json are kept). Logs every deleted path + size to control/cleanup-log.json."""
+    flags, fsha = store.get_control("flags.json")
+    if not flags or flags.get("cutover") != "done" or flags.get("pc_cleanup") == "done":
+        return
+    log = {"at": datetime.now().astimezone().isoformat(timespec="seconds")}
+    r = subprocess.run(["schtasks", "/change", "/tn", "SupermarketFamilyPage", "/disable"], capture_output=True, text=True)
+    log["old_task_disabled"] = r.returncode == 0 or "cannot find" in (r.stderr or "").lower()
+    import check_no_local_data as C
+    log["before"] = [{"path": p, "bytes": b} for p, b in C.find()]
+    # conditions: backfill confirmed (19.11 onwards) + a restore test from the private repo passes
+    hist = store.list_assets("history-2026-11")
+    backfill_ok = "full-20261119.parquet" in hist and "full-20261124.parquet" in hist and "delta-20261129.parquet" in hist
+    restore_ok = False
+    try:
+        out = subprocess.run([sys.executable, "-I", str(ROOT / "ops" / "restore_history.py"), "--date", "20261129", "--out",
+                              str(tmp / "restore-test")], capture_output=True, text=True, timeout=3600,
+                             env={**os.environ, "DATA_TOKEN": store.token})
+        restore_ok = out.returncode == 0 and re.search(r"restored 20261129: (\d+) branches, (\d+) rows", out.stdout) is not None             and int(re.search(r"(\d+) branches", out.stdout).group(1)) > 1000
+        log["restore_test"] = out.stdout.strip().splitlines()[-1:] if out.stdout else out.stderr[-300:]
+    except Exception as e:  # noqa: BLE001
+        log["restore_test"] = f"failed: {e}"
+    log.update(backfill_confirmed=backfill_ok, restore_passed=restore_ok)
+    if backfill_ok and restore_ok:
+        deleted = []
+        for p, b in C.find():
+            path = Path(p)
+            if path.name in C.KEEP or str(path).startswith(str(tmp)):
+                continue
+            shutil.rmtree(path, ignore_errors=True) if path.is_dir() else path.unlink(missing_ok=True)
+            deleted.append({"path": p, "bytes": b})
+        log["deleted"] = deleted
+        log["after"] = [{"path": p, "bytes": b} for p, b in C.find() if not p.startswith(str(tmp))]
+        flags["pc_cleanup"] = "done"
+    else:
+        log["deleted"] = []
+        log["note"] = "conditions not met - nothing deleted; will retry on the next relay run"
+    cur, sha = store.get_control("cleanup-log.json")
+    store.put_control("cleanup-log.json", log, sha)
+    flags["old_task_disabled"] = log["old_task_disabled"]
+    store.put_control("flags.json", flags, fsha)
+    report["_pc_cutover"] = {k: log[k] for k in ("old_task_disabled", "backfill_confirmed", "restore_passed")} | {"deleted": len(log["deleted"])}
+    hb, hsha = store.get_control("relay-heartbeat.json")  # the result in the heartbeat ("Daily status" shows it)
+    store.put_control("relay-heartbeat.json", {**(hb or {}), "pc_cutover": report["_pc_cutover"]}, hsha)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--chains", default=",".join(CHAINS))
@@ -77,15 +126,15 @@ def main():
     cache, work = tmp / "cache", tmp / "work"
     cache.mkdir()
     work.mkdir()
-    car = ROOT / ".il-supermarket-work" / "carrefour_ids.json"  # the reviewed table (also on the control branch)
-    if car.exists():
-        shutil.copyfile(car, work / "carrefour_ids.json")
     env = {**os.environ, "IL_SUPERMARKETS_CACHE": str(cache), "IL_SUPERMARKET_WORK_DIR": str(work),
            "PYTHONIOENCODING": "utf-8", "IL_SUPERMARKET_PLUGIN_DIR": str(ROOT / "vendor" / "il-supermarket-compare")}
     report = {}
     try:
         store = P.LocalStore(a.store_dir) if a.store_dir else P.GitHubStore(
             os.environ.get("DATA_REPO", "SegevDataScience/supermarket-prices-data"), gcm_token())
+        car, _ = store.get_control("carrefour_ids.json")  # the reviewed Carrefour branch-ID table (control branch)
+        if car:
+            (work / "carrefour_ids.json").write_text(json.dumps(car, ensure_ascii=False), encoding="utf-8")
         for chain in a.chains.split(","):
             ids = store_ids(chain, cache, env)
             ok, failed = set(), Counter()
@@ -119,6 +168,8 @@ def main():
         store.put_control("relay-heartbeat.json", {"at": datetime.now().astimezone().isoformat(timespec="seconds"),
                                                    "ok": any(r["ok"] for r in report.values()), "day": day,
                                                    "chains": report, "release": tag}, sha)
+        if not a.store_dir:
+            pc_cutover(store, report, tmp)
         print(f"relay done: {tag}, {sn['branches']} branches, {sn['rows']} rows, {size / 1e6:.2f} MB")
     finally:
         if a.keep:
