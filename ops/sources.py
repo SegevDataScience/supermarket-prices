@@ -92,7 +92,10 @@ def import_chain(chain, csv_path, cache, day, table, names):
         fname, fday, inner, chainid = meta[sid]
         why, mapped = None, ""
         if inner.isdigit() and int(inner) != int(sid):
-            ok, note, _ = I.carrefour_resolve(table, sid, inner, names.get(sid, ""), day) if chain == "carrefour" else (False, "store id differs", None)
+            ok, note, new = I.carrefour_resolve(table, sid, inner, names.get(sid, ""), day) if chain == "carrefour" else (False, "store id differs", None)
+            if ok and new:  # a mapping never seen before: into the table as "new" -> saved + review issue (never silent)
+                table.setdefault("mappings", {})[sid] = new
+                counts.setdefault("new_mappings", []).append(f"{sid} -> {new['inner']}: {new['evidence']}")
             why = None if ok else note
             mapped = f" ({note})" if ok else ""
         if why is None and len(set(line.split("\t", 1)[0] for line in lines)) < len(lines) * 0.5:
@@ -153,6 +156,8 @@ def merge(cache, work, day, store, log, issues):
                     fetch(path, Path(tmp) / "k.csv")
                     c = import_chain(chain, Path(tmp) / "k.csv", cache, day, table, names if chain == "carrefour" else {})
                     rep["kaggle"][chain] = c
+                    if c.get("new_mappings"):
+                        (Path(work) / "carrefour_ids.json").write_text(json.dumps(table, ensure_ascii=False, indent=1, sort_keys=True), encoding="utf-8")
                     log(f"kaggle {chain}: {c['files']} files, {c['accepted']} accepted, rejected: {c['rejected'] or 'none'}")
                     if c["accepted"]:
                         have.add(chain)
