@@ -34,3 +34,19 @@ The Stores file shows that code in the branch's name: `... (1090)`.
     compared by content (item code + price rows). If they are 98% or more the same, the old-code file is a copy
     and is rejected; if they are clearly different, both are kept.
 - Issues: "Carrefour: new branch-ID mappings to review", "Carrefour: copied or doubled price files".
+
+## Privacy check (cannot be skipped)
+
+Every upload to the private data repo and every site bundle goes through `ops/privacy_check.guard()`, called inside
+the upload function itself (`put_asset` of both storage back-ends in `ops/pipeline.py`) - there is no flag and no
+other upload path. A site bundle gets the full check (personal files such as saved lists / search history / the
+family config, logs, git folders, tokens or private keys); any other file is scanned for secrets. On a hit the upload
+is refused and nothing is sent. The Pages deploy workflow runs the same check before deploying.
+Test: `tests/test_ops.py` `UploadGuard` (a planted token / personal file aborts the upload).
+
+## Tokens (names only)
+
+- `ACTIONS_DATA_TOKEN` - Actions secret in the public repo; fine-grained, supermarket-prices-data only; Contents R/W,
+  Issues R/W, Metadata R. No expiry (owner's decision, minimal scope). Rotation: create a new token with the same
+  scope, replace the secret (Settings -> Secrets and variables -> Actions), run "Verify data token", revoke the old one.
+- The relay VM's token - only in the VM's env file (see the relay section, when it exists).

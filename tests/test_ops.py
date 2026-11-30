@@ -84,6 +84,31 @@ class Privacy(unittest.TestCase):
             self.assertEqual(privacy_check.scan(d), [])
 
 
+class UploadGuard(unittest.TestCase):
+    def test_planted_secret_aborts_the_upload(self):
+        import tarfile
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            site = d / "site"
+            (site / "d").mkdir(parents=True)
+            (site / "index.html").write_text("<html></html>", encoding="utf-8")
+            (site / "d" / "x.json").write_text('{"k": "github_pat_' + "A" * 50 + '"}', encoding="utf-8")
+            with tarfile.open(d / "site.tar.gz", "w:gz") as t:
+                t.add(site, arcname=".")
+            s = P.LocalStore(d / "store")
+            with self.assertRaises(privacy_check.PrivacyError):
+                s.put_asset("state", "site.tar.gz", d / "site.tar.gz")
+            self.assertEqual(s.list_assets("state"), [])  # nothing uploaded
+            (d / "run.log").write_text("token ghp_" + "b" * 36, encoding="utf-8")
+            with self.assertRaises(privacy_check.PrivacyError):
+                s.put_asset("logs", "run.log", d / "run.log")
+            (d / "lists.json").write_text("[]", encoding="utf-8")
+            with tarfile.open(d / "site2.tar.gz", "w:gz") as t:
+                t.add(d / "lists.json", arcname="lists.json")
+            with self.assertRaises(privacy_check.PrivacyError):
+                s.put_asset("state", "site2.tar.gz", d / "site2.tar.gz")
+
+
 class History(unittest.TestCase):
     def test_snapshot_delta_apply_restore(self):
         with tempfile.TemporaryDirectory() as d:

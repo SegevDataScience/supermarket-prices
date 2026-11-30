@@ -61,6 +61,7 @@ class LocalStore:
         return True
 
     def put_asset(self, tag, name, src):
+        privacy_check.guard(src)  # inseparable: no upload without the privacy check
         d = self.root / "releases" / tag
         d.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(src, d / (name + ".part"))
@@ -142,6 +143,7 @@ class GitHubStore:
         return True
 
     def put_asset(self, tag, name, src):
+        privacy_check.guard(src)  # inseparable: no upload without the privacy check
         rel = self._release(tag, create=True)
         for a in rel.get("assets", []):
             if a["name"] in (name, name + ".new"):
