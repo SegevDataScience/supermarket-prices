@@ -21,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gh_issue  # noqa: E402
 from pipeline import GitHubStore  # noqa: E402
 
-VM_DOWN_H, FALLBACK_GAP_H, NO_PUBLISH_H = 24, 20, 96
+VM_DOWN_H, FALLBACK_GAP_H, NO_PUBLISH_H, RELAY_STALE_H = 24, 20, 96, 48
 
 
 def age_h(ts, now):
@@ -55,6 +55,14 @@ def main():
     issue("VM down", vm_down, f"The VM's last successful run was {fmt(vm_age)}. GitHub Actions runs the daily pipeline "
           "for the chains reachable from abroad; the 4 Israel-only chains keep their last good data (dates shown on the "
           "site, the stale rules apply)." if vm_down else "The VM is running again and has taken over.")
+    # the PC relay (Israel-only chains): its heartbeat older than 48 h -> those chains run on last good data
+    rhb, _ = store.get_control("relay-heartbeat.json")
+    r_age = age_h((rhb or {}).get("at"), now) if (rhb or {}).get("ok") else 1e9
+    if rhb is not None:
+        issue("Relay data stale (PC off)", r_age > RELAY_STALE_H,
+              f"The PC relay's last successful run was {fmt(r_age)}. Carrefour, Victory, Mahsanei HaShuk and Hazi Hinam "
+              "use the Kaggle mirror (if its gate passes) or their last good data (<= 7 days, then excluded with a notice). "
+              "Turn the PC on / log in; the relay catches up by itself." if r_age > RELAY_STALE_H else "The relay is running again.")
     issue("No publish for more than 4 days", stale, f"The last successful run was {fmt(ok_age)}." if stale else "Publishing again.")
     if now.weekday() == 0 and 6 <= now.hour < 9:
         week = now.strftime("%G-W%V")

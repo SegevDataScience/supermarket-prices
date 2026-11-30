@@ -78,6 +78,11 @@ def import_chain(chain, csv_path, cache, day, table, names):
             if not m or m.group(2) not in (day, yday):
                 continue
             sid = str(int(m.group(1)))
+            # a branch re-issues files during the day: only its newest file counts (newest wins, as for direct downloads)
+            if sid in meta and meta[sid][0] != fname:
+                if fname < meta[sid][0]:
+                    continue
+                per[sid] = []
             per.setdefault(sid, []).append("\t".join((row.get(c) or "").replace("\t", " ").strip() for c in COLS))
             meta[sid] = (fname, m.group(2), inner, chainid)
     counts = {"files": len(per), "accepted": 0, "rejected": {}}
