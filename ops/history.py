@@ -57,6 +57,15 @@ def agorot(s):
     return int(whole or 0) * 100 + int((frac + "00")[:2])
 
 
+def norm(s):
+    """One spelling per description, whatever the source (direct parse / Kaggle CSV): trimmed, single spaces, numbers
+    without trailing zeros ("1.00" = "1") - so switching a chain's source alone creates no delta rows."""
+    s = " ".join((s or "").split())
+    if re.fullmatch(r"\d+(\.\d+)?", s):
+        s = s.rstrip("0").rstrip(".") if "." in s else s
+    return s
+
+
 def money(a):
     return "" if a is None else f"{a // 100}.{a % 100:02d}"
 
@@ -136,7 +145,7 @@ def snapshot(cache, refs, day, path, registry=None):
             cols["dup"].append(d)
             cols["price"].append(price)
             cols["uprice"].append(agorot(p[6]))
-            cols["var"].append(reg.id((p[1], p[3], p[4], p[5], p[7])))
+            cols["var"].append(reg.id(tuple(norm(x) for x in (p[1], p[3], p[4], p[5], p[7]))))
             n += 1
         if n:
             branches[ref] = {"day": I.file_day(tsv, fday), "file": fname.strip(), "check": check.strip(), "rows": n}

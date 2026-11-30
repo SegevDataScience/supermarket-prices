@@ -69,7 +69,7 @@ def fetch(path, dest):
 def import_chain(chain, csv_path, cache, day, table, names):
     """Kaggle rows -> per-branch TSV/.date/.src (source=kaggle) for files of today/yesterday. Returns counts."""
     yday = (datetime.strptime(day, "%Y%m%d") - timedelta(days=1)).strftime("%Y%m%d")
-    per, meta, fname, inner, chainid = {}, {}, "", "", ""
+    per, meta, fname, inner, chainid, dropped = {}, {}, "", "", "", {}
     with open(csv_path, encoding="utf-8", newline="") as fh:
         for row in csv.DictReader(fh):
             if (row.get("file_name") or "").strip():  # given on a file's first row only
@@ -79,7 +79,8 @@ def import_chain(chain, csv_path, cache, day, table, names):
                 continue
             sid = str(int(m.group(1)))
             if not re.fullmatch(r"\d+(\.\d+)?", (row.get("itemprice") or "").strip()):
-                continue  # no usable price on this row (validation: the row is dropped, as in a direct download)
+                dropped["kaggle_non_numeric_price"] = dropped.get("kaggle_non_numeric_price", 0) + 1  # row funnel: counted
+                continue
             # a branch re-issues files during the day: only its newest file counts (newest wins, as for direct downloads)
             if sid in meta and meta[sid][0] != fname:
                 if fname < meta[sid][0]:
@@ -87,7 +88,7 @@ def import_chain(chain, csv_path, cache, day, table, names):
                 per[sid] = []
             per.setdefault(sid, []).append("\t".join((row.get(c) or "").replace("\t", " ").strip() for c in COLS))
             meta[sid] = (fname, m.group(2), inner, chainid)
-    counts = {"files": len(per), "accepted": 0, "rejected": {}}
+    counts = {"files": len(per), "accepted": 0, "rejected": {}, "dropped_rows": dropped}
     for sid, lines in per.items():
         fname, fday, inner, chainid = meta[sid]
         why, mapped = None, ""
@@ -158,7 +159,7 @@ def merge(cache, work, day, store, log, issues):
                     rep["kaggle"][chain] = c
                     if c.get("new_mappings"):
                         (Path(work) / "carrefour_ids.json").write_text(json.dumps(table, ensure_ascii=False, indent=1, sort_keys=True), encoding="utf-8")
-                    log(f"kaggle {chain}: {c['files']} files, {c['accepted']} accepted, rejected: {c['rejected'] or 'none'}")
+                    log(f"kaggle {chain}: {c['files']} files, {c['accepted']} accepted, rejected: {c['rejected'] or 'none'}, dropped rows: {c['dropped_rows'] or 'none'}")
                     if c["accepted"]:
                         have.add(chain)
                         rep["used"][chain] = "kaggle"
