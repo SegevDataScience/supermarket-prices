@@ -63,7 +63,7 @@ def ours(cache, chain, day):
             p = line.rstrip("\r").split("\t")
             if len(p) > 2 and agorot(p[2]) is not None:
                 prices.setdefault(p[0].strip(), agorot(p[2]))
-        out[fname] = (src.stem.split("-")[1], prices)
+        out[fname] = (src.stem.split("-")[1], prices, str(tsv))
     return out
 
 
@@ -77,7 +77,8 @@ def check(chain_key, version, day, cache, tmp):
     except Exception as e:  # noqa: BLE001 - a missing file in that version: reported, not fatal
         return {"chain": chain, "day": day, "version": version, "error": str(e)[:200], "pairs": 0, "matches": 0}
     pairs = matches = 0
-    bad, files_seen = [], set()
+    bad, files_seen, sample = [], set(), []
+    rnd = __import__("random").Random(day)
     with open(dest, encoding="utf-8", newline="") as fh:
         r = csv.DictReader(fh)
         fname = ""
@@ -89,17 +90,27 @@ def check(chain_key, version, day, cache, tmp):
             if not m:
                 continue
             files_seen.add(fname)
-            sid, prices = m
+            sid, prices = m[0], m[1]
             code, kp = (row.get("itemcode") or "").strip(), agorot(row.get("itemprice"))
             if code in prices and kp is not None:
                 pairs += 1
                 if prices[code] == kp:
                     matches += 1
+                # 5 random pairs (reservoir sample), with where each side was read from
+                if len(sample) < 5 or rnd.random() < 5 / pairs:
+                    rec = {"item": code, "store": sid, "kaggle_file": row.get("file_name") or fname, "kaggle_price": kp / 100,
+                           "kaggle_read_from": f"Kaggle CSV {path} (dataset version {version})",
+                           "our_file": fname, "our_price": prices[code] / 100, "our_read_from": m[2]}
+                    if len(sample) < 5:
+                        sample.append(rec)
+                    else:
+                        sample[rnd.randrange(5)] = rec
                 elif len(bad) < 5:
                     bad.append({"store": sid, "item": code, "ours": prices[code] / 100, "kaggle": kp / 100})
     dest.unlink()
     return {"chain": chain, "day": day, "version": version, "same_files": len(files_seen), "our_files": len(mine),
-            "pairs": pairs, "matches": matches, "rate": round(matches / pairs, 5) if pairs else None, "examples": bad}
+            "pairs": pairs, "matches": matches, "rate": round(matches / pairs, 5) if pairs else None, "examples": bad,
+            "sample": sample}
 
 
 def main():
