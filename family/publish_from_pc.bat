@@ -23,6 +23,12 @@ if errorlevel 1 (
   echo [%date% %time%] page build failed >> "%LOG%"
   exit /b 1
 )
+rem never overwrite a newer deploy from GitHub Actions (the primary publisher): skip if the live data date >= ours
+python -B -c "import json,sys,urllib.request; live=json.load(urllib.request.urlopen('https://segevdatascience.github.io/supermarket-prices/stamp.json',timeout=30)); own=json.load(open('site/stamp.json',encoding='utf-8')); sys.exit(3 if live.get('source','pc')!='pc' and live.get('date','')>=own.get('date','') else 0)" >> "%LOG%" 2>&1
+if %errorlevel%==3 (
+  echo [%date% %time%] skipped: the live site is from GitHub Actions and is as new or newer >> "%LOG%"
+  exit /b 0
+)
 for /f "delims=" %%u in ('git remote get-url origin') do set "ORIGIN=%%u"
 pushd site
 if exist ".git" rmdir /s /q ".git"
