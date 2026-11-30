@@ -16,7 +16,10 @@ Do this **only after the VM has completed 2 successful scheduled runs in a row**
    `Get-ScheduledTask | Where-Object { $_.Actions.Execute -match 'python|\.bat' }` lists any other schedule to check.
 2. **Remove the old publish path.** Delete the public `pages` branch and remove the push trigger and the
    "pages branch" step from `.github/workflows/family-page.yml` (acceptance item L3).
-3. **Check the PC.** Run `ops/check_no_local_data.py`; then ask the owner before cleaning the local price cache
+3. **Relay-bundle cleanup built and tested** (before the cutover): relay-YYYY-MM-DD releases older than 3 days are
+   deleted only after their data is confirmed in the history backup (full/delta); each deletion is logged in
+   health.json; an unconsumed bundle is never deleted.
+4. **Check the PC.** Run `ops/check_no_local_data.py`; then ask the owner before cleaning the local price cache
    (show the list of folders/files and the total size first; acceptance item L1).
 
 ## Carrefour branch-ID table
@@ -50,3 +53,38 @@ Test: `tests/test_ops.py` `UploadGuard` (a planted token / personal file aborts 
   Issues R/W, Metadata R. No expiry (owner's decision, minimal scope). Rotation: create a new token with the same
   scope, replace the secret (Settings -> Secrets and variables -> Actions), run "Verify data token", revoke the old one.
 - The relay VM's token - only in the VM's env file (see the relay section, when it exists).
+
+## PC relay (Carrefour, Victory, Mahsanei HaShuk, Hazi Hinam)
+
+`ops/relay.py`, run by the Windows task `SupermarketRelay` (definition: `ops/relay_task.xml`): daily 06:30 and 2 min
+after logon (exits at once if today's relay already succeeded), as the logged-in user with standard rights, hidden,
+network required, allowed on battery, stopped after 1 hour, never wakes the PC. Works in a temp folder deleted after
+each run; uses the PC's GitHub login (Git Credential Manager, in memory). Uploads release `relay-YYYY-MM-DD`
+(Parquet + zstd, ~7 MB/day) and `control/relay-heartbeat.json` to the private data repo. Runs only while the user is
+logged in (no stored Windows password - owner's decision). Portable: Python + the repo + a GitHub login.
+
+## Sources of the Israel-only chains (Carrefour, Victory, Mahsanei HaShuk, Hazi Hinam)
+
+Order each day (`ops/sources.py`, run by the pipeline before the build):
+1. **Kaggle mirror** `erlichsefi/israeli-supermarkets-2024` (public download, no account; CC BY-NC-SA 3.0 IGO) for
+   Carrefour (incl. its Yeinot Bitan branches), Victory and Hazi Hinam - only when the **gate** passes:
+   dataset version <= 24 h old, each branch's file from today or yesterday, and the cross-check of the mirror against
+   our own direct downloads (same source files; yesterday's version, since today's downloads run later) matches
+   >= 99.5% on >= 500 item x branch pairs. Below that: not used that day + issue "Kaggle mirror mismatch".
+   HTTP 401/403/429: issue "Kaggle download blocked" (then create a free Kaggle account + token).
+   Kaggle data is untrusted input: CSV only, our validation, never executed.
+2. **PC relay** (newest `relay-YYYY-MM-DD` release, <= 7 days) for every chain Kaggle did not supply - always
+   Mahsanei HaShuk (its current source, laibcatalog.co.il, is blocked from abroad and empty on Kaggle).
+3. **Last good data** (<= 7 days), then the chain drops out and the page says
+   "אין נתונים עדכניים – הרשת לא מפרסמת כרגע" (health.json `not_publishing`); it returns as soon as it publishes.
+`health.json` `sources` records the gate, the match rate and which source each chain used.
+
+### Source tags and the one switch
+Every price file carries its source in its marker (`source=pc-relay`, `source=kaggle`; none = direct) and each
+branch in the site data gets `src`. **To remove all Kaggle-derived data** (e.g. if the project becomes commercial):
+set the environment variable `IL_SOURCES_OFF=kaggle` for the pipeline (workflow env / VM env file) - the build then
+skips every Kaggle file; also remove the credit line (family/daily_page.py, "מקורות ורישיון" + footer).
+
+### Relay bundles
+Transport only: releases older than 3 days are deleted by the pipeline **only after** that day is in the history
+(`full-`/`delta-<day>` in `history-YYYY-MM`); every deletion is logged in health.json `relay_cleanup`.

@@ -7,7 +7,7 @@ a daily update changes only the files whose content changed):
   d/manifest.json                 the only file without a hash: date, totals, newest date per chain, and the hashed
                                   names of the region tiles, product shards and small files. No list of branches.
   d/t/<tile>.<hash>.json          branches in a 0.1 x 0.1 degree tile (~11 x 9 km): short arrays, each with the hash of
-                                  its price file. Delivery services: tile "dl"; branches with no location: the tile of
+                                  its price file and its source (direct / pc-relay / kaggle). Delivery services: tile "dl"; branches with no location: the tile of
                                   their town centre.
   d/c/<chain>.<hash>.json         a chain's base price list: [n, product id deltas (sorted)..., prices in agorot...]
                                   (the most common price of each product among the chain's branches)
@@ -168,7 +168,7 @@ def pack(src, dst):
         chains_newest[chain] = max(chains_newest.get(chain, ""), st.get("date", ""))
         tiles.setdefault(key, []).append([st["ref"], st["name"], KIND.get(kind, 0), st.get("addr", ""), st.get("la"),
                                           st.get("lo"), 1 if st.get("approx") else 0, st.get("date", ""),
-                                          1 if st.get("fallback") else 0, pname[2:-5]])
+                                          1 if st.get("fallback") else 0, pname[2:-5], st.get("src", "direct")])
         n_branches += kind != "delivery"
     tile_files = {k: put(f"t/{k}.{{h}}.json", v) for k, v in sorted(tiles.items())}
 

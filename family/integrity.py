@@ -78,6 +78,23 @@ def find_tsv(cache, chain, sid, day, max_age=FALLBACK_DAYS):
     return best
 
 
+# ---------------- where a branch's prices came from ----------------
+# Every price file carries its source in its .src marker: "direct" (our own download from the chain's portal),
+# "pc-relay" (the PC relay, ops/relay.py) or "kaggle" (the Kaggle mirror). The build tags each branch with it, and
+# IL_SOURCES_OFF (e.g. "kaggle") removes a source's data with one switch.
+SOURCES = ("direct", "pc-relay", "kaggle")
+
+
+def source_of(src_text):
+    t = (src_text or "").lower()
+    return "kaggle" if "source=kaggle" in t else "pc-relay" if "source=pc-relay" in t else "direct"
+
+
+def sources_off():
+    import os
+    return {s.strip() for s in os.environ.get("IL_SOURCES_OFF", "").split(",") if s.strip() in SOURCES}
+
+
 def file_day(tsv, default):
     side = tsv.with_suffix(".date")
     return side.read_text(encoding="utf-8").strip() if side.exists() else default

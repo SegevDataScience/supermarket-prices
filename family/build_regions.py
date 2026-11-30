@@ -268,6 +268,10 @@ def finish(entries, fresh_ok, failed, today, n_places, network):
             cr["missing"][short(why) if why else "no price file within 7 days"] += 1
             continue
         tsv, tday = found
+        source = I.source_of(tsv.with_suffix(".src").read_text(encoding="utf-8") if tsv.with_suffix(".src").exists() else "")
+        if source in I.sources_off():  # one switch removes a source's data (e.g. Kaggle if the project goes commercial)
+            cr["missing"][f"source {source} switched off"] += 1
+            continue
         fallback = tday != today
         rows, read_drops = I.read_tsv(tsv)
         data = []
@@ -286,7 +290,7 @@ def finish(entries, fresh_ok, failed, today, n_places, network):
         (OUT / "s" / f"{i}.json").write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
         price_rows.append(data)
         day = I.file_day(tsv, tday)
-        meta.append({**base, "date": f"{day[:4]}-{day[4:6]}-{day[6:8]}", **({"fallback": True} if fallback else {})})
+        meta.append({**base, "date": f"{day[:4]}-{day[4:6]}-{day[6:8]}", "src": source, **({"fallback": True} if fallback else {})})
         audit = app._read_json(tsv.with_suffix(".audit"), {}) or {}
         src = tsv.with_suffix(".src")
         processed[i] = src.read_text(encoding="utf-8").split("\t")[0].strip() if src.exists() else ""
@@ -412,6 +416,9 @@ def finish(entries, fresh_ok, failed, today, n_places, network):
                                         for pi, (lo, hi) in list(flagged.items())[:15]]},
               "controlled_prices": ctrl,
               "carrefour_ids": carrefour_ids,
+              # a chain with branches in its store list but no current prices (e.g. Mahsanei HaShuk when it stops
+              # publishing): left out automatically, named on the page; back as soon as it publishes again
+              "not_publishing": sorted(c for c, v in chains_out.items() if v["expected"] and not v["stores"]),
               "name_mismatches": {"count_all": mism_n, "generic_codes": mism_gen, "review": mism,
                                   "note": "packaged barcodes are unique - different wording is normal; generic produce codes are reused by chains"}, "canary": canary_res, "controls": ctl.items}
     text = json.dumps(health, ensure_ascii=False, indent=1)

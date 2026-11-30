@@ -71,6 +71,13 @@ class LocalStore:
         d = self.root / "releases" / tag
         return sorted(p.name for p in d.iterdir()) if d.exists() else []
 
+    def list_tags(self, prefix):
+        d = self.root / "releases"
+        return sorted(p.name for p in d.iterdir() if p.name.startswith(prefix)) if d.exists() else []
+
+    def delete_release(self, tag):
+        shutil.rmtree(self.root / "releases" / tag, ignore_errors=True)
+
     def get_control(self, name):
         p = self.root / "control" / name
         if not p.exists():
@@ -161,6 +168,22 @@ class GitHubStore:
 
     def list_assets(self, tag):
         return sorted(a["name"] for a in (self._release(tag) or {}).get("assets", []))
+
+    def list_tags(self, prefix):
+        tags = []
+        for page in range(1, 11):
+            code, b = self._req("GET", f"{self.API}/repos/{self.repo}/releases?per_page=100&page={page}")
+            rels = json.loads(b) if code == 200 else []
+            tags += [r["tag_name"] for r in rels if r["tag_name"].startswith(prefix)]
+            if len(rels) < 100:
+                break
+        return sorted(tags)
+
+    def delete_release(self, tag):
+        rel = self._release(tag)
+        if rel:
+            self._req("DELETE", f"{self.API}/repos/{self.repo}/releases/{rel['id']}")
+            self._req("DELETE", f"{self.API}/repos/{self.repo}/git/refs/tags/{tag}")
 
     def get_control(self, name):
         code, b = self._req("GET", f"{self.API}/repos/{self.repo}/contents/{name}?ref=control")
@@ -380,12 +403,21 @@ def steps(a, work, store, log, issues, problems):
         untar(dl / "site.tar.gz", site)
         log("live site restored")
 
+    # the Israel-only chains: Kaggle mirror (gated) -> PC relay -> last good (ops/sources.py)
+    src_report = None
+    if a.runner in ("actions", "vm") and not a.from_cache:
+        import sources
+        src_report = sources.merge(cache, wdir, datetime.now().strftime("%Y%m%d"), store, log, issues)
+
     # 3. build, 4. page
     log("== build")
     build = [sys.executable, "-B", "family/build_regions.py"] + (["--from-cache", a.from_cache] if a.from_cache else [])
     run(build, env, log, timeout=3 * 3600)
     run([sys.executable, "-B", "family/daily_page.py", "--publish"], env, log, timeout=1800)
     health = json.loads((site / "data" / "health.json").read_text(encoding="utf-8"))
+    if src_report is not None:  # which source each Israel-only chain came from today, the Kaggle gate
+        health["sources"] = src_report
+        (site / "data" / "health.json").write_text(json.dumps(health, ensure_ascii=False, indent=1), encoding="utf-8")
     data_date = health.get("data_date")
 
     # 5. privacy
@@ -423,6 +455,10 @@ def steps(a, work, store, log, issues, problems):
             log(f"{month}: {d.name} {st} {size(d)}")
         put(STATE_TAG, "snapshot.parquet", snap)
         store.put_asset(STATE_TAG, "registry.parquet", reg_out)
+        cleaned = relay_cleanup(store, day, log)
+        if cleaned:
+            health["relay_cleanup"] = cleaned
+            (site / "data" / "health.json").write_text(json.dumps(health, ensure_ascii=False, indent=1), encoding="utf-8")
         issues.set("Backup failed", False, "History upload OK again.")
     except Exception as e:  # noqa: BLE001 - the site still publishes; the issue says the backup is behind
         problems.append(f"backup: {e}")
@@ -464,6 +500,26 @@ def steps(a, work, store, log, issues, problems):
     log("state saved")
     health_issues(health, wdir, issues)
     return data_date
+
+
+def relay_cleanup(store, today, log, keep_days=3):
+    """Delete relay-YYYY-MM-DD releases older than keep_days, ONLY when the history already holds that day (its
+    full-/delta-<day> file exists in history-YYYY-MM) - an unconsumed bundle is never deleted. Returns the log."""
+    limit = (datetime.strptime(today, "%Y%m%d") - timedelta(days=keep_days)).strftime("%Y%m%d")
+    done, months = [], {}
+    for tag in store.list_tags("relay-"):
+        d = tag[6:].replace("-", "")
+        if len(d) != 8 or d >= limit:
+            continue
+        m = f"history-{d[:4]}-{d[4:6]}"
+        months.setdefault(m, store.list_assets(m))
+        if any(n in (f"full-{d}.parquet", f"delta-{d}.parquet") for n in months[m]):
+            store.delete_release(tag)
+            done.append({"release": tag, "deleted": now().isoformat(timespec="seconds"), "history": m})
+            log(f"relay cleanup: deleted {tag} (in {m})")
+        else:
+            log(f"relay cleanup: kept {tag} - not in the history yet")
+    return done
 
 
 def deploy(runner, log):
