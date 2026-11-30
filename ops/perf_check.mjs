@@ -151,7 +151,8 @@ try {
     "street box:", await js(`JSON.stringify({ v: document.getElementById("street").value, dis: document.getElementById("street").disabled, city: document.getElementById("city").value, items: document.querySelectorAll("#street-list .ac-item").length })`)); process.exitCode = 2; throw e;
 } finally {
   br.kill(); server.close();
-  try { fs.rmSync(profile, { recursive: true, force: true }); } catch {}
+  await new Promise((r) => { br.once("exit", r); setTimeout(r, 5000); });  // the profile is locked until the browser exits
+  for (let i = 0; i < 5; i++) { try { fs.rmSync(profile, { recursive: true, force: true }); break; } catch { await sleep(1000); } }
 }
 console.log(JSON.stringify(R, null, 1));
 if (OUT) fs.writeFileSync(OUT, JSON.stringify(R, null, 1));
