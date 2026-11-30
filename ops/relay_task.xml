@@ -1,8 +1,10 @@
-<?xml version="1.0" encoding="UTF-16"?>
+<?xml version="1.0" encoding="UTF-8"?>
 <!-- Windows task "SupermarketRelay": the PC relay for the Israel-only chains (ops/relay.py). Runs as the logged-in
      user (no admin, no SYSTEM), hidden, only this script. Daily 06:30 and at logon; at logon (and on a missed 06:30,
-     "start when available") it exits at once if today's relay already succeeded (--skip-if-done). Needs network;
-     allowed on battery; stopped after 1 hour; never wakes the PC. Logs only to its temp run folder + the heartbeat. -->
+     "start when available") it exits at once if today's relay already succeeded (the skip-if-done option). Needs network;
+     allowed on battery; stopped after 1 hour; never wakes the PC. Logs only to its temp run folder + the heartbeat.
+     Create: insert <UserId>YOUR_USER</UserId> into the Principal and the LogonTrigger (a logon trigger without a user
+     means "any user" and needs admin), save as UTF-16, then: schtasks /create /tn SupermarketRelay /xml FILE -->
 <Task version="1.4" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo><Description>Supermarket prices: daily relay for Carrefour, Victory, Mahsanei HaShuk, Hazi Hinam (ops/relay.py)</Description></RegistrationInfo>
   <Triggers>

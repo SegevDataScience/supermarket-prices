@@ -16,7 +16,10 @@ Do this **only after the VM has completed 2 successful scheduled runs in a row**
    `Get-ScheduledTask | Where-Object { $_.Actions.Execute -match 'python|\.bat' }` lists any other schedule to check.
 2. **Remove the old publish path.** Delete the public `pages` branch and remove the push trigger and the
    "pages branch" step from `.github/workflows/family-page.yml` (acceptance item L3).
-3. **Check the PC.** Run `ops/check_no_local_data.py`; then ask the owner before cleaning the local price cache
+3. **Relay-bundle cleanup built and tested** (before the cutover): relay-YYYY-MM-DD releases older than 3 days are
+   deleted only after their data is confirmed in the history backup (full/delta); each deletion is logged in
+   health.json; an unconsumed bundle is never deleted.
+4. **Check the PC.** Run `ops/check_no_local_data.py`; then ask the owner before cleaning the local price cache
    (show the list of folders/files and the total size first; acceptance item L1).
 
 ## Carrefour branch-ID table
@@ -50,3 +53,12 @@ Test: `tests/test_ops.py` `UploadGuard` (a planted token / personal file aborts 
   Issues R/W, Metadata R. No expiry (owner's decision, minimal scope). Rotation: create a new token with the same
   scope, replace the secret (Settings -> Secrets and variables -> Actions), run "Verify data token", revoke the old one.
 - The relay VM's token - only in the VM's env file (see the relay section, when it exists).
+
+## PC relay (Carrefour, Victory, Mahsanei HaShuk, Hazi Hinam)
+
+`ops/relay.py`, run by the Windows task `SupermarketRelay` (definition: `ops/relay_task.xml`): daily 06:30 and 2 min
+after logon (exits at once if today's relay already succeeded), as the logged-in user with standard rights, hidden,
+network required, allowed on battery, stopped after 1 hour, never wakes the PC. Works in a temp folder deleted after
+each run; uses the PC's GitHub login (Git Credential Manager, in memory). Uploads release `relay-YYYY-MM-DD`
+(Parquet + zstd, ~7 MB/day) and `control/relay-heartbeat.json` to the private data repo. Runs only while the user is
+logged in (no stored Windows password - owner's decision). Portable: Python + the repo + a GitHub login.
