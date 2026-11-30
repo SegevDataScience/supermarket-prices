@@ -36,6 +36,27 @@ def scan(folder):
     return bad
 
 
+class PrivacyError(RuntimeError):
+    pass
+
+
+def guard(path):
+    """Run before EVERY upload (pipeline stores call it inside put_asset - there is no way around it): a site bundle
+    (.tar.gz) gets the full check on its contents; any other file is scanned for secrets. Raises PrivacyError."""
+    import tarfile
+    import tempfile
+    path = Path(path)
+    if path.name.endswith((".tar.gz", ".tgz")):
+        with tempfile.TemporaryDirectory() as d, tarfile.open(path) as t:
+            t.extractall(d, filter="data")
+            bad = scan(d) if path.name.startswith("site") else [b for b in scan(d) if "secret" in b]
+    else:
+        m = SECRET_RE.search(path.read_bytes())
+        bad = [f"{path.name}: looks like a secret"] if m else []
+    if bad:
+        raise PrivacyError("upload refused by the privacy check: " + "; ".join(bad[:10]))
+
+
 if __name__ == "__main__":
     problems = scan(sys.argv[1] if len(sys.argv) > 1 else "site")
     for b in problems:
