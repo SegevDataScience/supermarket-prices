@@ -1,0 +1,27 @@
+# Source reachability from a GitHub runner (abroad): anonymous Kaggle download, and Victory's / Mahsanei HaShuk's
+# new portal (laibcatalog.co.il). Prints only HTTP status codes and sizes - never data. Runs when this file changes.
+name: Source test
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/source-test.yml"]
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Kaggle (no login)
+        run: |
+          for f in "hazihinam%2Fstore_file_hazi_hinam.csv" "victorynewsource%2Fstore_file_victory_new_source.csv" "yaynotbitanandcarrefour%2Fstore_file_yayno_bitan_and_carrefour.csv"; do
+            code=$(curl -sL -o /tmp/k -w '%{http_code}' --max-time 120 "https://www.kaggle.com/api/v1/datasets/download/erlichsefi/israeli-supermarkets-2024/$f")
+            echo "kaggle $f -> HTTP $code, $(wc -c < /tmp/k) bytes, header: $(head -c 40 /tmp/k | tr -c '[:print:]' ' ' | cut -c1-40)"
+          done
+      - name: laibcatalog.co.il (Victory / Mahsanei HaShuk new source)
+        run: |
+          for u in "https://laibcatalog.co.il/" "https://laibcatalog.co.il/victory/index.html" "https://laibcatalog.co.il/mshuk/index.html"; do
+            r=$(curl -s -o /dev/null -w '%{http_code} in %{time_total}s' --max-time 30 "$u" || echo "no answer (timeout/blocked)")
+            echo "$u -> $r"
+          done
