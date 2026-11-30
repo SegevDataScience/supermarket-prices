@@ -60,7 +60,9 @@ def main():
             H.save_registry(sn["registry"], tmp / "registry.parquet")
             reg = tmp / "registry.parquet"
             month = f"history-{day[:4]}-{day[4:6]}"
-            if prev is None or prev[1][:6] != day[:6]:
+            # a new full: the month's first day, or when coverage more than doubles (19-23.11 are the local app's
+            # searches, 24.11 the first nationwide build) - a restore uses the latest full on or before the day
+            if prev is None or prev[1][:6] != day[:6] or sn["branches"] > 2 * prev[2]:
                 name, path = f"full-{day}.parquet", snap
             else:
                 path = tmp / f"delta-{day}.parquet"
@@ -72,7 +74,7 @@ def main():
             if not a.dry_run:
                 store.put_asset(month, name, path)
                 store.put_asset(month, name.replace(".parquet", ".items.parquet"), H.items_path(path))
-            prev = (snap, day)
+            prev = (snap, day, sn["branches"])
         if a.dry_run:
             return
         # state
