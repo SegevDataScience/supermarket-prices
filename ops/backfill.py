@@ -1,8 +1,9 @@
 """First upload to the private data repo, from the PC's price cache (run once, on the PC).
 
-    python ops/backfill.py --token-file PATH [--store-dir DIR] [--site-bundle site.tar.gz] [--dry-run]
+    python ops/backfill.py --git-credential [--store-dir DIR] [--site-bundle site.tar.gz] [--dry-run]
 
-The token is read from a file (never printed, never on the command line). Uploads:
+Uses the PC's existing GitHub login (Git Credential Manager), in memory only - never written or printed. Run once;
+after it the PC never uploads again. Uploads:
   history-YYYY-MM releases   full-<first day>.parquet (+ .items) and delta-<day>.parquet (+ .items) for every day the
                              cache has price files, from 19.11 on; gaps (days with no files) are listed
   state release              snapshot(.items).parquet, registry.parquet, state.tar.gz (allow-listed state files),
@@ -16,6 +17,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 from datetime import datetime, timedelta
@@ -33,7 +35,7 @@ FIRST_DAY = "20261119"
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--token-file")
+    ap.add_argument("--git-credential", action="store_true", help="use the PC's Git Credential Manager login (in memory only)")
     ap.add_argument("--store-dir")
     ap.add_argument("--site-bundle")
     ap.add_argument("--site-asset", default="site.tar.gz")
@@ -42,7 +44,12 @@ def main():
     if a.store_dir:
         store = P.LocalStore(a.store_dir)
     else:
-        token = Path(a.token_file).read_text(encoding="utf-8").strip()
+        # the PC's existing GitHub login, asked from git's credential helper the way `git push` does: kept in memory only
+        out = subprocess.run(["git", "credential", "fill"], input="protocol=https\nhost=github.com\n\n", text=True,
+                             capture_output=True, check=True).stdout
+        token = dict(line.split("=", 1) for line in out.splitlines() if "=" in line).get("password", "")
+        if not token:
+            sys.exit("no GitHub credential from git")
         store = P.GitHubStore(os.environ.get("DATA_REPO", "SegevDataScience/supermarket-prices-data"), token)
     names = os.listdir(CACHE)
     days = sorted({m.group(1) for n in names if (m := re.match(r"[A-Za-z_]+-\d+-(\d{8})\.tsv$", n)) and m.group(1) >= FIRST_DAY})
