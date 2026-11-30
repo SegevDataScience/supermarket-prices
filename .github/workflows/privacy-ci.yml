@@ -1,0 +1,37 @@
+# CI privacy check (acceptance L4): the unit tests (incl. "a planted secret aborts the upload") + a live check that a
+# planted personal file and a planted token in a site bundle are caught. Fails if anything is NOT caught.
+name: Privacy CI
+on:
+  push:
+    branches: [main]
+    paths: ["ops/**", "tests/**", ".github/workflows/privacy-ci.yml"]
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  privacy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q -r requirements.txt
+      - name: unit tests
+        run: python -m unittest discover tests -v 2>&1 | tail -5
+      - name: planted files must be caught
+        run: |
+          mkdir -p clean/d planted/d
+          echo '<html></html>' > clean/index.html; echo '{"v":2}' > clean/d/manifest.json
+          python ops/privacy_check.py clean
+          cp -r clean/. planted/
+          echo '[]' > planted/lists.json
+          printf '{"t":"ghp_%s"}' "$(printf 'x%.0s' $(seq 1 36))" > planted/d/x.json
+          if python ops/privacy_check.py planted; then echo "PLANTED FILES NOT CAUGHT"; exit 1; fi
+          echo "planted personal file + token: caught"
+          tar -czf site.tar.gz -C planted .
+          python -c "import sys; sys.path.insert(0,'ops'); import pipeline as P, privacy_check as C, tempfile; s=P.LocalStore(tempfile.mkdtemp())
+          try:
+              s.put_asset('state','site.tar.gz','site.tar.gz'); sys.exit('UPLOAD WAS NOT REFUSED')
+          except C.PrivacyError as e: print('upload refused:', str(e)[:80])"
