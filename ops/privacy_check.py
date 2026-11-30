@@ -13,7 +13,8 @@ FORBIDDEN_NAMES = {"lists.json", "history.json", "config.json", "picks.json", "s
                    "credentials.json", "settings.local.json", "geocode_ui.json"}
 FORBIDDEN_NAME_RE = re.compile(r"(\.log|\.log\.gz|^queries\d*\.json|^job-.*|\.pem|\.key)$", re.I)
 SECRET_RE = re.compile(rb"(gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,}|-----BEGIN [A-Z ]*PRIVATE KEY-----"
-                       rb"|AIza[0-9A-Za-z_-]{35}|xox[abp]-[0-9A-Za-z-]{20,})")
+                       rb"|(?<![A-Za-z0-9+/])AIza[0-9A-Za-z_-]{35}(?![A-Za-z0-9+/=])|xox[abp]-[0-9A-Za-z-]{20,})")
+# (a key embedded in a longer base64 run - the branch files' bitmaps - is a chance match, not a secret)
 TEXT = {".json", ".html", ".js", ".txt", ".css", ".csv", ".md", ".xml", ".svg", ""}
 
 

@@ -33,6 +33,17 @@ WORK = ROOT / ".il-supermarket-work"
 FIRST_DAY = "20261119"
 
 
+def control(store):
+    """The small files on the control branch (kept if already there; the lock is reset to free)."""
+    for name, obj in (("carrefour_ids.json", json.loads((WORK / "carrefour_ids.json").read_text(encoding="utf-8"))),
+                      ("flags.json", {"vm_enabled": False, "note": "set true after the VM's first successful run"}),
+                      ("heartbeat.json", {"note": "no runner yet", "backfill": datetime.now().isoformat(timespec="seconds")}),
+                      ("lock.json", {"holder": None})):
+        cur, sha = store.get_control(name)
+        if cur is None or name == "lock.json":
+            store.put_control(name, obj, sha)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--git-credential", action="store_true", help="use the PC's Git Credential Manager login (in memory only)")
@@ -40,6 +51,7 @@ def main():
     ap.add_argument("--site-bundle")
     ap.add_argument("--site-asset", default="site.tar.gz")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--control-only", action="store_true", help="only the control branch files (a rerun)")
     a = ap.parse_args()
     if a.store_dir:
         store = P.LocalStore(a.store_dir)
@@ -59,6 +71,8 @@ def main():
     print(f"days with price files: {days}")
     print(f"gaps (no price files on the PC that day): {[d for d in every if d not in days]}")
     tmp = Path(tempfile.mkdtemp(prefix="backfill-"))
+    if a.control_only:
+        days = []
     try:
         prev, reg, report = None, None, []
         for day in days:
@@ -84,6 +98,9 @@ def main():
             prev = (snap, day, sn["branches"])
         if a.dry_run:
             return
+        if a.control_only:
+            control(store)
+            return
         # state
         store.put_asset(P.STATE_TAG, "snapshot.parquet", prev[0])
         store.put_asset(P.STATE_TAG, "snapshot.items.parquet", H.items_path(prev[0]))
@@ -102,14 +119,7 @@ def main():
         store.put_asset(P.STATE_TAG, "state.tar.gz", tmp / "state.tar.gz")
         if a.site_bundle:
             store.put_asset(P.STATE_TAG, a.site_asset, a.site_bundle)
-        # control branch
-        for name, obj in (("carrefour_ids.json", json.loads((WORK / "carrefour_ids.json").read_text(encoding="utf-8"))),
-                          ("flags.json", {"vm_enabled": False, "note": "set true after the VM's first successful run"}),
-                          ("heartbeat.json", {"note": "no runner yet", "backfill": datetime.now().isoformat(timespec="seconds")}),
-                          ("lock.json", {"holder": None})):
-            cur, sha = store.get_control(name)
-            if cur is None or name == "lock.json":
-                store.put_control(name, obj, sha)
+        control(store)
         json.dump(report, open(tmp / "report.json", "w"))
         print("backfill done")
     finally:

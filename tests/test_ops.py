@@ -78,6 +78,11 @@ class Privacy(unittest.TestCase):
             bad = privacy_check.scan(site)
             self.assertEqual(len(bad), 3, bad)
 
+    def test_base64_bitmap_is_not_a_key(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "p.json").write_text('["xY/9' + "AIza" + "b" * 35 + '+Qw==",[]]', encoding="utf-8")
+            self.assertEqual(privacy_check.scan(d), [])
+
 
 class History(unittest.TestCase):
     def test_snapshot_delta_apply_restore(self):

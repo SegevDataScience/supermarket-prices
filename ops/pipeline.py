@@ -173,7 +173,7 @@ class GitHubStore:
         body = {"message": f"{name}", "branch": "control",
                 "content": base64.b64encode(json.dumps(obj, indent=1).encode()).decode(), **({"sha": sha} if sha else {})}
         code, b = self._req("PUT", f"{self.API}/repos/{self.repo}/contents/{name}", body)
-        if code in (409, 422):
+        if code in (404, 409, 422):
             if b"branch" in b.lower() and b"not found" in b.lower() or b"No commit found" in b:
                 self._make_control_branch()
                 return self.put_control(name, obj, sha)
