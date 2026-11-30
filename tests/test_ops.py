@@ -84,6 +84,19 @@ class Privacy(unittest.TestCase):
             self.assertEqual(privacy_check.scan(d), [])
 
 
+class RelayCleanup(unittest.TestCase):
+    def test_only_old_and_consumed_bundles_go(self):
+        with tempfile.TemporaryDirectory() as d:
+            s, f = P.LocalStore(d), Path(d) / "x.parquet"
+            f.write_bytes(b"PAR1")
+            for tag in ("relay-2026-11-20", "relay-2026-11-21", "relay-2026-11-29"):
+                s.put_asset(tag, "relay.parquet", f)
+            s.put_asset("history-2026-11", "delta-20261120.parquet", f)       # 20.11 is in the history, 21.11 is not
+            done = P.relay_cleanup(s, "20261130", lambda *a: None)
+            self.assertEqual([x["release"] for x in done], ["relay-2026-11-20"])
+            self.assertEqual(s.list_tags("relay-"), ["relay-2026-11-21", "relay-2026-11-29"])  # unconsumed / recent kept
+
+
 class UploadGuard(unittest.TestCase):
     def test_planted_secret_aborts_the_upload(self):
         import tarfile

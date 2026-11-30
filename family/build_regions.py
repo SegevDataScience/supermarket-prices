@@ -416,6 +416,9 @@ def finish(entries, fresh_ok, failed, today, n_places, network):
                                         for pi, (lo, hi) in list(flagged.items())[:15]]},
               "controlled_prices": ctrl,
               "carrefour_ids": carrefour_ids,
+              # a chain with branches in its store list but no current prices (e.g. Mahsanei HaShuk when it stops
+              # publishing): left out automatically, named on the page; back as soon as it publishes again
+              "not_publishing": sorted(c for c, v in chains_out.items() if v["expected"] and not v["stores"]),
               "name_mismatches": {"count_all": mism_n, "generic_codes": mism_gen, "review": mism,
                                   "note": "packaged barcodes are unique - different wording is normal; generic produce codes are reused by chains"}, "canary": canary_res, "controls": ctl.items}
     text = json.dumps(health, ensure_ascii=False, indent=1)

@@ -444,7 +444,13 @@ SEARCH_JS = r'''<script>
     if (days > 3) $("databanner").innerHTML = `<div class="notice${days > 7 ? " bad" : ""}" role=alert>${days > 7
       ? `המחירים לא עודכנו מאז ${date.split("-").reverse().join(".")} – ייתכנו פערים.` : `המחירים מעודכנים ל-${date.split("-").reverse().join(".")} (לפני ${days} ימים).`}</div>`;
   }
+  function notPublishing() {  // "אין נתונים עדכניים – הרשת לא מפרסמת כרגע" for chains with no current prices
+    const np = (HEALTH && HEALTH.not_publishing) || [];
+    const box = $("notpub"); if (!box) return;
+    box.innerHTML = np.length ? `<p class=fine>${np.map((c) => esc((HEALTH.chains[c] || {}).name || c)).join(", ")}: אין נתונים עדכניים – הרשת לא מפרסמת כרגע.</p>` : "";
+  }
   function healthTable() {
+    notPublishing();
     const box = $("health-table"); if (!box || !HEALTH || !HEALTH.chains) return;
     const d = (x) => (x ? `${x.slice(6, 8)}.${x.slice(4, 6)}` : "-");
     box.innerHTML = `<p class=fine>מצב הנתונים לפי רשת (עדכון ${esc(String(HEALTH.generated || "").replace("T", " "))}):</p><div class=htable role=table>`
@@ -1187,6 +1193,7 @@ def render(jobs, titles, stamp, notice=""):
   <li><b>זמן נסיעה:</b> הערכה גסה בלבד: המרחק בקו אוויר × 1.4 (הכבישים לא ישרים), במהירות ממוצעת של 30 קמ"ש. לזמן אמיתי - כפתורי Waze / Google Maps. כשהחנות הזולה רחוקה יותר מחנות אחרת בכרטיסים, מופיעה שורה אחת: בכמה היא זולה ובכמה דקות היא רחוקה יותר. ההחלטה שלכם.</li>
   <li><b>דמי משלוח:</b> ₪30 משוערים לכל רשת (המחיר האמיתי משתנה לפי הרשת, הסל והאזור). רשתות עם משלוח (רשימה שנבדקה ידנית, ייתכן שלא מלאה): שופרסל, רמי לוי, קרפור, ויקטורי, טיב טעם, חצי חינם, יוחננוף, קשת טעמים. לשופרסל ולטיב טעם יש קובץ מחירים של אתר המשלוחים עצמו; בשאר הרשתות מוצגים מחירי הסניף הקרוב של הרשת (עד המרחק שבחרתם) - באתר ההזמנות המחיר עשוי להיות שונה. יש לוודא באתר הרשת שמגיעים לכתובת.</li>
   <li><b>מיקום החנויות:</b> הכתובת של כל סניף אותרה פעם אחת במפה של OpenStreetMap (בקצב של בקשה אחת לשנייה, ונשמרה במטמון). סניף שהרחוב שלו לא אותר מוצב במרכז היישוב ומסומן ≈. סניף בלי מיקום בכלל מופיע בנפרד תחת "מיקום לא ידוע", ולא נכלל בסינון לפי מרחק.</li>
+  <li><b>מקורות ורישיון:</b> רוב המחירים נלקחים ישירות מאתרי השקיפות של הרשתות. לחלק מהרשתות (קרפור, ויקטורי, חצי חינם) המחירים מגיעים גם מהמאגר <a href="https://www.kaggle.com/datasets/erlichsefi/israeli-supermarkets-2024" rel="noopener">israeli-supermarkets-2024</a> של erlichsefi ב-Kaggle, ברישיון <a href="https://creativecommons.org/licenses/by-nc-sa/3.0/igo/" rel="noopener license">CC BY-NC-SA 3.0 IGO</a>, אחרי בדיקה יומית מול ההורדה הישירה שלנו. נתוני המחירים שהאתר מפרסם מוצעים באותו רישיון (<a href="https://creativecommons.org/licenses/by-nc-sa/3.0/igo/" rel="noopener license">CC BY-NC-SA 3.0 IGO</a>).</li>
   <li><b>מוצרים בפיקוח:</b> המחירים המרביים הרשמיים (משרד הכלכלה ומשרד החקלאות, מתוך data.gov.il) נבדקים כל יום. מחיר בחנות שגבוה מהמחיר המרבי (או מהמחיר היחסי לאריזה אחרת של ביצים, חלב, גבינות, אשל, גיל ושמנת) מסומן "⚠ מעל המחיר המפוקח" - זה יכול להיות טעות בקובץ או מחיר גבוה באמת.</li>
   <li><b>מחיר חריג:</b> מוצר שהמחיר החציוני שלו ברשת אחת גבוה פי 3 ויותר מברשת אחרת (ובפער של יותר מ-₪5) מסומן "⚠ מחיר חריג – כדאי לוודא", ולא נכלל בהשוואה ובחישוב החיסכון. קודי תוצרת כלליים (7290000…) מושווים רק כשגם אופן המכירה זהה (לפי ק"ג או ליחידה).</li>
   <li><b>חנויות נוחות</b> (בתחנות דלק וכדומה) מוסתרות כברירת מחדל - אפשר להציג אותן. באזור צפוף נטענים 150 הסניפים הקרובים.</li>
@@ -1196,7 +1203,9 @@ def render(jobs, titles, stamp, notice=""):
   <li><b>פירוט:</b> בכל מוצר רואים איזה מוצר בדיוק נלקח בכל חנות, עם הברקוד שלו.</li>
 </ul><div id=health-table></div></details>
 {("<h2 class=section-title>📋 הרשימות השמורות</h2>" + (f'<nav class=tabs>{"".join(tabs)}</nav>' if len(tabs) > 1 else "") + "".join(sections)) if sections else ""}
+<div id=notpub></div>
 <footer>מתעדכן אוטומטית כל 3 ימים. הסל הכי זול = הסכום הנמוך ביותר לכל המוצרים יחד, מבין החנויות שיש בהן הכי הרבה מהמוצרים (כולל תחליפים).
+<br>חלק מהמחירים: <a href="https://www.kaggle.com/datasets/erlichsefi/israeli-supermarkets-2024" rel="noopener">israeli-supermarkets-2024</a> (erlichsefi, Kaggle) · נתוני המחירים באתר: <a href="https://creativecommons.org/licenses/by-nc-sa/3.0/igo/" rel="noopener license">CC BY-NC-SA 3.0 IGO</a>
 <span id=local-tools hidden><br><a href="/advanced">הכלי המלא במחשב (בדיקה חיה של המחירים)</a></span></footer>
 </main>
 """ + SEARCH_JS + """

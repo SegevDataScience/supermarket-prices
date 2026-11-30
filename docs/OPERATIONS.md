@@ -62,3 +62,29 @@ network required, allowed on battery, stopped after 1 hour, never wakes the PC. 
 each run; uses the PC's GitHub login (Git Credential Manager, in memory). Uploads release `relay-YYYY-MM-DD`
 (Parquet + zstd, ~7 MB/day) and `control/relay-heartbeat.json` to the private data repo. Runs only while the user is
 logged in (no stored Windows password - owner's decision). Portable: Python + the repo + a GitHub login.
+
+## Sources of the Israel-only chains (Carrefour, Victory, Mahsanei HaShuk, Hazi Hinam)
+
+Order each day (`ops/sources.py`, run by the pipeline before the build):
+1. **Kaggle mirror** `erlichsefi/israeli-supermarkets-2024` (public download, no account; CC BY-NC-SA 3.0 IGO) for
+   Carrefour (incl. its Yeinot Bitan branches), Victory and Hazi Hinam - only when the **gate** passes:
+   dataset version <= 24 h old, each branch's file from today or yesterday, and the cross-check of the mirror against
+   our own direct downloads (same source files; yesterday's version, since today's downloads run later) matches
+   >= 99.5% on >= 500 item x branch pairs. Below that: not used that day + issue "Kaggle mirror mismatch".
+   HTTP 401/403/429: issue "Kaggle download blocked" (then create a free Kaggle account + token).
+   Kaggle data is untrusted input: CSV only, our validation, never executed.
+2. **PC relay** (newest `relay-YYYY-MM-DD` release, <= 7 days) for every chain Kaggle did not supply - always
+   Mahsanei HaShuk (its current source, laibcatalog.co.il, is blocked from abroad and empty on Kaggle).
+3. **Last good data** (<= 7 days), then the chain drops out and the page says
+   "אין נתונים עדכניים – הרשת לא מפרסמת כרגע" (health.json `not_publishing`); it returns as soon as it publishes.
+`health.json` `sources` records the gate, the match rate and which source each chain used.
+
+### Source tags and the one switch
+Every price file carries its source in its marker (`source=pc-relay`, `source=kaggle`; none = direct) and each
+branch in the site data gets `src`. **To remove all Kaggle-derived data** (e.g. if the project becomes commercial):
+set the environment variable `IL_SOURCES_OFF=kaggle` for the pipeline (workflow env / VM env file) - the build then
+skips every Kaggle file; also remove the credit line (family/daily_page.py, "מקורות ורישיון" + footer).
+
+### Relay bundles
+Transport only: releases older than 3 days are deleted by the pipeline **only after** that day is in the history
+(`full-`/`delta-<day>` in `history-YYYY-MM`); every deletion is logged in health.json `relay_cleanup`.
