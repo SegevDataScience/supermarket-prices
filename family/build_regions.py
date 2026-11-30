@@ -268,6 +268,10 @@ def finish(entries, fresh_ok, failed, today, n_places, network):
             cr["missing"][short(why) if why else "no price file within 7 days"] += 1
             continue
         tsv, tday = found
+        source = I.source_of(tsv.with_suffix(".src").read_text(encoding="utf-8") if tsv.with_suffix(".src").exists() else "")
+        if source in I.sources_off():  # one switch removes a source's data (e.g. Kaggle if the project goes commercial)
+            cr["missing"][f"source {source} switched off"] += 1
+            continue
         fallback = tday != today
         rows, read_drops = I.read_tsv(tsv)
         data = []
@@ -286,7 +290,7 @@ def finish(entries, fresh_ok, failed, today, n_places, network):
         (OUT / "s" / f"{i}.json").write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
         price_rows.append(data)
         day = I.file_day(tsv, tday)
-        meta.append({**base, "date": f"{day[:4]}-{day[4:6]}-{day[6:8]}", **({"fallback": True} if fallback else {})})
+        meta.append({**base, "date": f"{day[:4]}-{day[4:6]}-{day[6:8]}", "src": source, **({"fallback": True} if fallback else {})})
         audit = app._read_json(tsv.with_suffix(".audit"), {}) or {}
         src = tsv.with_suffix(".src")
         processed[i] = src.read_text(encoding="utf-8").split("\t")[0].strip() if src.exists() else ""

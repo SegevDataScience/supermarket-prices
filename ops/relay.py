@@ -98,6 +98,8 @@ def main():
             report[chain] = {"expected": len(ids), "ok": len(ok), "failed": dict(failed), "newest": max(dates, default=None),
                              "status": "ok" if ok else ("no files published" if ids else "no store list")}
             print(chain, report[chain], flush=True)
+        for f in cache.glob("*.src"):  # source tag, carried end to end (the build tags each branch with it)
+            f.write_text(f.read_text(encoding="utf-8").rstrip() + " source=pc-relay", encoding="utf-8")
         # transport format = the history format: Parquet + zstd, integer agorot, descriptions once (+ store lists)
         refs = sorted({f"{m.group(1)}:{m.group(2)}" for f in os.listdir(cache)
                        if (m := re.match(r"([A-Za-z_]+)-(\d+)-\d{8}\.tsv$", f))})

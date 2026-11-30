@@ -229,5 +229,18 @@ class CarrefourIds(unittest.TestCase):
         self.assertEqual([n for n in names if int(m(n)) == 1], names[1:])  # "-001-" in the sub-chain field is not branch 1
 
 
+class Sources(unittest.TestCase):
+    def test_source_tag_and_switch(self):
+        import os
+        self.assertEqual(I.source_of("PriceFull1.gz	store id in file 1"), "direct")
+        self.assertEqual(I.source_of("PriceFull1.gz	store id in file 1 source=pc-relay"), "pc-relay")
+        self.assertEqual(I.source_of("x.csv	store id in file 1 source=kaggle"), "kaggle")
+        os.environ["IL_SOURCES_OFF"] = "kaggle"
+        try:
+            self.assertEqual(I.sources_off(), {"kaggle"})
+        finally:
+            del os.environ["IL_SOURCES_OFF"]
+
+
 if __name__ == "__main__":
     unittest.main()
