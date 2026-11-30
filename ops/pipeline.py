@@ -356,6 +356,10 @@ def main(argv=None):
                    f"{log.path.name}. The site keeps its last good data." if not ok else f"Recovered: run OK at {now().isoformat(timespec='minutes')}.")
         try:
             heartbeat(store, a.runner, ok, data_date, {"seconds": took})
+            if not a.store_dir:
+                daily_status(store, repo, token, a, ok, took, problems, log)
+        except Exception as e:  # noqa: BLE001 - status reporting must not hide the run's result
+            log(f"daily status not updated: {e}")
         finally:
             release(store, run_id)
     return 0 if ok else 1
@@ -520,6 +524,42 @@ def relay_cleanup(store, today, log, keep_days=3):
         else:
             log(f"relay cleanup: kept {tag} - not in the history yet")
     return done
+
+
+def daily_status(store, repo, token, a, ok, took, problems, log):
+    """One issue "Daily status" in the private repo, its body replaced after every run (GitHub e-mails the update)."""
+    site = ROOT / "site" / "data" / "health.json"
+    h = json.loads(site.read_text(encoding="utf-8")) if site.exists() else {}
+    rhb, _ = store.get_control("relay-heartbeat.json")
+    run = f"{os.environ.get('GITHUB_SERVER_URL', '')}/{os.environ.get('GITHUB_REPOSITORY', '')}/actions/runs/{os.environ.get('GITHUB_RUN_ID', '')}"
+    used = (h.get("sources") or {}).get("used", {})
+    nl = "\n"
+    rows = nl.join(f"| {c.get('name', k)} | {c.get('stores')}/{c.get('expected')} | {used.get(k, 'direct')} | {c.get('newest')} |"
+                   for k, c in sorted((h.get("chains") or {}).items()))
+    kg = (h.get("sources") or {}).get("kaggle", {})
+    relay = {k: (rhb or {}).get(k) for k in ("at", "ok", "day", "release", "pc_cutover")}
+    relay_chains = {k: {x: v.get(x) for x in ("ok", "expected", "newest")} for k, v in ((rhb or {}).get("chains") or {}).items()}
+    parts = [
+        f"**{'OK' if ok else 'FAILED'}** - {datetime.now().strftime('%d.%m.%Y %H:%M')} ({a.runner}, {took} s) - [run]({run})",
+        f"Data date: {h.get('data_date')} - branches {h.get('branches')} - products {h.get('products')}",
+        "| chain | branches | source | newest |" + nl + "|---|---|---|---|" + nl + rows,
+        f"Kaggle gate: {kg.get('gate')} (match {kg.get('cross_check_rate')}, {kg.get('cross_check_pairs')} pairs, "
+        f"version age {kg.get('age_h')} h){' - ' + kg['error'] if kg.get('error') else ''}",
+        "Relay heartbeat: " + json.dumps(relay, ensure_ascii=False) + nl + "Relay chains: " + json.dumps(relay_chains, ensure_ascii=False),
+        f"Failed controls: {[c['id'] for c in h.get('controls', []) if not c.get('ok')]}" + nl
+        + f"Relay cleanup: {h.get('relay_cleanup', [])}",
+    ]
+    if problems:
+        parts.append("Problems: " + "; ".join(problems)[:1500])
+    body = (nl + nl).join(parts)
+    os.environ["GH_TOKEN"] = token
+    issue = gh_issue.find_open(repo, "Daily status")
+    if issue:
+        gh_issue.call("PATCH", f"/repos/{repo}/issues/{issue['number']}", {"body": body})
+        gh_issue.call("POST", f"/repos/{repo}/issues/{issue['number']}/comments", {"body": f"Updated: {'OK' if ok else 'FAILED'} ({run})"})
+    else:
+        gh_issue.call("POST", f"/repos/{repo}/issues", {"title": "Daily status", "body": body, "labels": [gh_issue.LABEL]})
+    log("daily status updated")
 
 
 def deploy(runner, log):
