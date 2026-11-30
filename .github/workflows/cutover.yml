@@ -1,0 +1,51 @@
+# Automatic cutover: once the daily pipeline has 2 consecutive successful SCHEDULED runs, delete the public "pages"
+# branch (the old PC publish path) and set cutover=done in control/flags.json of the private repo. The PC relay task
+# sees the flag and finishes the PC side (disables the old full-build task, checks and cleans local data).
+name: Cutover
+on:
+  schedule:
+    - cron: "30 8 * * *"     # after the daily pipeline (05:30 UTC)
+  workflow_dispatch: {}
+permissions:
+  contents: write            # delete the "pages" branch
+  actions: read
+jobs:
+  cutover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: check and cut over
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DATA_TOKEN: ${{ secrets.ACTIONS_DATA_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          python - <<'PY'
+          import json, os, sys, urllib.request
+          sys.path.insert(0, "ops")
+          from pipeline import GitHubStore
+          def api(url, method="GET", tok=os.environ["GH_TOKEN"]):
+              req = urllib.request.Request("https://api.github.com" + url, method=method, headers={"Authorization": "Bearer " + tok, "Accept": "application/vnd.github+json", "User-Agent": "cutover"})
+              try:
+                  with urllib.request.urlopen(req, timeout=60) as r: return r.status, (json.loads(r.read() or b"null"))
+              except urllib.error.HTTPError as e: return e.code, None
+          store = GitHubStore("SegevDataScience/supermarket-prices-data", os.environ["DATA_TOKEN"])
+          flags, sha = store.get_control("flags.json")
+          flags = flags or {}
+          if flags.get("cutover") == "done":
+              print("cutover already done"); sys.exit(0)
+          _, runs = api(f"/repos/{os.environ['REPO']}/actions/workflows/pipeline.yml/runs?event=schedule&status=completed&per_page=2")
+          last = [r["conclusion"] for r in (runs or {}).get("workflow_runs", [])]
+          print("last scheduled runs:", last)
+          if len(last) < 2 or any(c != "success" for c in last):
+              print("not yet: need 2 consecutive successful scheduled runs"); sys.exit(0)
+          code, _ = api(f"/repos/{os.environ['REPO']}/git/refs/heads/pages", "DELETE")
+          print("delete pages branch:", code)
+          if code not in (204, 422, 404):
+              sys.exit(f"could not delete the pages branch ({code})")
+          flags.update(cutover="done", cutover_at=__import__("datetime").datetime.utcnow().isoformat(timespec="seconds") + "Z",
+                       pages_branch="deleted")
+          store.put_control("flags.json", flags, sha)
+          print("cutover=done set")
+          PY
