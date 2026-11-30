@@ -502,7 +502,8 @@ def steps(a, work, store, log, issues, problems):
     tar_dir(st, dl / "state.tar.gz")
     store.put_asset(STATE_TAG, "state.tar.gz", dl / "state.tar.gz")
     log("state saved")
-    health_issues(health, wdir, issues)
+    np_ = not_publishing_changes(store, health.get("not_publishing", []), issues)
+    health_issues(health, wdir, issues, np_)
     return data_date
 
 
@@ -577,10 +578,30 @@ def deploy(runner, log):
         log(f"deploy workflow started ({r.status})")
 
 
-def health_issues(health, wdir, issues):
+def not_publishing_changes(store, now_np, issues):
+    """Any chain with no valid file for any branch in our areas for > 7 days is "not publishing" (excluded; the site
+    says "אין נתונים עדכניים – הרשת לא מפרסמת כרגע"). Its stale-data issue is closed with a one-time explanation, and a
+    one-time notice is sent when it publishes again - no issue stays open for a chain that simply stopped."""
+    prev, sha = store.get_control("not_publishing.json")
+    prev = set((prev or {}).get("chains", []))
+    now_np = set(now_np)
+    for c in sorted(now_np - prev):
+        issues.set(f"Stale data: {c}", False, f"{c} has had no valid file for any branch in our areas for over 7 days: it is now "
+                   "listed as not publishing (excluded, with a notice on the site) and returns automatically when it publishes again.")
+    for c in sorted(prev - now_np):
+        issues.set(f"Chain publishing again: {c}", True, f"{c} publishes again and is back in the comparison.")
+        issues.set(f"Chain publishing again: {c}", False, "One-time notice.")
+    if now_np != prev:
+        store.put_control("not_publishing.json", {"chains": sorted(now_np), "at": now().isoformat(timespec="seconds")}, sha)
+    return now_np
+
+
+def health_issues(health, wdir, issues, not_publishing=()):
     for key, c in sorted(health.get("chains", {}).items()):
         name = key
         exp = c.get("expected") or 0
+        if key in not_publishing:
+            continue  # handled by not_publishing_changes (no open-ended stale issue)
         issues.set(f"Stale data: {name}", bool(c.get("stale")),
                    f"{name}: newest file {c.get('newest')}, more than 3 days old." if c.get("stale") else "Fresh data again.")
         share = (c.get("rejected") or 0) / exp if exp else 0

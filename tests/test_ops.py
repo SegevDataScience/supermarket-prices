@@ -84,6 +84,24 @@ class Privacy(unittest.TestCase):
             self.assertEqual(privacy_check.scan(d), [])
 
 
+class NotPublishing(unittest.TestCase):
+    def test_stops_and_returns_once(self):
+        class Iss:
+            def __init__(self): self.calls = []
+            def set(self, t, o, b=""): self.calls.append((t, o))
+        with tempfile.TemporaryDirectory() as d:
+            s, i = P.LocalStore(d), Iss()
+            P.not_publishing_changes(s, ["Keshet"], i)                     # stopped: stale issue closed, once
+            self.assertEqual(i.calls, [("Stale data: Keshet", False)])
+            i.calls.clear(); P.not_publishing_changes(s, ["Keshet"], i)    # still stopped: nothing new
+            self.assertEqual(i.calls, [])
+            P.not_publishing_changes(s, [], i)                             # back: one-time notice (open + close)
+            self.assertEqual(i.calls, [("Chain publishing again: Keshet", True), ("Chain publishing again: Keshet", False)])
+            i.calls.clear()
+            P.health_issues({"chains": {"Keshet": {"stale": True, "expected": 2}}}, d, i, {"Keshet"})
+            self.assertFalse(any(t == "Stale data: Keshet" for t, _ in i.calls))  # no open-ended stale issue
+
+
 class RelayCleanup(unittest.TestCase):
     def test_only_old_and_consumed_bundles_go(self):
         with tempfile.TemporaryDirectory() as d:
