@@ -147,7 +147,8 @@ try {
              capped: await js("(document.getElementById('out').innerText.match(/מוצגים \\d+ הסניפים הקרובים מתוך \\d+/) || [''])[0]") };
   }
   R.errors = errs;
-} catch (e) { console.error("FAILED:", e.message, "page errors:", JSON.stringify(errs)); process.exitCode = 2; throw e;
+} catch (e) { console.error("FAILED:", e.message, "page errors:", JSON.stringify(errs), "done so far:", JSON.stringify(R),
+    "street box:", await js(`JSON.stringify({ v: document.getElementById("street").value, dis: document.getElementById("street").disabled, city: document.getElementById("city").value, items: document.querySelectorAll("#street-list .ac-item").length })`)); process.exitCode = 2; throw e;
 } finally {
   br.kill(); server.close();
   try { fs.rmSync(profile, { recursive: true, force: true }); } catch {}

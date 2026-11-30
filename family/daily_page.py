@@ -389,6 +389,11 @@ SEARCH_JS = r'''<script>
   // one small file per branch -> product shards. Hashed files never change, so the browser keeps them for good.
   let MAN = null;
   const getH = async (u) => { const r = await fetch("d/" + u, { cache: "force-cache" }); if (!r.ok) throw new Error("d/" + u + " " + r.status); return r.json(); };
+  // background loads: at most 4 at a time, so what the user is waiting for (the street list) is never stuck behind them
+  let bgActive = 0; const bgQueue = [];
+  const bgNext = () => { while (bgActive < 4 && bgQueue.length) { const [u, ok, fail] = bgQueue.shift(); bgActive++;
+    getH(u).then(ok, fail).finally(() => { bgActive--; bgNext(); }); } };
+  const getBg = (u) => new Promise((ok, fail) => { bgQueue.push([u, ok, fail]); bgNext(); });
   const tilesDone = new Map(), baseCache = new Map(), shardsDone = new Set(), REFKEY = new Map();
   const tileKeys = (xy, radius) => {  // the tiles a circle touches (+ delivery services)
     const t = MAN.tile, dLa = radius / 111, dLo = radius / (111 * Math.cos(xy[0] * Math.PI / 180)), out = ["dl"];
@@ -550,9 +555,11 @@ SEARCH_JS = r'''<script>
     const p = place();
     $("street").value = ""; STREETS = [];
     $("street").disabled = !p || !p.c; $("street").placeholder = !p ? "בחרו יישוב קודם" : (p.c ? "התחילו להקליד ובחרו" : "אזור - בלי רחוב");
+    // the street list first (the user is waiting for it), then the area's prices in the background
+    if (p && p.c && p.sh) { try { STREETS = await getH(`streets/${p.c}.${p.sh}.json`); } catch {}
+      // typed before the list arrived: show the suggestions now
+      if (document.activeElement === $("street") && $("street").value) $("street").dispatchEvent(new Event("input")); }
     if (p) prefetch([p.la, p.lo], +$("rad").value);
-    if (!p || !p.c || !p.sh) return;
-    try { STREETS = await getH(`streets/${p.c}.${p.sh}.json`); } catch {}
   }
   $("city").addEventListener("change", cityPicked);
   async function homePoint(p) {
@@ -571,7 +578,8 @@ SEARCH_JS = r'''<script>
   // and never a different word that only starts the same (קורנפלקס / קורנפלור, סוכר / סוכריות)
   const END = /(ימ|ות|יה|ה|י|ת)$/;
   // a short word keeps its ה (חלבה is not חלבי / חלב); plural endings still go (ביצים = ביצי)
-  const stem1 = (w) => { const r = w.replace(END, ""); return r.length >= 4 || (r.length === 3 && /(ימ|ות|י)$/.test(w)) ? r : w; };
+  const stem1_ = (w) => { const r = w.replace(END, ""); return r.length >= 4 || (r.length === 3 && /(ימ|ות|י)$/.test(w)) ? r : w; };
+  const STEMS = new Map(), stem1 = (w) => { let r = STEMS.get(w); if (r === undefined) STEMS.set(w, (r = stem1_(w))); return r; };  // cached: called for the same words again and again
   const stem2 = (w) => { const r = stem1(stem1(w)); return r.length >= 4 ? r : null; };  // a second ending only on a long word
   // a feminine plural is the singular (בננות = בננה, short words included)
   const pluralOf = (a, b) => a.endsWith("ות") && b.endsWith("ה") && a.slice(0, -2) === b.slice(0, -1) && b.length >= 3;
@@ -687,7 +695,8 @@ SEARCH_JS = r'''<script>
       return { cands: [], ref: null, picks: [] };
     }
     const first = item.q[0], maxCov = Math.max(...pool.map((pi) => where.get(pi).length));
-    const score = (pi) => {
+    const scored = new Map(), score = (pi) => { let v = scored.get(pi); if (!v) scored.set(pi, (v = score_(pi))); return v; };  // once per product
+    const score_ = (pi) => {
       const ws = WORDS[pi], cov = where.get(pi).length, prices = where.get(pi).map((x) => x[1]).sort((a, b) => a - b);
       const weighed = p[pi][2] === 1;
       // the name starts with the word - and it's not a rarity sold in one shop (fruit and vegetables with a shared produce
