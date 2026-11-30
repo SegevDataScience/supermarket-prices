@@ -23,6 +23,7 @@ A *delta* holds only what changed since the previous snapshot (op "u" = added/ch
 """
 import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -50,7 +51,7 @@ def items_path(p):
 
 def agorot(s):
     s = (s or "").strip()
-    if not s:
+    if not s or not re.fullmatch(r"\d+(\.\d+)?", s):  # anything that isn't a plain price (e.g. "''") is no price
         return None
     whole, _, frac = s.partition(".")
     return int(whole or 0) * 100 + int((frac + "00")[:2])

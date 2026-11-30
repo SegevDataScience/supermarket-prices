@@ -78,6 +78,8 @@ def import_chain(chain, csv_path, cache, day, table, names):
             if not m or m.group(2) not in (day, yday):
                 continue
             sid = str(int(m.group(1)))
+            if not re.fullmatch(r"\d+(\.\d+)?", (row.get("itemprice") or "").strip()):
+                continue  # no usable price on this row (validation: the row is dropped, as in a direct download)
             # a branch re-issues files during the day: only its newest file counts (newest wins, as for direct downloads)
             if sid in meta and meta[sid][0] != fname:
                 if fname < meta[sid][0]:
@@ -88,10 +90,11 @@ def import_chain(chain, csv_path, cache, day, table, names):
     counts = {"files": len(per), "accepted": 0, "rejected": {}}
     for sid, lines in per.items():
         fname, fday, inner, chainid = meta[sid]
-        why = None
+        why, mapped = None, ""
         if inner.isdigit() and int(inner) != int(sid):
             ok, note, _ = I.carrefour_resolve(table, sid, inner, names.get(sid, ""), day) if chain == "carrefour" else (False, "store id differs", None)
             why = None if ok else note
+            mapped = f" ({note})" if ok else ""
         if why is None and len(set(line.split("\t", 1)[0] for line in lines)) < len(lines) * 0.5:
             why = "mostly duplicated item codes"
         if why:
@@ -100,7 +103,7 @@ def import_chain(chain, csv_path, cache, day, table, names):
         base = Path(cache) / f"{chain}-{sid}-{day}"
         base.with_suffix(".tsv").write_text("\n".join(lines), encoding="utf-8")
         base.with_suffix(".date").write_text(fday, encoding="utf-8")
-        base.with_suffix(".src").write_text(f"{fname}\tstore id in file {int(inner) if inner.isdigit() else sid} source=kaggle"
+        base.with_suffix(".src").write_text(f"{fname}\tstore id in file {int(inner) if inner.isdigit() else sid}{mapped} source=kaggle"
                                             f" chainid={chainid}", encoding="utf-8")
         counts["accepted"] += 1
     return counts
@@ -150,6 +153,7 @@ def merge(cache, work, day, store, log, issues):
                     fetch(path, Path(tmp) / "k.csv")
                     c = import_chain(chain, Path(tmp) / "k.csv", cache, day, table, names if chain == "carrefour" else {})
                     rep["kaggle"][chain] = c
+                    log(f"kaggle {chain}: {c['files']} files, {c['accepted']} accepted, rejected: {c['rejected'] or 'none'}")
                     if c["accepted"]:
                         have.add(chain)
                         rep["used"][chain] = "kaggle"
