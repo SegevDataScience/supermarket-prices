@@ -168,11 +168,13 @@ for (const scheme of ["light", "dark"]) {
         note("picker keyboard", { focus_stays_inside: inside, esc_closes: closed, focus_returns_to: back });
         console.log(`picker keyboard: inside ${inside}, Esc closes ${closed}, focus back to #${back}`);
         await js(`const g = document.getElementById("go"); g.focus(); g.click(); true`);
-        await runUntil(PICKER, 120000); await sleep(400);   // the picker can take ~40 s (P3)
+        const t0 = Date.now(), again = await runUntil(`${PICKER} || ${RESULTS}`, 180000); await sleep(400);   // the picker can take ~40 s (P3)
+        console.log(`re-search after Esc: picker ${await js(PICKER)}, results ${await js(RESULTS)}, ${again ? "after" : "nothing after"} ${Math.round((Date.now() - t0) / 1000)} s, go disabled ${await js(`document.getElementById("go").disabled`)}`);
       }
       await js(`document.getElementById("pk-all").click(); true`);
     } else note(`picker ${tag}`, { shown: false });
-    if (!(await runUntil(RESULTS, 120000))) { result.missing_results++; console.log(`no results ${tag}`); note(`results ${tag}`, { shown: false }); }
+    if (!(await runUntil(RESULTS, 120000))) {
+      console.log(`  #out: ${await js(`(document.getElementById("out").textContent || "").trim().slice(0, 80)`)} · go "${await js(`document.getElementById("go").textContent`)}"`); result.missing_results++; console.log(`no results ${tag}`); note(`results ${tag}`, { shown: false }); }
     await sleep(1500);
     await js(`window.scrollTo(0, 0); true`);
     await shot(`3-results-${tag}`, true); await check(`results ${tag}`);
