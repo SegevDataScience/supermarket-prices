@@ -19,7 +19,7 @@ TARGETS = [
     ("P1c", "p1.total_downloaded_kb", "<=", 2048, "KB"),
     ("P3 picker", "p3.to_picker_ms", "<=", 3000, "ms"),
     ("P3 after picker", "p3.results_after_picker_ms", "<=", 200, "ms"),
-    ("P3 radius", "p3.radius_change_ms", "<=", 100, "ms"),
+    ("P3 radius shrink", "p3.radius_change_ms", "<=", 300, "ms"),   # owner: shrink <= 0.3 s, expand <= 1.0 s
     ("P4 time", "p4.results_ms", "<=", 3000, "ms"),
     ("P4 heap", "p4.heap_mb", "<=", 150, "MB"),
     ("S4 site size", "site.gzip_mb", "<=", 12, "MB gz"),
