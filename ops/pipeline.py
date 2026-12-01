@@ -286,8 +286,8 @@ def release(store, run_id):
 
 
 def heartbeat(store, runner, ok, data_date, extra=None, scheduled=False):
-    """control/heartbeat.json. scheduled=True (a cron-started Actions run): the UTC day's result goes into
-    scheduled_days {day: ok} (any success that day counts; last 14 days) - what the automatic cutover counts."""
+    """control/heartbeat.json. scheduled=True (an unattended Actions run: cron or the relay's trigger): the UTC day's
+    result goes into scheduled_days {day: ok} (any success that day counts; last 14 days) - what the cutover counts."""
     cur, sha = store.get_control("heartbeat.json")
     hb = dict(cur or {})
     hb[runner] = {"at": now().isoformat(timespec="seconds"), "ok": ok, "data_date": data_date, **(extra or {})}
@@ -300,6 +300,12 @@ def heartbeat(store, runner, ok, data_date, extra=None, scheduled=False):
         days[day] = bool(days.get(day)) or ok
         hb["scheduled_days"] = dict(sorted(days.items())[-14:])
     store.put_control("heartbeat.json", hb, sha)
+
+
+def unattended():
+    """A run nobody started by hand: GitHub's cron, or the PC relay's trigger (GitHub's scheduler fired nothing for
+    this repo on 01.12.2026, so the relay starts the pipeline right after its upload as a second, independent clock)."""
+    return os.environ.get("GITHUB_EVENT_NAME") == "schedule" or os.environ.get("TRIGGER") == "relay"
 
 
 def done_today(store):
@@ -384,7 +390,7 @@ def main(argv=None):
                    f"{now().isoformat(timespec='minutes')}: {'; '.join(problems)[:1500]}\nLog: release logs-{stamp[:6]}, "
                    f"{log.path.name}. The site keeps its last good data." if not ok else f"Recovered: run OK at {now().isoformat(timespec='minutes')}.")
         try:
-            heartbeat(store, a.runner, ok, data_date, {"seconds": took}, scheduled=os.environ.get("GITHUB_EVENT_NAME") == "schedule")
+            heartbeat(store, a.runner, ok, data_date, {"seconds": took}, scheduled=unattended())
             if not a.store_dir:
                 daily_status(store, repo, token, a, ok, took, problems, log)
         except Exception as e:  # noqa: BLE001 - status reporting must not hide the run's result
