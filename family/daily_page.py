@@ -279,7 +279,7 @@ a.web:hover{text-decoration:underline}
 .actionbar .in{max-width:760px;margin:0 auto;display:flex;gap:var(--s3)}
 .actionbar .btn{min-height:52px;margin:0}
 .actionbar .btn.primary{flex:1 1 auto;font-size:var(--fs-l)}
-.leaflet-bar a,.leaflet-touch .leaflet-bar a{width:44px;height:44px;line-height:44px}
+#map .leaflet-bar a,#map.leaflet-touch .leaflet-bar a{width:44px;height:44px;line-height:44px;font-size:22px}  /* beats leaflet.css (loaded later) */
 .mapbtn{display:inline-flex;align-items:center;gap:4px;min-height:var(--tap);padding:4px 12px;margin-top:var(--s2);border-radius:999px;font:inherit;
   font-size:var(--fs-s);font-weight:600;color:var(--accent);background:var(--card);border:1.5px solid var(--accent);cursor:pointer}
 .row .mapbtn{margin-top:4px}
