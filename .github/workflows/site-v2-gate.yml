@@ -1,7 +1,8 @@
 # site-v2 merge gate (GOAL B7): merge the site-v2 branch into main automatically, only when everything passes:
 #   1. it merges into main without conflicts,
 #   2. every QA suite passes on the merged code (tests/, norm.js syntax),
-#   3. the v2 site built from today's data (private repo, release "state") passes the privacy check,
+#   3. the v2 site built from today's data (private repo, release "state") passes the privacy check and the
+#      browser XSS / CSP check (ops/xss_check.mjs),
 #   4. the medians of 3 speed runs (ops/perf_check.mjs, throttled mobile) and of 3 Lighthouse runs meet every target
 #      (ops/site_gate.py: P1a/P1b/P1c, P3, P4, S4 site size, P5 Lighthouse).
 # Then the open site-v2 -> main pull request is merged at exactly the tested commit (main's ruleset still requires
@@ -67,6 +68,11 @@ jobs:
           mkdir -p site && tar -xzf "$RUNNER_TEMP/site.tar.gz" -C site
           python -B family/daily_page.py --publish > /dev/null
           python ops/privacy_check.py site
+      - name: 3b. untrusted names render as text + the page works under its CSP (ops/xss_check.mjs)
+        if: steps.merge.outputs.state == 'candidate'
+        env:
+          CHROME: /usr/bin/google-chrome
+        run: node ops/xss_check.mjs site
       - name: 4a. speed, 3 runs
         if: steps.merge.outputs.state == 'candidate'
         env:
