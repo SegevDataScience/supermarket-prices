@@ -307,14 +307,20 @@ class SiteGate(unittest.TestCase):
         good = {"p1": {"click_to_results_ms": 900, "click_immediately_ms": 2500, "total_downloaded_kb": 1900},
                 "p3": {"to_picker_ms": 2500, "results_after_picker_ms": 150, "radius_change_ms": 80},
                 "p4": {"results_ms": 1500, "heap_mb": 30}, "site": {"gzip_mb": 11.5}}
-        ok, rows = G.evaluate([good] * 3, [92, 95, 91])
+        ui = {"axe_serious": 0, "small_targets": 0, "focus_missing": 0, "picker_trap_ok": 1, "reflow_overflow": 0}
+        a11y = [97, 96, 98]
+        ok, rows = G.evaluate([good] * 3, [92, 95, 91], a11y, ui)
         self.assertTrue(ok, rows)
         slow = {**good, "p1": {**good["p1"], "click_to_results_ms": 1630}}           # today's P1a: 1.63 s
-        self.assertFalse(G.evaluate([slow] * 3, [92] * 3)[0])
-        self.assertFalse(G.evaluate([good] * 3, [92, None, 95])[0])                  # a missing Lighthouse run fails
-        self.assertFalse(G.evaluate([good, good, {}], [92] * 3)[0])                  # a crashed speed run fails
-        self.assertFalse(G.evaluate([good] * 2, [92] * 2)[0])                        # fewer than 3 runs fails
-        self.assertTrue(G.evaluate([good, slow, good], [92] * 3)[0])                 # median of 3
+        self.assertFalse(G.evaluate([slow] * 3, [92] * 3, a11y, ui)[0])
+        self.assertFalse(G.evaluate([good] * 3, [92, None, 95], a11y, ui)[0])        # a missing Lighthouse run fails
+        self.assertFalse(G.evaluate([good, good, {}], [92] * 3, a11y, ui)[0])        # a crashed speed run fails
+        self.assertFalse(G.evaluate([good] * 2, [92] * 2, a11y[:2], ui)[0])          # fewer than 3 runs fails
+        self.assertTrue(G.evaluate([good, slow, good], [92] * 3, a11y, ui)[0])       # median of 3
+        self.assertFalse(G.evaluate([good] * 3, [92] * 3, [94, 94, 96], ui)[0])      # accessibility below 95
+        self.assertFalse(G.evaluate([good] * 3, [92] * 3, a11y, {**ui, "axe_serious": 1})[0])
+        self.assertFalse(G.evaluate([good] * 3, [92] * 3, a11y, {**ui, "picker_trap_ok": 0})[0])
+        self.assertFalse(G.evaluate([good] * 3, [92] * 3, a11y, None)[0])           # no accessibility check = fail
 
 
 class WorkflowRules(unittest.TestCase):
