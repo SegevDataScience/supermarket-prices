@@ -91,3 +91,76 @@ skips every Kaggle file; also remove the credit line (family/daily_page.py, "מ�
 ### Relay bundles
 Transport only: releases older than 3 days are deleted by the pipeline **only after** that day is in the history
 (`full-`/`delta-<day>` in `history-YYYY-MM`); every deletion is logged in health.json `relay_cleanup`.
+
+## Security
+
+Goal: only the owner can see secrets or change anything; nothing sensitive can leak. Re-check everything with
+`python ops/security_audit.py` on the owner's PC (uses the Git Credential Manager login in memory; writes the
+evidence to `control/security.json`, shown as SEC1-SEC12 in the "Daily status" acceptance table).
+
+**Accounts (owner):** GitHub 2FA (authenticator app, recovery codes offline), Google 2-Step + passkeys, PC lock.
+
+**Repos and GitHub settings**
+- SEC1 `main` of the public repo: ruleset "protect main" - no force-push, no deletion, required status checks
+  `tests` and `privacy` (GitHub Actions), no bypass. Every change goes through a pull request; the site-v2 gate merges
+  its open PR only through the same checks. The private repo cannot have rulesets or branch protection on the Free
+  plan (GitHub Pro needed); it is protected by access: only the owner, and a token scoped to it alone.
+- SEC2 secret scanning + push protection: on (public). Not available for the private repo on Free.
+- SEC3 Dependabot alerts: on (both). Version updates (`.github/dependabot.yml`, pip + GitHub Actions, weekly): pull
+  requests only - nothing merges them automatically; review, check CI, merge by hand.
+- SEC4 Actions: runs from outside contributors / forks need the owner's approval (all external contributors);
+  default `GITHUB_TOKEN` = read; no `pull_request_target`.
+- SEC5 nobody else: collaborators = owner only, no invitations, deploy keys or webhooks (both repos). Installed
+  GitHub Apps and authorized OAuth apps: check https://github.com/settings/installations and
+  https://github.com/settings/applications (no API for this).
+
+**Workflows** (SEC6, enforced by `tests/test_ops.py` WorkflowRules in CI): `permissions: {}` at the top and only what
+each job needs; every action pinned to a full commit SHA with the version as a comment (Dependabot proposes updates);
+`persist-credentials: false`; no `${{ }}` inside `run:` (values go through `env:`); secrets never echoed; no `set -x`.
+
+**Logs** (SEC7): 01.12.2026 all 59 public run logs were scanned (tokens, Windows user paths, e-mail, price rows). No
+secret leaked. Three runs of 24.11 (the old family page) printed the family's basket names and totals: the runs and
+two old caches were deleted, the FAMILY_CONFIG secret (not a credential) deleted, and `daily_page.py` no longer prints
+anything personal in CI. Re-run: the log scan in `ops/security_audit.py` history / this section's checklist.
+
+**Secrets** (SEC8)
+| secret | where | scope | expiry | used by |
+|---|---|---|---|---|
+| ACTIONS_DATA_TOKEN | Actions secret (public repo) | fine-grained, only `supermarket-prices-data`: contents + issues read/write | none (owner's decision), yearly rotation | pipeline, deploy, watchdog, cutover, perf, site-v2 gate, secret scan, verify-data-token |
+| GITHUB_TOKEN | per run, automatic | read by default + per-job grants | the run | all workflows |
+| Git Credential Manager login | Windows Credential Manager on the PC | the owner's GitHub login | until revoked | git pushes, PC relay (read in memory, never written) |
+Nothing else: FAMILY_CONFIG deleted 01.12.2026; Kaggle needs no token; the VM token was never created (VM cancelled).
+
+Rotating ACTIONS_DATA_TOKEN (yearly - the weekly secret scan opens "Rotate ACTIONS_DATA_TOKEN" after 365 days):
+1. GitHub -> Settings -> Developer settings -> Fine-grained tokens -> Generate: resource owner SegevDataScience, only
+   repository `supermarket-prices-data`, permissions Contents read/write + Issues read/write, expiry as decided.
+2. Public repo -> Settings -> Secrets and variables -> Actions -> ACTIONS_DATA_TOKEN -> Update -> paste (never in chat).
+3. Actions -> "Verify data token" -> Run workflow (checks write/read/delete/issue, records the date).
+4. Delete the old token in Developer settings. The reminder issue closes on the next weekly scan.
+
+**Secret scan** (SEC9): `.github/workflows/secret-scan.yml`, Mondays - gitleaks 8.30.1 (official release, SHA-256
+checked) over the full history of both repos and the published site bundle. A hit opens "Secret found" in the
+private repo with rule / file / commit only. If real: rotate the secret first, then remove it from history.
+
+**The website**
+- SEC10 every chain / Kaggle / map value is untrusted text: it reaches the page only through `esc()` (escapes
+  `& < > " ' \``), codes are escaped, coordinates go into links as numbers. `ops/xss_check.mjs` runs before every
+  publish: it serves the built site with every store name, address, brand, chain name and the searched products'
+  names replaced by `<img src=x onerror=...>` / `<svg onload=...>` strings, runs a search in headless Chrome, opens
+  every row and map pin, and fails the run if anything executed, became an element, or the CSP blocked something.
+- SEC11 `Content-Security-Policy` (meta): `default-src 'self'; script-src 'self'` (no inline, no third-party scripts:
+  the page script is `app.js`, Leaflet 1.9.4 self-hosted in `family/static/leaflet` and checked against the cdnjs
+  SRI hash; no Google Fonts), images `self` + `data:` + `tile.openstreetmap.org`, requests `self` +
+  `nominatim.openstreetmap.org` (street look-up), `object-src 'none'`, `base-uri 'none'`, `form-action 'none'`. The
+  bundle passes the privacy check and gitleaks (no secrets, no private URLs) before every deploy / weekly.
+
+**The PC** (SEC12): no token in files, environment variables or the scheduled tasks - the relay reads the Git
+Credential Manager login in memory. `python ops/check_no_local_data.py --tokens` scans the project folder (incl.
+`.git/config`), the usual credential files, the persistent environment and the Supermarket* tasks (prints where +
+which pattern, never the value). 01.12.2026: nothing for this project; other credentials on the PC that this
+project does not use: `~/.kaggle/kaggle.json` and the user variables OPENROUTER_API_KEY, GEMINI_API_KEY,
+APIFY_TOKEN (the owner decides whether to keep them).
+
+**Site sources (internal):** the page names a source only when it must: the Kaggle credit (CC BY-NC-SA) appears in
+"איך ההשוואה עובדת" only on days the published data contains Kaggle-sourced branches. The full source record per
+chain and branch stays internal: `health.json` `sources`, the `src` tag per branch, this file, the private repo.

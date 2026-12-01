@@ -264,8 +264,10 @@ class Acceptance(unittest.TestCase):
              "cleanup_log": {"deleted": [{"path": "x", "bytes": 1}], "after": []},
              "health": {"data_date": "20261203", "chains": {"keshet": {"stores": 0}, "shufersal": {"stores": 40}},
                         "not_publishing": {"keshet": {}}},
-             "open_issues": ["Daily status", "Carrefour: new branch-ID mappings to review"]}
+             "open_issues": ["Daily status", "Carrefour: new branch-ID mappings to review"],
+             "security": {"at": "2026-12-01", "items": {i: {"ok": True, "evidence": "x"} for i, _ in A.SEC_ITEMS}}}
         self.assertTrue(all(ok for *_, ok, _ in A.evaluate(f)))
+        self.assertFalse(all(ok for *_, ok, _ in A.evaluate({**f, "security": {"items": {"SEC1": {"ok": True}}}})))  # unaudited items fail
         for k, v in (("site_v2", "not merged (3 commits ahead)"), ("open_issues", ["Stale data: Victory"]), ("open_issues", None),
                      ("cleanup_log", {"after": [{"path": "y", "bytes": 5}]}), ("pages_branch", "present"), ("health", {})):
             bad = {**f, k: v}

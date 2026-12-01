@@ -57,7 +57,23 @@ def evaluate(f):
     row("H2", "Every chain has data or a 'not publishing' notice", "chains" in health and not stale, f"without data or notice: {stale}")
     bad = [t for t in (f.get("open_issues") or []) if t not in REVIEW_ONLY]
     row("H3", "No open failure issues", f.get("open_issues") is not None and not bad, f"open: {bad}")
+    sec = (f.get("security") or {}).get("items") or {}
+    for i, item in SEC_ITEMS:
+        r = sec.get(i) or {}
+        row(i, item, r.get("ok") is True, f"{r.get('evidence', 'not audited yet (python ops/security_audit.py)')} "
+            f"[audit {(f.get('security') or {}).get('at', '-')}]")
     return rows
+
+
+SEC_ITEMS = [("SEC1", "main protected: no force-push/deletion, checks tests + privacy required"),
+             ("SEC2", "secret scanning + push protection"), ("SEC3", "Dependabot alerts + version-update PRs (never auto-merged)"),
+             ("SEC4", "Actions: fork runs need approval, token read-only by default, no pull_request_target"),
+             ("SEC5", "nobody but the owner: collaborators, keys, webhooks"),
+             ("SEC6", "workflows: minimal permissions, SHA-pinned actions, no untrusted input in run:"),
+             ("SEC7", "public logs audited, leaks removed"), ("SEC8", "secrets inventoried, unused revoked, yearly rotation"),
+             ("SEC9", "weekly secret scan of both repos + the site"), ("SEC10", "untrusted names shown as text (browser-tested)"),
+             ("SEC11", "Content-Security-Policy, no third-party scripts, no secrets in the bundle"),
+             ("SEC12", "no token stored on the PC (files, env, scheduled tasks)")]
 
 
 def table_md(rows):
@@ -78,7 +94,8 @@ def _gh(path, token):
 def gather(store, data_repo, data_token, site_repo, site_token, health):
     f = {"health": health, "now": datetime.now(timezone.utc)}
     for key, name in (("heartbeat", "heartbeat.json"), ("relay_heartbeat", "relay-heartbeat.json"),
-                      ("flags", "flags.json"), ("cleanup_log", "cleanup-log.json"), ("site_gate", "site-v2-gate.json")):
+                      ("flags", "flags.json"), ("cleanup_log", "cleanup-log.json"), ("site_gate", "site-v2-gate.json"),
+                      ("security", "security.json")):
         f[key] = store.get_control(name)[0]
     dd = str(health.get("data_date") or "")
     if dd:
