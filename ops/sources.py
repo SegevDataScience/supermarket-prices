@@ -154,9 +154,10 @@ def newest_relay(store, day, tmp, max_back=7):
     for back in range(0, max_back + 1):
         d = (datetime.strptime(day, "%Y%m%d") - timedelta(days=back)).strftime("%Y%m%d")
         tag = f"relay-{d[:4]}-{d[4:6]}-{d[6:]}"
+        Path(tmp).mkdir(parents=True, exist_ok=True)
         snap = Path(tmp) / f"relay-{d}.parquet"
         if store.get_asset(tag, snap.name, snap) and store.get_asset(tag, H.items_path(snap).name, H.items_path(snap)):
-            folder = Path(tmp) / "relay"
+            folder = Path(tmp) / f"relay-{d}"
             H.to_cache(snap, folder)
             return tag, back, folder
     return None, None, None
@@ -170,6 +171,24 @@ def take_relay(folder, cache, chains, overwrite):
         if chain in chains and (overwrite or not (cache / f.name).exists()):
             for ext in (".tsv", ".date", ".src"):
                 (cache / f.with_suffix(ext).name).write_bytes(f.with_suffix(ext).read_bytes())
+            n[chain] = n.get(chain, 0) + 1
+    return n
+
+
+def fill_gaps(folder, cache, chains):
+    """Copy an (older) relay release's branch files of `chains` only where the cache has nothing as new for that
+    branch -> {chain: branches}. A branch that skips a day keeps its last original file (<= 7 days)."""
+    n, have = {}, {}
+    for f in Path(cache).glob("*.tsv"):
+        parts = f.stem.split("-")
+        if len(parts) >= 3:
+            have[(parts[0], parts[1])] = max(have.get((parts[0], parts[1]), ""), parts[2])
+    for f in Path(folder).glob("*.tsv"):
+        chain, sid, d = f.stem.split("-")[:3]
+        if chain in chains and have.get((chain, sid), "") < d:
+            for ext in (".tsv", ".date", ".src"):
+                (Path(cache) / f.with_suffix(ext).name).write_bytes(f.with_suffix(ext).read_bytes())
+            have[(chain, sid)] = d
             n[chain] = n.get(chain, 0) + 1
     return n
 
@@ -268,6 +287,20 @@ def merge(cache, work, day, store, log, issues):
             rep["relay"]["branches"] = got
             for chain in got:
                 rep["used"][chain] = f"pc-relay {tag[6:]} ({age_d} days old)"
+        # branches missing from the newest release (e.g. a branch that hasn't published today): their newest original
+        # file from an older relay release <= 7 days (never Kaggle leftovers)
+        if folder:
+            gaps = {}
+            for back in range(age_d + 1, 8):
+                try:
+                    t2, a2, f2 = newest_relay(store, (datetime.strptime(day, "%Y%m%d") - timedelta(days=back)).strftime("%Y%m%d"),
+                                              Path(tmp) / f"old{back}", max_back=0)
+                except Exception:  # noqa: BLE001
+                    f2 = None
+                if f2:
+                    for c, k in fill_gaps(f2, cache, [c for c in RELAY_CHAINS if rep["used"].get(c) != "kaggle"]).items():
+                        gaps[c] = gaps.get(c, 0) + k
+            rep["relay"]["older_releases_filled"] = gaps
         if not folder and "error" not in rep["relay"]:
             rep["relay"] = {"release": None, "note": "no relay release in the last 7 days"}
     for c in RELAY_CHAINS:

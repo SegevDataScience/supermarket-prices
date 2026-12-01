@@ -55,6 +55,9 @@ def store_ids(chain, cache, env, tries=3, wait=60):
         time.sleep(wait)
 
 
+STORE_ERRORS = {}  # chain -> the store-list command's last error line (into the heartbeat: a miss is never unexplained)
+
+
 def _store_ids(chain, cache, env):
     if chain == "carrefour":
         code = ("import sys, json; sys.path.insert(0, r'%s'); import chains as V; "
@@ -62,8 +65,14 @@ def _store_ids(chain, cache, env):
                 % (ROOT / "vendor" / "il-supermarket-compare" / "skills" / "il-supermarket-compare" / "scripts"))
         out = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, timeout=600)
         return json.loads(out.stdout.strip().splitlines()[-1]) if out.returncode == 0 and out.stdout.strip() else []
-    subprocess.run([sys.executable, str(ROOT / "ext" / "extra_chains.py"), "stores", "--chains", chain], env=env,
-                   capture_output=True, timeout=600)
+    try:
+        out = subprocess.run([sys.executable, str(ROOT / "ext" / "extra_chains.py"), "stores", "--chains", chain], env=env,
+                             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600)
+        bad = [l for l in (out.stdout + out.stderr).splitlines() if l.startswith("FAIL") or "Error" in l]
+        if bad:
+            STORE_ERRORS[chain] = bad[-1][:200]
+    except subprocess.TimeoutExpired:
+        STORE_ERRORS[chain] = "stores command timed out (600 s)"
     lists = sorted(Path(cache).glob(f"stores-{chain}-*.json"))
     return [str(s["store_id"]) for s in json.loads(lists[-1].read_text(encoding="utf-8"))] if lists else []
 
@@ -155,7 +164,8 @@ def main():
                 failed.update(re.sub(r"\d+", "N", why)[:80] for _, _, why in FAIL_LINE.findall(out))
             dates = [p.read_text(encoding="utf-8").strip() for p in cache.glob(f"{chain}-*-{day}.date")]
             report[chain] = {"expected": len(ids), "ok": len(ok), "failed": dict(failed), "newest": max(dates, default=None),
-                             "status": "ok" if ok else ("no files published" if ids else "no store list")}
+                             "status": "ok" if ok else ("no files published" if ids else "no store list"),
+                             **({"store_list_error": STORE_ERRORS[chain]} if not ids and chain in STORE_ERRORS else {})}
             print(chain, report[chain], flush=True)
         for f in cache.glob("*.src"):  # source tag, carried end to end (the build tags each branch with it)
             f.write_text(f.read_text(encoding="utf-8").rstrip() + " source=pc-relay", encoding="utf-8")

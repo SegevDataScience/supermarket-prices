@@ -186,7 +186,8 @@ class Sources(unittest.TestCase):
             def set(self, *a):
                 pass
         orig = S.newest_relay, S.kaggle_meta, S.cross_check, S.fetch
-        S.newest_relay = lambda store, day, tmp: ("relay-2026-12-01", relay_age, rel) if relay_age is not None else (None, None, None)
+        S.newest_relay = lambda store, day, tmp, max_back=7: (("relay-2026-12-01", relay_age, rel) if relay_age is not None and max_back
+                                                              else (None, None, None))
         S.kaggle_meta = lambda: called.append("meta") or {"lastUpdated": datetime.now(timezone.utc).isoformat(), "currentVersionNumber": 9}
         S.cross_check = lambda *a: (1.0, 1000, {"chains": []})
         S.fetch = lambda path, dest: Path(dest).write_text(self.HEAD.replace("\n", "") + "\n", encoding="utf-8")
@@ -204,6 +205,19 @@ class Sources(unittest.TestCase):
             self.assertTrue((cache / "hazihinam-1-20261201.tsv").exists())
             self.assertFalse((cache / "carrefour-9-20261130.tsv").exists())   # Kaggle leftover dropped
             self.assertEqual(rep["used"]["mahsaniashuk"], "last good data (<= 7 days) or excluded")
+
+    def test_branch_missing_today_keeps_its_older_relay_file(self):
+        import sources as S
+        with tempfile.TemporaryDirectory() as d:
+            cache, old = Path(d) / "cache", Path(d) / "old"
+            cache.mkdir(); old.mkdir()
+            (cache / "carrefour-1-20261201.tsv").write_text("today", encoding="utf-8")
+            for sid in ("1", "33"):  # yesterday's relay had branch 1 and 33; today's has only 1
+                for ext in (".tsv", ".date", ".src"):
+                    (old / f"carrefour-{sid}-20261130{ext}").write_text("y", encoding="utf-8")
+            self.assertEqual(S.fill_gaps(old, cache, ["carrefour"]), {"carrefour": 1})
+            self.assertTrue((cache / "carrefour-33-20261130.tsv").exists())
+            self.assertFalse((cache / "carrefour-1-20261130.tsv").exists())      # today's file is newer: kept alone
 
     def test_old_relay_asks_kaggle_then_falls_back(self):
         with tempfile.TemporaryDirectory() as d:
