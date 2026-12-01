@@ -16,10 +16,7 @@ on:
         description: "who built the site (vm / actions / pc)"
         default: "pc"
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
+permissions: {}   # nothing by default; each job asks for what it needs
 
 concurrency:
   group: family-page
@@ -27,13 +24,19 @@ concurrency:
 
 jobs:
   deploy:
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url || steps.retry.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - name: Site from the private data repo
         if: github.event_name == 'workflow_dispatch'
         env:
@@ -43,22 +46,23 @@ jobs:
           mkdir _site && tar -xzf "$RUNNER_TEMP/site.tar.gz" -C _site
       - name: Site from the "pages" branch (old PC flow)
         if: github.event_name == 'push'
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          persist-credentials: false
           ref: pages
           path: _site
       - name: Privacy check (fails the deploy on personal files, logs or tokens)
         run: |
           rm -rf _site/.git _site/.github _site/.gitignore _site/data.build _site/data.old
           python ops/privacy_check.py _site
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
           path: _site
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
         continue-on-error: true   # GitHub sometimes doesn't see the fresh artifact yet ("No artifacts named github-pages")
       - if: steps.deployment.outcome == 'failure'
         run: sleep 30
       - id: retry
         if: steps.deployment.outcome == 'failure'
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5

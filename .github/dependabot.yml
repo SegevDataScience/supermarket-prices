@@ -1,0 +1,14 @@
+# Dependabot version updates: pull requests only. Nothing merges them automatically (the site-v2 gate merges only the
+# site-v2 -> main PR); the owner reviews each, and main's ruleset requires the "tests" and "privacy" checks.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5

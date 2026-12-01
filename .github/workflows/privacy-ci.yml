@@ -1,25 +1,50 @@
-# CI privacy check (acceptance L4): the unit tests (incl. "a planted secret aborts the upload") + a live check that a
-# planted personal file and a planted token in a site bundle are caught. Fails if anything is NOT caught.
+# CI: the checks main's ruleset requires before anything merges (job names "tests" and "privacy" are the required
+# status checks). Runs on every push (any branch, so a PR's head commit is already checked) and on PRs into main.
+#   tests   - every unit test suite (tests/), norm.js syntax, the site's untrusted-text rule (no data via innerHTML)
+#   privacy - acceptance L4: a planted personal file and a planted token in a site bundle are caught, and the upload
+#             to the private repo is refused. Fails if anything is NOT caught.
+# Fork PRs: run only after the owner approves (repo setting), with a read-only token and no secrets.
 name: Privacy CI
 on:
-  push:
+  push: {}
+  pull_request:
     branches: [main]
-    paths: ["ops/**", "tests/**", ".github/workflows/privacy-ci.yml"]
   workflow_dispatch: {}
-permissions:
-  contents: read
+permissions: {}   # nothing by default; each job asks for what it needs
 jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+      - run: pip install -q -r requirements.txt
+      - name: unit tests
+        run: python -m unittest discover -s tests
+      - name: norm.js syntax
+        run: if [ -f family/norm.js ]; then node --check family/norm.js; fi
   privacy:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.12"
       - run: pip install -q -r requirements.txt
-      - name: unit tests
-        run: python -m unittest discover tests -v 2>&1 | tail -5
       - name: planted files must be caught
         run: |
           mkdir -p clean/d planted/d

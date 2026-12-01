@@ -244,5 +244,55 @@ class Sources(unittest.TestCase):
             del os.environ["IL_SOURCES_OFF"]
 
 
+class KaggleCredit(unittest.TestCase):
+    """The site names Kaggle (CC BY-NC-SA) only on days its data is on the site; otherwise no source text at all."""
+    def test_shown_only_with_kaggle_data(self):
+        direct = [{"ref": "shufersal:1", "src": "direct"}, {"ref": "carrefour:2", "src": "pc-relay"}, {"ref": "x:3"}]
+        self.assertEqual(I.kaggle_credit(direct), "")
+        self.assertEqual(I.kaggle_credit([]), "")
+        line = I.kaggle_credit(direct + [{"ref": "victory:5", "src": "kaggle"}])
+        for must in ("israeli-supermarkets-2024", "erlichsefi", "Kaggle", "creativecommons.org/licenses/by-nc-sa/3.0/igo", "באותו רישיון"):
+            self.assertIn(must, line)
+
+    def test_page_has_no_fixed_source_text(self):
+        src = (ROOT / "family" / "daily_page.py").read_text(encoding="utf-8")
+        for gone in ("מקורות ורישיון", "חלק מהמחירים: <a", "data.gov.il)"):
+            self.assertNotIn(gone, src)
+        self.assertIn("{credit}", src)
+
+
 if __name__ == "__main__":
     unittest.main()
+
+
+class PageSecurity(unittest.TestCase):
+    """SEC10/11 static rules (the browser check is ops/xss_check.mjs, run by the pipeline before every publish)."""
+    SRC = (ROOT / "family" / "daily_page.py").read_text(encoding="utf-8")
+
+    def test_csp_no_inline_or_third_party_scripts(self):
+        self.assertIn('http-equiv="Content-Security-Policy"', self.SRC)
+        self.assertIn("script-src 'self';", self.SRC)
+        self.assertIn('<script src="app.js?v=', self.SRC)
+        for gone in ("cdnjs.cloudflare.com", "fonts.googleapis.com", "fonts.gstatic.com", 'SEARCH_JS + """'):
+            self.assertNotIn(gone, self.SRC)
+
+    def test_untrusted_text_is_escaped(self):
+        self.assertIn('"\'": "&#39;"', self.SRC)              # esc() covers quotes and backticks too
+        self.assertIn('"ברקוד " + esc(', self.SRC)            # the product code from data
+        self.assertIn("Number.isFinite(la)", self.SRC)        # coordinates into links: numbers only
+
+    def test_no_control_characters_in_sources(self):
+        bad = []
+        for pat in ("family/*.py", "ops/*.py", "ops/*.mjs", "tests/*.py", ".github/workflows/*.yml", "app.py"):
+            for f in ROOT.glob(pat):
+                b = f.read_bytes()
+                if any(c in b for c in (b"\x08", b"\x00", b"\x0c")):
+                    bad.append(f.name)
+        self.assertEqual(bad, [])                                # e.g. a "\b" that became a backspace character
+
+    def test_vendored_leaflet_matches_cdnjs_sri(self):
+        import base64, hashlib
+        sri = {"leaflet.min.js": "puJW3E/qXDqYp9IfhAI54BJ", "leaflet.min.css": "h9FcoyWjHcOcmEVkxOfTLnm"}
+        for f, prefix in sri.items():
+            got = base64.b64encode(hashlib.sha512((ROOT / "family" / "static" / "leaflet" / f).read_bytes()).digest()).decode()
+            self.assertTrue(got.startswith(prefix), f)

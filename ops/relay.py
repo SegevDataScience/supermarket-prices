@@ -21,6 +21,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from collections import Counter
 from datetime import datetime
 from pathlib import Path
@@ -44,16 +45,34 @@ def gcm_token():
     return tok
 
 
-def store_ids(chain, cache, env):
-    """Today's branch ids of a chain (its Stores file), written to the temp cache like the build does."""
+def store_ids(chain, cache, env, tries=3, wait=60):
+    """Today's branch ids of a chain (its Stores file); an empty list is retried (a portal hiccup at 06:30 left
+    Mahsanei HaShuk out of the 01.12.2026 relay, though it answered with 72 branches an hour later)."""
+    for attempt in range(tries):
+        ids = _store_ids(chain, cache, env)
+        if ids or attempt == tries - 1:
+            return ids
+        time.sleep(wait)
+
+
+STORE_ERRORS = {}  # chain -> the store-list command's last error line (into the heartbeat: a miss is never unexplained)
+
+
+def _store_ids(chain, cache, env):
     if chain == "carrefour":
         code = ("import sys, json; sys.path.insert(0, r'%s'); import chains as V; "
                 "print(json.dumps([s['store_id'] for s in V.cached_json('stores-carrefour', V.carrefour_stores)]))"
                 % (ROOT / "vendor" / "il-supermarket-compare" / "skills" / "il-supermarket-compare" / "scripts"))
         out = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, timeout=600)
         return json.loads(out.stdout.strip().splitlines()[-1]) if out.returncode == 0 and out.stdout.strip() else []
-    subprocess.run([sys.executable, str(ROOT / "ext" / "extra_chains.py"), "stores", "--chains", chain], env=env,
-                   capture_output=True, timeout=600)
+    try:
+        out = subprocess.run([sys.executable, str(ROOT / "ext" / "extra_chains.py"), "stores", "--chains", chain], env=env,
+                             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600)
+        bad = [l for l in (out.stdout + out.stderr).splitlines() if l.startswith("FAIL") or "Error" in l]
+        if bad:
+            STORE_ERRORS[chain] = bad[-1][:200]
+    except subprocess.TimeoutExpired:
+        STORE_ERRORS[chain] = "stores command timed out (600 s)"
     lists = sorted(Path(cache).glob(f"stores-{chain}-*.json"))
     return [str(s["store_id"]) for s in json.loads(lists[-1].read_text(encoding="utf-8"))] if lists else []
 
@@ -119,7 +138,7 @@ def main():
         st = P.LocalStore(a.store_dir) if a.store_dir else P.GitHubStore(
             os.environ.get("DATA_REPO", "SegevDataScience/supermarket-prices-data"), gcm_token())
         hb, _ = st.get_control("relay-heartbeat.json")
-        if hb and hb.get("day") == day and hb.get("ok"):
+        if hb and hb.get("day") == day and hb.get("complete") is True:  # an incomplete day is redone at the next logon
             print("today's relay already done")
             return
     tmp = Path(tempfile.mkdtemp(prefix="relay-"))
@@ -145,7 +164,8 @@ def main():
                 failed.update(re.sub(r"\d+", "N", why)[:80] for _, _, why in FAIL_LINE.findall(out))
             dates = [p.read_text(encoding="utf-8").strip() for p in cache.glob(f"{chain}-*-{day}.date")]
             report[chain] = {"expected": len(ids), "ok": len(ok), "failed": dict(failed), "newest": max(dates, default=None),
-                             "status": "ok" if ok else ("no files published" if ids else "no store list")}
+                             "status": "ok" if ok else ("no files published" if ids else "no store list"),
+                             **({"store_list_error": STORE_ERRORS[chain]} if not ids and chain in STORE_ERRORS else {})}
             print(chain, report[chain], flush=True)
         for f in cache.glob("*.src"):  # source tag, carried end to end (the build tags each branch with it)
             f.write_text(f.read_text(encoding="utf-8").rstrip() + " source=pc-relay", encoding="utf-8")
@@ -167,6 +187,7 @@ def main():
         cur, sha = store.get_control("relay-heartbeat.json")
         store.put_control("relay-heartbeat.json", {"at": datetime.now().astimezone().isoformat(timespec="seconds"),
                                                    "ok": any(r["ok"] for r in report.values()), "day": day,
+                                                   "complete": all(r["status"] != "no store list" for r in report.values()),
                                                    "chains": report, "release": tag}, sha)
         if not a.store_dir:
             pc_cutover(store, report, tmp)

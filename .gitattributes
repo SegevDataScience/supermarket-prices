@@ -4,3 +4,5 @@
 *.timer   text eol=lf
 *.js      text eol=lf
 *.mjs     text eol=lf
+# vendored third-party files: kept byte-identical (their SHA-512 is checked against cdnjs SRI)
+family/static/** -text

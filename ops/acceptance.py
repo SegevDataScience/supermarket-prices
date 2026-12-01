@@ -44,7 +44,10 @@ def evaluate(f):
     row("B6", "PC side done: old task off, local price data deleted (logged)",
         flags.get("pc_cleanup") == "done" and flags.get("old_task_disabled") is True and after == [],
         f"pc_cleanup={flags.get('pc_cleanup')}, old task disabled={flags.get('old_task_disabled')}, deleted {len(clog.get('deleted') or [])} paths, left {after}")
-    row("B7", "site-v2 merged after its QA + speed checks passed", f.get("site_v2") == "merged", f"site-v2: {f.get('site_v2')}")
+    gate = f.get("site_gate") or {}
+    failing = [r["id"] for r in ((gate.get("targets") or {}).get("rows") or []) if not r.get("ok")]
+    row("B7", "site-v2 merged after its QA + speed checks passed", f.get("site_v2") == "merged",
+        f"site-v2: {f.get('site_v2')}; last gate {gate.get('at')}: {gate.get('state')}/{gate.get('job')}, failing {failing}")
     ra = _age_h(rhb.get("at"), now)
     row("B9", "PC relay heartbeat fresh and OK", rhb.get("ok") is True and ra is not None and ra <= FRESH_H, f"relay at {rhb.get('at')}, ok={rhb.get('ok')}")
     dd = str(health.get("data_date") or "")
@@ -54,7 +57,23 @@ def evaluate(f):
     row("H2", "Every chain has data or a 'not publishing' notice", "chains" in health and not stale, f"without data or notice: {stale}")
     bad = [t for t in (f.get("open_issues") or []) if t not in REVIEW_ONLY]
     row("H3", "No open failure issues", f.get("open_issues") is not None and not bad, f"open: {bad}")
+    sec = (f.get("security") or {}).get("items") or {}
+    for i, item in SEC_ITEMS:
+        r = sec.get(i) or {}
+        row(i, item, r.get("ok") is True, f"{r.get('evidence', 'not audited yet (python ops/security_audit.py)')} "
+            f"[audit {(f.get('security') or {}).get('at', '-')}]")
     return rows
+
+
+SEC_ITEMS = [("SEC1", "main protected: no force-push/deletion, checks tests + privacy required"),
+             ("SEC2", "secret scanning + push protection"), ("SEC3", "Dependabot alerts + version-update PRs (never auto-merged)"),
+             ("SEC4", "Actions: fork runs need approval, token read-only by default, no pull_request_target"),
+             ("SEC5", "nobody but the owner: collaborators, keys, webhooks"),
+             ("SEC6", "workflows: minimal permissions, SHA-pinned actions, no untrusted input in run:"),
+             ("SEC7", "public logs audited, leaks removed"), ("SEC8", "secrets inventoried, unused revoked, yearly rotation"),
+             ("SEC9", "weekly secret scan of both repos + the site"), ("SEC10", "untrusted names shown as text (browser-tested)"),
+             ("SEC11", "Content-Security-Policy, no third-party scripts, no secrets in the bundle"),
+             ("SEC12", "no token stored on the PC (files, env, scheduled tasks)")]
 
 
 def table_md(rows):
@@ -75,7 +94,8 @@ def _gh(path, token):
 def gather(store, data_repo, data_token, site_repo, site_token, health):
     f = {"health": health, "now": datetime.now(timezone.utc)}
     for key, name in (("heartbeat", "heartbeat.json"), ("relay_heartbeat", "relay-heartbeat.json"),
-                      ("flags", "flags.json"), ("cleanup_log", "cleanup-log.json")):
+                      ("flags", "flags.json"), ("cleanup_log", "cleanup-log.json"), ("site_gate", "site-v2-gate.json"),
+                      ("security", "security.json")):
         f[key] = store.get_control(name)[0]
     dd = str(health.get("data_date") or "")
     if dd:

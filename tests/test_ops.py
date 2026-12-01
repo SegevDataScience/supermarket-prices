@@ -186,7 +186,8 @@ class Sources(unittest.TestCase):
             def set(self, *a):
                 pass
         orig = S.newest_relay, S.kaggle_meta, S.cross_check, S.fetch
-        S.newest_relay = lambda store, day, tmp: ("relay-2026-12-01", relay_age, rel) if relay_age is not None else (None, None, None)
+        S.newest_relay = lambda store, day, tmp, max_back=7: (("relay-2026-12-01", relay_age, rel) if relay_age is not None and max_back
+                                                              else (None, None, None))
         S.kaggle_meta = lambda: called.append("meta") or {"lastUpdated": datetime.now(timezone.utc).isoformat(), "currentVersionNumber": 9}
         S.cross_check = lambda *a: (1.0, 1000, {"chains": []})
         S.fetch = lambda path, dest: Path(dest).write_text(self.HEAD.replace("\n", "") + "\n", encoding="utf-8")
@@ -204,6 +205,19 @@ class Sources(unittest.TestCase):
             self.assertTrue((cache / "hazihinam-1-20261201.tsv").exists())
             self.assertFalse((cache / "carrefour-9-20261130.tsv").exists())   # Kaggle leftover dropped
             self.assertEqual(rep["used"]["mahsaniashuk"], "last good data (<= 7 days) or excluded")
+
+    def test_branch_missing_today_keeps_its_older_relay_file(self):
+        import sources as S
+        with tempfile.TemporaryDirectory() as d:
+            cache, old = Path(d) / "cache", Path(d) / "old"
+            cache.mkdir(); old.mkdir()
+            (cache / "carrefour-1-20261201.tsv").write_text("today", encoding="utf-8")
+            for sid in ("1", "33"):  # yesterday's relay had branch 1 and 33; today's has only 1
+                for ext in (".tsv", ".date", ".src"):
+                    (old / f"carrefour-{sid}-20261130{ext}").write_text("y", encoding="utf-8")
+            self.assertEqual(S.fill_gaps(old, cache, ["carrefour"]), {"carrefour": 1})
+            self.assertTrue((cache / "carrefour-33-20261130.tsv").exists())
+            self.assertFalse((cache / "carrefour-1-20261130.tsv").exists())      # today's file is newer: kept alone
 
     def test_old_relay_asks_kaggle_then_falls_back(self):
         with tempfile.TemporaryDirectory() as d:
@@ -250,13 +264,71 @@ class Acceptance(unittest.TestCase):
              "cleanup_log": {"deleted": [{"path": "x", "bytes": 1}], "after": []},
              "health": {"data_date": "20261203", "chains": {"keshet": {"stores": 0}, "shufersal": {"stores": 40}},
                         "not_publishing": {"keshet": {}}},
-             "open_issues": ["Daily status", "Carrefour: new branch-ID mappings to review"]}
+             "open_issues": ["Daily status", "Carrefour: new branch-ID mappings to review"],
+             "security": {"at": "2026-12-01", "items": {i: {"ok": True, "evidence": "x"} for i, _ in A.SEC_ITEMS}}}
         self.assertTrue(all(ok for *_, ok, _ in A.evaluate(f)))
+        self.assertFalse(all(ok for *_, ok, _ in A.evaluate({**f, "security": {"items": {"SEC1": {"ok": True}}}})))  # unaudited items fail
         for k, v in (("site_v2", "not merged (3 commits ahead)"), ("open_issues", ["Stale data: Victory"]), ("open_issues", None),
                      ("cleanup_log", {"after": [{"path": "y", "bytes": 5}]}), ("pages_branch", "present"), ("health", {})):
             bad = {**f, k: v}
             self.assertFalse(all(ok for *_, ok, _ in A.evaluate(bad)), k)
         self.assertFalse(all(ok for *_, ok, _ in A.evaluate({})))   # nothing known: nothing passes
+
+
+class SiteGate(unittest.TestCase):
+    def test_targets(self):
+        import site_gate as G
+        good = {"p1": {"click_to_results_ms": 900, "click_immediately_ms": 2500, "total_downloaded_kb": 1900},
+                "p3": {"to_picker_ms": 2500, "results_after_picker_ms": 150, "radius_change_ms": 80},
+                "p4": {"results_ms": 1500, "heap_mb": 30}, "site": {"gzip_mb": 11.5}}
+        ok, rows = G.evaluate([good] * 3, [92, 95, 91])
+        self.assertTrue(ok, rows)
+        slow = {**good, "p1": {**good["p1"], "click_to_results_ms": 1630}}           # today's P1a: 1.63 s
+        self.assertFalse(G.evaluate([slow] * 3, [92] * 3)[0])
+        self.assertFalse(G.evaluate([good] * 3, [92, None, 95])[0])                  # a missing Lighthouse run fails
+        self.assertFalse(G.evaluate([good, good, {}], [92] * 3)[0])                  # a crashed speed run fails
+        self.assertFalse(G.evaluate([good] * 2, [92] * 2)[0])                        # fewer than 3 runs fails
+        self.assertTrue(G.evaluate([good, slow, good], [92] * 3)[0])                 # median of 3
+
+
+class WorkflowRules(unittest.TestCase):
+    """SEC6, enforced by CI: minimal permissions per job, actions pinned to a full commit SHA, no pull_request_target,
+    no ${{ }} expression inside a run: script (values go through env:), no set -x."""
+    def test_every_workflow(self):
+        import re
+        bad = []
+        for f in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
+            t = f.read_text(encoding="utf-8")
+            if not re.search(r"^permissions: \{\}", t, re.M):
+                bad.append(f"{f.name}: top-level permissions not {{}}")
+            jobs = t[t.index("\njobs:"):]
+            for m in re.finditer(r"^  ([A-Za-z0-9_-]+):\n((?:    .*\n|\s*\n)+)", jobs, re.M):
+                if not re.search(r"^    permissions:", m.group(2), re.M):
+                    bad.append(f"{f.name}: job {m.group(1)} has no permissions")
+            for u in re.findall(r"uses: ([^\s#]+)", t):
+                if not u.startswith("./") and not re.fullmatch(r"[\w.-]+/[\w./-]+@[0-9a-f]{40}", u):
+                    bad.append(f"{f.name}: not pinned to a SHA: {u}")
+            if "pull_request_target" in t:
+                bad.append(f"{f.name}: pull_request_target")
+            if re.search(r"^\s*set -x", t, re.M):
+                bad.append(f"{f.name}: set -x")
+            lines = t.split("\n")
+            for i, line in enumerate(lines):
+                m = re.match(r"^(\s*)(?:- )?run: (.*)$", line)
+                if not m:
+                    continue
+                ind = len(m.group(1))
+                body = [m.group(2)] + [l for l in _block(lines, i + 1, ind)]
+                if any("${{" in b for b in body):
+                    bad.append(f"{f.name}:{i + 1}: expression inside run:")
+        self.assertEqual(bad, [])
+
+
+def _block(lines, start, ind):
+    for l in lines[start:]:
+        if l.strip() and len(l) - len(l.lstrip()) <= ind:
+            return
+        yield l
 
 
 class History(unittest.TestCase):
