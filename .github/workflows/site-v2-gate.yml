@@ -45,7 +45,7 @@ jobs:
           if git merge-base --is-ancestor origin/site-v2 HEAD; then echo "state=merged" >> "$GITHUB_OUTPUT"; echo "already merged"; exit 0; fi
           git merge --no-ff --no-edit -m "Merge site-v2 (gate passed: QA + speed targets)" origin/site-v2 || { git merge --abort; echo "state=conflict" >> "$GITHUB_OUTPUT"; exit 1; }
           echo "state=candidate" >> "$GITHUB_OUTPUT"
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         if: steps.merge.outputs.state == 'candidate'
         with:
           python-version: "3.12"
