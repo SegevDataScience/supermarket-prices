@@ -91,7 +91,7 @@ body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 system-ui,"S
 main{max-width:760px;margin:0 auto;padding:var(--s4) var(--s4) calc(var(--bar) + var(--s6) + env(safe-area-inset-bottom))}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:8px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.skip{position:absolute;inset-inline-start:12px;top:-60px;background:var(--accent);color:var(--accent-ink);padding:8px 14px;border-radius:10px;z-index:50}
+.skip{position:absolute;inset-inline-start:12px;top:-80px;min-height:var(--tap);display:inline-flex;align-items:center;background:var(--accent);color:var(--accent-ink);padding:8px 14px;border-radius:10px;z-index:50}
 .skip:focus{top:12px}
 header{display:flex;align-items:center;gap:14px;margin:4px 0 20px}
 .logo{flex:none;width:52px;height:52px;border-radius:16px;display:grid;place-items:center;font-size:28px;background:var(--accent-soft)}
@@ -252,11 +252,11 @@ a.web:hover{text-decoration:underline}
 .topbar{position:sticky;top:0;z-index:30;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);
   border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
 .topbar .bar{max-width:760px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:var(--s3);padding:var(--s2) var(--s4);min-height:56px}
-.brand{display:flex;align-items:center;gap:var(--s2);min-width:0}
+.brand{display:flex;align-items:center;gap:var(--s2);min-width:0;flex:1 1 auto}
 .brand .logo{width:36px;height:36px;border-radius:10px;font-size:0;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center}
 .brand .logo .ic{width:22px;height:22px}
-.brand h1{margin:0;font-size:var(--fs-l);font-weight:800;line-height:1.2;white-space:nowrap}
-.locchip{display:inline-flex;align-items:center;gap:6px;min-height:var(--tap);max-width:60%;padding:6px 14px;border-radius:999px;
+.brand h1{margin:0;font-size:clamp(.95rem,4.2vw,var(--fs-l));font-weight:800;line-height:1.2;min-width:0;overflow-wrap:anywhere}
+.locchip{display:inline-flex;align-items:center;gap:6px;min-height:var(--tap);max-width:52%;min-width:0;flex:0 1 auto;padding:6px 14px;border-radius:999px;
   border:1.5px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:var(--fs-s);font-weight:600;cursor:pointer}
 .locchip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .locchip[aria-expanded=true]{border-color:var(--accent);background:var(--accent-soft)}
@@ -279,6 +279,7 @@ a.web:hover{text-decoration:underline}
 .actionbar .in{max-width:760px;margin:0 auto;display:flex;gap:var(--s3)}
 .actionbar .btn{min-height:52px;margin:0}
 .actionbar .btn.primary{flex:1 1 auto;font-size:var(--fs-l)}
+.leaflet-bar a,.leaflet-touch .leaflet-bar a{width:44px;height:44px;line-height:44px}
 .mapbtn{display:inline-flex;align-items:center;gap:4px;min-height:var(--tap);padding:4px 12px;margin-top:var(--s2);border-radius:999px;font:inherit;
   font-size:var(--fs-s);font-weight:600;color:var(--accent);background:var(--card);border:1.5px solid var(--accent);cursor:pointer}
 .row .mapbtn{margin-top:4px}
@@ -1169,6 +1170,13 @@ SEARCH_JS = r'''<script>
       $("pk-all").onclick = () => finish(true, true);
       $("pk-cancel").onclick = () => finish(false);
       dlg.oncancel = (e) => { e.preventDefault(); finish(false); };
+      dlg.onkeydown = (e) => {  // a real modal: Tab / Shift+Tab stay inside the dialog
+        if (e.key !== "Tab") return;
+        const f = [...dlg.querySelectorAll("button,input,select,textarea,summary,a[href],[tabindex='0']")].filter((x) => !x.disabled && x.offsetParent !== null);
+        if (!f.length) return;
+        const i = f.indexOf(document.activeElement), n = e.shiftKey ? (i <= 0 ? f.length - 1 : i - 1) : (i === f.length - 1 || i < 0 ? 0 : i + 1);
+        e.preventDefault(); f[n].focus();
+      };
       dlg.showModal();
       const first = dlg.querySelector("input:checked"); if (first) first.focus();
     });

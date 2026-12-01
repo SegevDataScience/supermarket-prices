@@ -107,11 +107,18 @@ const FOCUSVIS = `(() => { const el = document.activeElement; if (!el || el === 
   const on = (x) => x && ((x.outlineStyle !== "none" && parseFloat(x.outlineWidth) >= 2) || (x.boxShadow && x.boxShadow !== "none"));
   return on(s) || on(ls) ? "ok" : (el.id ? "#" + el.id : el.tagName.toLowerCase()); })()`;
 
+const WIDE = `(() => { const W = document.documentElement.clientWidth, out = [];
+  for (const el of document.querySelectorAll("body *")) { const r = el.getBoundingClientRect();
+    if (r.width && (r.left < -1 || r.right > W + 1) && !el.closest(".sr-only,.skip,dialog:not([open]),[hidden]")) {
+      const c = el.parentElement && (() => { const p = el.parentElement.getBoundingClientRect(); return p.left < -1 || p.right > W + 1; })();
+      if (!c) out.push((el.id ? "#" + el.id : el.tagName.toLowerCase() + (typeof el.className === "string" && el.className ? "." + el.className.split(" ")[0] : "")) + " " + Math.round(r.left) + ".." + Math.round(r.right)); } }
+  return out.slice(0, 8); })()`;
 const result = { states: {}, axe_serious: 0, axe_total: 0, small_targets: 0, focus_missing: 0, reflow_overflow: 0, picker_trap_ok: 0, js_errors: 0 };
 const note = (name, data) => { result.states[name] = data; };
 
 async function load(scheme) {
   await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: scheme }, { name: "prefers-reduced-motion", value: "reduce" }] });
+  await send("Storage.clearDataForOrigin", { origin: base.replace(/\/$/, ""), storageTypes: "local_storage,service_workers,cache_storage" });
   await send("Page.navigate", { url: base + "?qa=1" });
   for (let i = 0; i < 80; i++) { await sleep(500); if (await js(`!!document.getElementById("datapill") && !/טוען/.test(document.getElementById("datapill").textContent)`)) break; }
   await sleep(800);
@@ -129,7 +136,8 @@ async function check(name, opts = {}) {
   const taps = await js(TAPS) || [];
   note(name, { axe: a, small_targets: taps.slice(0, 12), small_count: taps.length });
   result.axe_serious += serious.length; result.axe_total += a.length; result.small_targets += taps.length;
-  console.log(`${name}: axe ${a.length} (serious/critical ${serious.length}) · small targets ${taps.length}`);
+  console.log(`${name}: axe ${a.length} (serious/critical ${serious.length}) · small targets ${taps.length}${taps.length ? " " + JSON.stringify(taps.slice(0, 6)) : ""}`);
+  serious.forEach((v) => console.log(`  axe ${v.impact}: ${v.id} x${v.nodes} ${JSON.stringify(v.targets)}`));
 }
 
 for (const scheme of ["light", "dark"]) {
@@ -175,10 +183,12 @@ for (const scheme of ["light", "dark"]) {
       for (const w of [320]) {
         await send("Emulation.setDeviceMetricsOverride", { ...VIEWS.mobile, width: w }); await sleep(600);
         const o = await js(`document.documentElement.scrollWidth - document.documentElement.clientWidth`);
+        console.log("overflowing at 320px:", JSON.stringify(await js(WIDE)));
         if (o > 1) over++;
         note(`reflow ${w}px results`, { overflow_px: o });
         await js(`window.scrollTo(0, 0); true`); await load("light");
         const o2 = await js(`document.documentElement.scrollWidth - document.documentElement.clientWidth`);
+        console.log("overflowing at 320px (home):", JSON.stringify(await js(WIDE)));
         if (o2 > 1) over++;
         note(`reflow ${w}px home`, { overflow_px: o2 });
         console.log(`reflow ${w}px: results ${o}px, home ${o2}px horizontal overflow`);
