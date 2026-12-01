@@ -21,6 +21,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from collections import Counter
 from datetime import datetime
 from pathlib import Path
@@ -44,8 +45,17 @@ def gcm_token():
     return tok
 
 
-def store_ids(chain, cache, env):
-    """Today's branch ids of a chain (its Stores file), written to the temp cache like the build does."""
+def store_ids(chain, cache, env, tries=3, wait=60):
+    """Today's branch ids of a chain (its Stores file); an empty list is retried (a portal hiccup at 06:30 left
+    Mahsanei HaShuk out of the 01.12.2026 relay, though it answered with 72 branches an hour later)."""
+    for attempt in range(tries):
+        ids = _store_ids(chain, cache, env)
+        if ids or attempt == tries - 1:
+            return ids
+        time.sleep(wait)
+
+
+def _store_ids(chain, cache, env):
     if chain == "carrefour":
         code = ("import sys, json; sys.path.insert(0, r'%s'); import chains as V; "
                 "print(json.dumps([s['store_id'] for s in V.cached_json('stores-carrefour', V.carrefour_stores)]))"
@@ -119,7 +129,7 @@ def main():
         st = P.LocalStore(a.store_dir) if a.store_dir else P.GitHubStore(
             os.environ.get("DATA_REPO", "SegevDataScience/supermarket-prices-data"), gcm_token())
         hb, _ = st.get_control("relay-heartbeat.json")
-        if hb and hb.get("day") == day and hb.get("ok"):
+        if hb and hb.get("day") == day and hb.get("complete") is True:  # an incomplete day is redone at the next logon
             print("today's relay already done")
             return
     tmp = Path(tempfile.mkdtemp(prefix="relay-"))
@@ -167,6 +177,7 @@ def main():
         cur, sha = store.get_control("relay-heartbeat.json")
         store.put_control("relay-heartbeat.json", {"at": datetime.now().astimezone().isoformat(timespec="seconds"),
                                                    "ok": any(r["ok"] for r in report.values()), "day": day,
+                                                   "complete": all(r["status"] != "no store list" for r in report.values()),
                                                    "chains": report, "release": tag}, sha)
         if not a.store_dir:
             pc_cutover(store, report, tmp)
