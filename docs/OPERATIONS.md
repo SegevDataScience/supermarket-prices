@@ -121,7 +121,7 @@ each job needs; every action pinned to a full commit SHA with the version as a c
 **Logs** (SEC7): 01.12.2026 all 59 public run logs were scanned (tokens, Windows user paths, e-mail, price rows). No
 secret leaked. Three runs of 24.11 (the old family page) printed the family's basket names and totals: the runs and
 two old caches were deleted, the FAMILY_CONFIG secret (not a credential) deleted, and `daily_page.py` no longer prints
-anything personal in CI. Re-run: the log scan in `ops/security_audit.py` history / this section's checklist.
+anything personal in CI. Logs are kept 90 days; to re-check, download a run's logs (run page -> Download log archive) and search them for tokens, user paths and personal names.
 
 **Secrets** (SEC8)
 | secret | where | scope | expiry | used by |
