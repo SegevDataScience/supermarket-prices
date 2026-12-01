@@ -6,10 +6,10 @@ on:
     branches: [main]
     paths: [".github/workflows/source-test.yml"]
   workflow_dispatch: {}
-permissions:
-  contents: read
+permissions: {}   # nothing by default; each job asks for what it needs
 jobs:
   test:
+    permissions: {}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

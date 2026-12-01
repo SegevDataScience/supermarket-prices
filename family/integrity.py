@@ -310,3 +310,16 @@ def carrefour_shared_inner(cache, day):
         _reject(cache, sid, day, why)
     report["rejected"] = sorted(rejected, key=int)
     return report
+
+
+KAGGLE_CREDIT = ('<li class=kcredit><b>מקור חלק מהמחירים היום:</b> המאגר '
+                 '<a href="https://www.kaggle.com/datasets/erlichsefi/israeli-supermarkets-2024" rel="noopener">'
+                 'israeli-supermarkets-2024</a> של erlichsefi ב-Kaggle, ברישיון '
+                 '<a href="https://creativecommons.org/licenses/by-nc-sa/3.0/igo/" rel="noopener license">CC BY-NC-SA 3.0 IGO</a>;'
+                 ' המחירים מהמאגר הזה מוצעים כאן באותו רישיון.</li>')
+
+
+def kaggle_credit(stores):
+    """The Kaggle credit line (CC BY-NC-SA) - only when the published data has a Kaggle-sourced branch (build source
+    tag "src"); otherwise "" (no source / credit text on the site at all). stores = site/data/stores.json "stores"."""
+    return KAGGLE_CREDIT if any((s or {}).get("src") == "kaggle" for s in stores or []) else ""

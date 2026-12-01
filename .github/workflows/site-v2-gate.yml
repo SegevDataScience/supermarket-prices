@@ -4,7 +4,8 @@
 #   3. the v2 site built from today's data (private repo, release "state") passes the privacy check,
 #   4. the medians of 3 speed runs (ops/perf_check.mjs, throttled mobile) and of 3 Lighthouse runs meet every target
 #      (ops/site_gate.py: P1a/P1b/P1c, P3, P4, S4 site size, P5 Lighthouse).
-# Then the merge is pushed to main (the next daily run publishes the v2 site). Every result goes to
+# Then the open site-v2 -> main pull request is merged at exactly the tested commit (main's ruleset still requires
+# the "tests" and "privacy" checks; the next daily run publishes the v2 site). Every result goes to
 # control/site-v2-gate.json in the private repo ("Daily status" shows it). Logs: numbers only, never data or secrets.
 name: site-v2 gate
 
@@ -13,8 +14,7 @@ on:
     - cron: "20 9 * * *"     # after the daily pipeline
   workflow_dispatch: {}
 
-permissions:
-  contents: write            # push the merge to main
+permissions: {}   # nothing by default; each job asks for what it needs
 
 concurrency:
   group: site-v2-gate
@@ -22,14 +22,18 @@ concurrency:
 
 jobs:
   gate:
+    permissions:
+      contents: write        # merging a PR writes main (the ruleset still requires the checks)
+      pull-requests: write   # merge the open site-v2 -> main PR
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
       DATA_TOKEN: ${{ secrets.ACTIONS_DATA_TOKEN }}
       PYTHONIOENCODING: utf-8
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          persist-credentials: false
           ref: main
           fetch-depth: 0
       - name: 1. merge site-v2 into main (local)
@@ -40,11 +44,11 @@ jobs:
           if git merge-base --is-ancestor origin/site-v2 HEAD; then echo "state=merged" >> "$GITHUB_OUTPUT"; echo "already merged"; exit 0; fi
           git merge --no-ff --no-edit -m "Merge site-v2 (gate passed: QA + speed targets)" origin/site-v2 || { git merge --abort; echo "state=conflict" >> "$GITHUB_OUTPUT"; exit 1; }
           echo "state=candidate" >> "$GITHUB_OUTPUT"
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         if: steps.merge.outputs.state == 'candidate'
         with:
           python-version: "3.12"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         if: steps.merge.outputs.state == 'candidate'
         with:
           node-version: "22"
@@ -83,9 +87,16 @@ jobs:
         run: |
           set -o pipefail
           python ops/site_gate.py run1.json run2.json run3.json --lighthouse lh1.json lh2.json lh3.json --out gate.json | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: 5. push the merge to main
+      - name: 5. merge the open site-v2 -> main pull request (exactly the tested commit; main's required checks apply)
         if: steps.merge.outputs.state == 'candidate'
-        run: git push origin HEAD:main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          head=$(git rev-parse origin/site-v2)
+          n=$(gh api "repos/$REPO/pulls?state=open&base=main&head=${REPO%%/*}:site-v2" --jq '.[0].number // empty')
+          if [ -z "$n" ]; then echo "no open site-v2 -> main pull request (the owner opens it once)"; exit 1; fi
+          gh api -X PUT "repos/$REPO/pulls/$n/merge" -f merge_method=merge -f sha="$head"             -f commit_title="Merge site-v2 (gate passed: QA + speed targets)" --jq .merged
       - name: result -> control/site-v2-gate.json
         if: always() && env.DATA_TOKEN != ''
         env:

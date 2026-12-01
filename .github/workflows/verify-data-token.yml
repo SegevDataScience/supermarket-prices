@@ -6,10 +6,10 @@ on:
     branches: [main]
     paths: [".github/workflows/verify-data-token.yml"]
   workflow_dispatch: {}
-permissions:
-  contents: read
+permissions: {}   # nothing by default; each job asks for what it needs
 jobs:
   verify:
+    permissions: {}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -34,3 +34,10 @@ jobs:
           n=$(gh api -X POST "repos/$REPO/issues" -f title="Token test $GITHUB_RUN_ID" -f body="Automatic check of ACTIONS_DATA_TOKEN; closed right away." --jq .number)
           echo "opened #$n"
           gh api -X PATCH "repos/$REPO/issues/$n" -f state=closed -f state_reason=completed --jq .state
+      - name: record the rotation date (control/token-rotated.json; the weekly secret scan reminds after a year)
+        run: |
+          sha=$(gh api "repos/$REPO/contents/token-rotated.json?ref=control" --jq .sha 2>/dev/null || true)
+          body=$(printf '{"ACTIONS_DATA_TOKEN": "%s"}' "$(date -u +%F)" | base64 -w0)
+          gh api -X PUT "repos/$REPO/contents/token-rotated.json" -f message="token rotated/verified" -f branch=control \
+            -f content="$body" ${sha:+-f sha="$sha"} --jq .commit.sha > /dev/null
+          echo "rotation date recorded"

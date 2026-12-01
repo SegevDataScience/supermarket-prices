@@ -289,6 +289,46 @@ class SiteGate(unittest.TestCase):
         self.assertTrue(G.evaluate([good, slow, good], [92] * 3)[0])                 # median of 3
 
 
+class WorkflowRules(unittest.TestCase):
+    """SEC6, enforced by CI: minimal permissions per job, actions pinned to a full commit SHA, no pull_request_target,
+    no ${{ }} expression inside a run: script (values go through env:), no set -x."""
+    def test_every_workflow(self):
+        import re
+        bad = []
+        for f in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
+            t = f.read_text(encoding="utf-8")
+            if not re.search(r"^permissions: \{\}", t, re.M):
+                bad.append(f"{f.name}: top-level permissions not {{}}")
+            jobs = t[t.index("\njobs:"):]
+            for m in re.finditer(r"^  ([A-Za-z0-9_-]+):\n((?:    .*\n|\s*\n)+)", jobs, re.M):
+                if not re.search(r"^    permissions:", m.group(2), re.M):
+                    bad.append(f"{f.name}: job {m.group(1)} has no permissions")
+            for u in re.findall(r"uses: ([^\s#]+)", t):
+                if not u.startswith("./") and not re.fullmatch(r"[\w.-]+/[\w./-]+@[0-9a-f]{40}", u):
+                    bad.append(f"{f.name}: not pinned to a SHA: {u}")
+            if "pull_request_target" in t:
+                bad.append(f"{f.name}: pull_request_target")
+            if re.search(r"^\s*set -x", t, re.M):
+                bad.append(f"{f.name}: set -x")
+            lines = t.split("\n")
+            for i, line in enumerate(lines):
+                m = re.match(r"^(\s*)(?:- )?run: (.*)$", line)
+                if not m:
+                    continue
+                ind = len(m.group(1))
+                body = [m.group(2)] + [l for l in _block(lines, i + 1, ind)]
+                if any("${{" in b for b in body):
+                    bad.append(f"{f.name}:{i + 1}: expression inside run:")
+        self.assertEqual(bad, [])
+
+
+def _block(lines, start, ind):
+    for l in lines[start:]:
+        if l.strip() and len(l) - len(l.lstrip()) <= ind:
+            return
+        yield l
+
+
 class History(unittest.TestCase):
     def test_snapshot_delta_apply_restore(self):
         with tempfile.TemporaryDirectory() as d:
