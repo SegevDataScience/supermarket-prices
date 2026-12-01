@@ -167,7 +167,7 @@ for (const scheme of ["light", "dark"]) {
         result.picker_trap_ok = inside && closed && back === "go" ? 1 : 0;
         note("picker keyboard", { focus_stays_inside: inside, esc_closes: closed, focus_returns_to: back });
         console.log(`picker keyboard: inside ${inside}, Esc closes ${closed}, focus back to #${back}`);
-        await js(`(() => { const T = window.__dlg = [], t0 = performance.now(), P = HTMLDialogElement.prototype, st = () => (new Error().stack || "").split("\n").slice(2, 6).map((x) => x.trim().slice(0, 90)).join(" < ");
+        await js(`(() => { const T = window.__dlg = [], t0 = performance.now(), P = HTMLDialogElement.prototype, st = () => (new Error().stack || "").split("\\n").slice(2, 6).map((x) => x.trim().slice(0, 90)).join(" < ");
           for (const m of ["showModal", "close"]) { const o = P[m]; P[m] = function (...a) { T.push([Math.round(performance.now() - t0), m, st()]); return o.apply(this, a); }; }
           const d = document.getElementById("picker"); ["cancel", "close"].forEach((ev) => d.addEventListener(ev, () => T.push([Math.round(performance.now() - t0), "event " + ev, ""])));
           return true; })()`);
