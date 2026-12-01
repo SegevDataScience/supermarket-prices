@@ -3,24 +3,22 @@
 Work in progress: the full runbook (daily run, monitoring, restore, secrets, costs) is written as the VM setup
 proceeds. This file names secrets only, never their values.
 
-## Cutover: from the PC to the VM
+## Daily schedule and the automatic cutover (PC -> GitHub Actions)
 
-Do this **only after the VM has completed 2 successful scheduled runs in a row** (check `heartbeat.json` on the
-`control` branch of the private data repo: `vm_last_ok` on two consecutive days, and the live page's footer
-"מחירים מעודכנים ל-" from a VM build).
-
-1. **Stop the PC publisher.** Disable the Windows scheduled task `SupermarketFamilyPage` (and any other PC schedule),
-   so the VM is the only primary publisher:
-   `Disable-ScheduledTask -TaskName SupermarketFamilyPage`, then prove it with
-   `Get-ScheduledTask -TaskName SupermarketFamilyPage | Select-Object TaskName, State` (State = Disabled).
-   `Get-ScheduledTask | Where-Object { $_.Actions.Execute -match 'python|\.bat' }` lists any other schedule to check.
-2. **Remove the old publish path.** Delete the public `pages` branch and remove the push trigger and the
-   "pages branch" step from `.github/workflows/family-page.yml` (acceptance item L3).
-3. **Relay-bundle cleanup built and tested** (before the cutover): relay-YYYY-MM-DD releases older than 3 days are
-   deleted only after their data is confirmed in the history backup (full/delta); each deletion is logged in
-   health.json; an unconsumed bundle is never deleted.
-4. **Check the PC.** Run `ops/check_no_local_data.py`; then ask the owner before cleaning the local price cache
-   (show the list of folders/files and the total size first; acceptance item L1).
+- **Daily pipeline** (`.github/workflows/pipeline.yml`): 05:30 UTC, with backup times 06:40, 08:50 and 11:10 UTC
+  because GitHub may delay or drop a scheduled event. A backup time exits at once if today already had a successful
+  Actions run (`--skip-if-done`, `heartbeat.json` `actions_last_ok`). Each scheduled run writes the UTC day's result
+  into `heartbeat.json` `scheduled_days` (any success that day counts).
+- **Cutover** (`.github/workflows/cutover.yml`, 08:30 / 13:30 / 19:30 UTC, idempotent): when the two newest
+  `scheduled_days` are consecutive days, both successful, and the newer is today or yesterday, it deletes the public
+  `pages` branch (the old PC publish path, acceptance L3) and sets `cutover=done` in `control/flags.json`.
+- **PC side** (`ops/relay.py` `pc_cutover`, at the relay task's next run after `cutover=done`): disables
+  `SupermarketFamilyPage`, runs `ops/check_no_local_data.py`, and deletes local price/history data only if the history
+  backfill is confirmed in the private repo AND a restore test from it passes (pre-approved by the owner). Keeps code,
+  config, lists.json and history.json. Every deleted path and size -> `control/cleanup-log.json`; result in
+  `relay-heartbeat.json` `pc_cutover` and in the "Daily status" issue.
+- **Relay-bundle cleanup**: relay-YYYY-MM-DD releases older than 3 days are deleted only after their data is in the
+  history backup (full/delta); each deletion is logged in health.json.
 
 ## Carrefour branch-ID table
 

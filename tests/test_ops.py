@@ -212,6 +212,31 @@ class Sources(unittest.TestCase):
             self.assertEqual(rep["used"]["victory"], "pc-relay 2026-12-01 (3 days old)")   # Kaggle had nothing -> (c)
 
 
+class Schedule(unittest.TestCase):
+    """Backup cron times skip once today succeeded; cutover counts consecutive days with a scheduled success."""
+    def test_skip_and_cutover_days(self):
+        with tempfile.TemporaryDirectory() as d:
+            s = P.LocalStore(d)
+            self.assertFalse(P.done_today(s, "actions"))
+            P.heartbeat(s, "actions", False, None, scheduled=True)
+            self.assertFalse(P.done_today(s, "actions"))
+            P.heartbeat(s, "actions", True, "20261201", scheduled=True)   # a backup time succeeded the same day
+            self.assertTrue(P.done_today(s, "actions"))
+            hb, _ = s.get_control("heartbeat.json")
+            self.assertEqual(list(hb["scheduled_days"].values()), [True])
+            P.heartbeat(s, "actions", False, None, scheduled=True)  # a later failure doesn't undo the day's success
+            hb, _ = s.get_control("heartbeat.json")
+            self.assertEqual(list(hb["scheduled_days"].values()), [True])
+        R = P.cutover_ready
+        self.assertTrue(R({"scheduled_days": {"20261201": True, "20261202": True}}, "20261202"))
+        self.assertTrue(R({"scheduled_days": {"20261201": True, "20261202": True}}, "20261203"))
+        self.assertFalse(R({"scheduled_days": {"20261201": True, "20261202": True}}, "20261205"))   # stale
+        self.assertFalse(R({"scheduled_days": {"20261201": True, "20261203": True}}, "20261203"))   # a gap
+        self.assertFalse(R({"scheduled_days": {"20261201": True, "20261202": False}}, "20261202"))
+        self.assertFalse(R({"scheduled_days": {"20261202": True}}, "20261202"))
+        self.assertFalse(R({}, "20261202"))
+
+
 class History(unittest.TestCase):
     def test_snapshot_delta_apply_restore(self):
         with tempfile.TemporaryDirectory() as d:

@@ -1,10 +1,13 @@
-# Automatic cutover: once the daily pipeline has 2 consecutive successful SCHEDULED runs, delete the public "pages"
+# Automatic cutover: once the daily pipeline has successful SCHEDULED runs on 2 consecutive days (heartbeat
+# scheduled_days; backup cron times that skip don't count), delete the public "pages"
 # branch (the old PC publish path) and set cutover=done in control/flags.json of the private repo. The PC relay task
 # sees the flag and finishes the PC side (disables the old full-build task, checks and cleans local data).
 name: Cutover
 on:
   schedule:
-    - cron: "30 8 * * *"     # after the daily pipeline (05:30 UTC)
+    - cron: "30 8 * * *"     # after the daily pipeline (05:30 UTC); later times in case GitHub drops one (idempotent)
+    - cron: "30 13 * * *"
+    - cron: "30 19 * * *"
   workflow_dispatch: {}
 permissions:
   contents: write            # delete the "pages" branch
@@ -15,6 +18,10 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q -r requirements.txt   # pipeline -> history imports pyarrow
       - name: check and cut over
         env:
           GH_TOKEN: ${{ github.token }}
@@ -35,11 +42,13 @@ jobs:
           flags = flags or {}
           if flags.get("cutover") == "done":
               print("cutover already done"); sys.exit(0)
-          _, runs = api(f"/repos/{os.environ['REPO']}/actions/workflows/pipeline.yml/runs?event=schedule&status=completed&per_page=2")
-          last = [r["conclusion"] for r in (runs or {}).get("workflow_runs", [])]
-          print("last scheduled runs:", last)
-          if len(last) < 2 or any(c != "success" for c in last):
-              print("not yet: need 2 consecutive successful scheduled runs"); sys.exit(0)
+          from pipeline import cutover_ready
+          import datetime as dt
+          hb, _ = store.get_control("heartbeat.json")
+          days = (hb or {}).get("scheduled_days", {})
+          print("scheduled days:", days)
+          if not cutover_ready(hb, dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d")):
+              print("not yet: need successful scheduled runs on 2 consecutive days"); sys.exit(0)
           code, _ = api(f"/repos/{os.environ['REPO']}/git/refs/heads/pages", "DELETE")
           print("delete pages branch:", code)
           if code not in (204, 422, 404):

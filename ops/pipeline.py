@@ -285,14 +285,39 @@ def release(store, run_id):
                                         "runner": cur["runner"]}, sha)
 
 
-def heartbeat(store, runner, ok, data_date, extra=None):
+def heartbeat(store, runner, ok, data_date, extra=None, scheduled=False):
+    """control/heartbeat.json. scheduled=True (a cron-started Actions run): the UTC day's result goes into
+    scheduled_days {day: ok} (any success that day counts; last 14 days) - what the automatic cutover counts."""
     cur, sha = store.get_control("heartbeat.json")
     hb = dict(cur or {})
     hb[runner] = {"at": now().isoformat(timespec="seconds"), "ok": ok, "data_date": data_date, **(extra or {})}
     if ok:
         hb[f"{runner}_last_ok"] = hb[runner]["at"]
         hb["last_ok"] = {"runner": runner, "at": hb[runner]["at"], "data_date": data_date}
+    if scheduled:
+        days = dict(hb.get("scheduled_days") or {})
+        day = now().strftime("%Y%m%d")
+        days[day] = bool(days.get(day)) or ok
+        hb["scheduled_days"] = dict(sorted(days.items())[-14:])
     store.put_control("heartbeat.json", hb, sha)
+
+
+def done_today(store, runner):
+    """True if this runner already had a successful run today (UTC) - backup cron times then skip."""
+    hb, _ = store.get_control("heartbeat.json")
+    last = (hb or {}).get(f"{runner}_last_ok") or ""
+    return last[:10] == now().strftime("%Y-%m-%d")
+
+
+def cutover_ready(hb, today):
+    """The automatic cutover's rule: the two most recent days in scheduled_days are consecutive calendar days, both
+    successful, and the newer one is today or yesterday (UTC)."""
+    days = sorted((hb or {}).get("scheduled_days", {}).items())[-2:]
+    if len(days) < 2 or not all(ok for _, ok in days):
+        return False
+    d1, d2 = (datetime.strptime(d, "%Y%m%d") for d, _ in days)
+    t = datetime.strptime(today, "%Y%m%d")
+    return (d2 - d1).days == 1 and (t - d2).days in (0, 1)
 
 
 # ---------------- issues ----------------
@@ -319,6 +344,7 @@ def main(argv=None):
     ap.add_argument("--store-dir", help="a local folder instead of the private repo")
     ap.add_argument("--no-publish", action="store_true")
     ap.add_argument("--from-cache", metavar="DAY")
+    ap.add_argument("--skip-if-done", action="store_true", help="exit if this runner already succeeded today (backup cron times)")
     a = ap.parse_args(argv)
 
     work = Path(a.work).resolve()
@@ -334,6 +360,9 @@ def main(argv=None):
     run_id = f"{a.runner}-{os.getpid()}-{int(time.time())}"
     tag = {"vm": "VM", "actions": "Actions", "pc": "PC"}[a.runner]
 
+    if a.skip_if_done and done_today(store, a.runner):
+        log("already a successful run today - nothing to do (backup cron time)")
+        return 0
     if not acquire(store, a.runner, run_id, log):
         return 0
     t0, ok, data_date, problems = time.time(), False, None, []
@@ -355,7 +384,7 @@ def main(argv=None):
                    f"{now().isoformat(timespec='minutes')}: {'; '.join(problems)[:1500]}\nLog: release logs-{stamp[:6]}, "
                    f"{log.path.name}. The site keeps its last good data." if not ok else f"Recovered: run OK at {now().isoformat(timespec='minutes')}.")
         try:
-            heartbeat(store, a.runner, ok, data_date, {"seconds": took})
+            heartbeat(store, a.runner, ok, data_date, {"seconds": took}, scheduled=os.environ.get("GITHUB_EVENT_NAME") == "schedule")
             if not a.store_dir:
                 daily_status(store, repo, token, a, ok, took, problems, log)
         except Exception as e:  # noqa: BLE001 - status reporting must not hide the run's result

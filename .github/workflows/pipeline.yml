@@ -7,8 +7,11 @@
 name: Daily pipeline
 
 on:
-  schedule:
+  schedule:                # GitHub may delay or drop a scheduled event: 3 backup times, each skips if today already succeeded
     - cron: "30 5 * * *"
+    - cron: "40 6 * * *"
+    - cron: "50 8 * * *"
+    - cron: "10 11 * * *"
   workflow_dispatch: {}
 
 permissions:
@@ -39,4 +42,4 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           SITE_REPO: ${{ github.repository }}
           PYTHONIOENCODING: utf-8
-        run: python -B ops/pipeline.py --runner actions --work "$RUNNER_TEMP/work"
+        run: python -B ops/pipeline.py --runner actions --work "$RUNNER_TEMP/work" ${{ github.event_name == 'schedule' && '--skip-if-done' || '' }}
