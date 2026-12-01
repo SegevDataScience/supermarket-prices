@@ -167,9 +167,15 @@ for (const scheme of ["light", "dark"]) {
         result.picker_trap_ok = inside && closed && back === "go" ? 1 : 0;
         note("picker keyboard", { focus_stays_inside: inside, esc_closes: closed, focus_returns_to: back });
         console.log(`picker keyboard: inside ${inside}, Esc closes ${closed}, focus back to #${back}`);
+        await js(`(() => { const T = window.__dlg = [], t0 = performance.now(), P = HTMLDialogElement.prototype, st = () => (new Error().stack || "").split("\n").slice(2, 6).map((x) => x.trim().slice(0, 90)).join(" < ");
+          for (const m of ["showModal", "close"]) { const o = P[m]; P[m] = function (...a) { T.push([Math.round(performance.now() - t0), m, st()]); return o.apply(this, a); }; }
+          const d = document.getElementById("picker"); ["cancel", "close"].forEach((ev) => d.addEventListener(ev, () => T.push([Math.round(performance.now() - t0), "event " + ev, ""])));
+          return true; })()`);
         await js(`const g = document.getElementById("go"); g.focus(); g.click(); true`);
+        await sleep(300); console.log(`re-search: go after 300 ms "${await js(`document.getElementById("go").textContent`)}"`);
         const t0 = Date.now(), again = await runUntil(`${PICKER} || ${RESULTS}`, 180000); await sleep(400);   // the picker can take ~40 s (P3)
         console.log(`re-search after Esc: picker ${await js(PICKER)}, results ${await js(RESULTS)}, ${again ? "after" : "nothing after"} ${Math.round((Date.now() - t0) / 1000)} s, go disabled ${await js(`document.getElementById("go").disabled`)}`);
+        console.log(`dialog calls: ${JSON.stringify(await js(`window.__dlg`))}`);
       }
       await js(`document.getElementById("pk-all").click(); true`);
     } else note(`picker ${tag}`, { shown: false });
