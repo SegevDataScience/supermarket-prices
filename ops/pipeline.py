@@ -302,11 +302,11 @@ def heartbeat(store, runner, ok, data_date, extra=None, scheduled=False):
     store.put_control("heartbeat.json", hb, sha)
 
 
-def done_today(store, runner):
-    """True if this runner already had a successful run today (UTC) - backup cron times then skip."""
+def done_today(store):
+    """True if a scheduled run already succeeded today (UTC) - backup cron times then skip. A manual run doesn't count,
+    so a manual rebuild never costs the day its place in the cutover count."""
     hb, _ = store.get_control("heartbeat.json")
-    last = (hb or {}).get(f"{runner}_last_ok") or ""
-    return last[:10] == now().strftime("%Y-%m-%d")
+    return bool(((hb or {}).get("scheduled_days") or {}).get(now().strftime("%Y%m%d")))
 
 
 def cutover_ready(hb, today):
@@ -344,7 +344,7 @@ def main(argv=None):
     ap.add_argument("--store-dir", help="a local folder instead of the private repo")
     ap.add_argument("--no-publish", action="store_true")
     ap.add_argument("--from-cache", metavar="DAY")
-    ap.add_argument("--skip-if-done", action="store_true", help="exit if this runner already succeeded today (backup cron times)")
+    ap.add_argument("--skip-if-done", action="store_true", help="exit if a scheduled run already succeeded today (backup cron times)")
     a = ap.parse_args(argv)
 
     work = Path(a.work).resolve()
@@ -360,8 +360,8 @@ def main(argv=None):
     run_id = f"{a.runner}-{os.getpid()}-{int(time.time())}"
     tag = {"vm": "VM", "actions": "Actions", "pc": "PC"}[a.runner]
 
-    if a.skip_if_done and done_today(store, a.runner):
-        log("already a successful run today - nothing to do (backup cron time)")
+    if a.skip_if_done and done_today(store):
+        log("a scheduled run already succeeded today - nothing to do (backup cron time)")
         return 0
     if not acquire(store, a.runner, run_id, log):
         return 0

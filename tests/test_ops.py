@@ -217,11 +217,13 @@ class Schedule(unittest.TestCase):
     def test_skip_and_cutover_days(self):
         with tempfile.TemporaryDirectory() as d:
             s = P.LocalStore(d)
-            self.assertFalse(P.done_today(s, "actions"))
+            self.assertFalse(P.done_today(s))
+            P.heartbeat(s, "actions", True, "20261201")                   # a manual run: backups still run
+            self.assertFalse(P.done_today(s))
             P.heartbeat(s, "actions", False, None, scheduled=True)
-            self.assertFalse(P.done_today(s, "actions"))
+            self.assertFalse(P.done_today(s))
             P.heartbeat(s, "actions", True, "20261201", scheduled=True)   # a backup time succeeded the same day
-            self.assertTrue(P.done_today(s, "actions"))
+            self.assertTrue(P.done_today(s))
             hb, _ = s.get_control("heartbeat.json")
             self.assertEqual(list(hb["scheduled_days"].values()), [True])
             P.heartbeat(s, "actions", False, None, scheduled=True)  # a later failure doesn't undo the day's success

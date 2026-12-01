@@ -6,8 +6,8 @@ proceeds. This file names secrets only, never their values.
 ## Daily schedule and the automatic cutover (PC -> GitHub Actions)
 
 - **Daily pipeline** (`.github/workflows/pipeline.yml`): 05:30 UTC, with backup times 06:40, 08:50 and 11:10 UTC
-  because GitHub may delay or drop a scheduled event. A backup time exits at once if today already had a successful
-  Actions run (`--skip-if-done`, `heartbeat.json` `actions_last_ok`). Each scheduled run writes the UTC day's result
+  because GitHub may delay or drop a scheduled event. A backup time exits at once if a scheduled run already succeeded
+  today (`--skip-if-done`; a manual run doesn't count, so it never costs the day its place in the cutover count). Each scheduled run writes the UTC day's result
   into `heartbeat.json` `scheduled_days` (any success that day counts).
 - **Cutover** (`.github/workflows/cutover.yml`, 08:30 / 13:30 / 19:30 UTC, idempotent): when the two newest
   `scheduled_days` are consecutive days, both successful, and the newer is today or yesterday, it deletes the public
