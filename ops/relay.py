@@ -77,6 +77,27 @@ def _store_ids(chain, cache, env):
     return [str(s["store_id"]) for s in json.loads(lists[-1].read_text(encoding="utf-8"))] if lists else []
 
 
+def dispatch_pipeline(store):
+    """Start the daily pipeline now (workflow_dispatch, trigger=relay) - a second clock besides GitHub's cron, which
+    did not fire for this repo on 01.12.2026. The pipeline skips itself if a scheduled run already succeeded today.
+    The result goes into the relay heartbeat; a failure never fails the relay."""
+    import urllib.request
+    code = None
+    try:
+        req = urllib.request.Request(
+            "https://api.github.com/repos/SegevDataScience/supermarket-prices/actions/workflows/pipeline.yml/dispatches",
+            data=json.dumps({"ref": "main", "inputs": {"trigger": "relay"}}).encode(), method="POST",
+            headers={"Authorization": "Bearer " + store.token, "Accept": "application/vnd.github+json",
+                     "User-Agent": "supermarket-relay", "Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=60) as r:
+            code = r.status
+    except Exception as e:  # noqa: BLE001
+        code = f"{type(e).__name__}: {getattr(e, 'code', '')}"
+    hb, sha = store.get_control("relay-heartbeat.json")
+    store.put_control("relay-heartbeat.json", {**(hb or {}), "pipeline_dispatch": code}, sha)
+    print("pipeline started:", code)
+
+
 def pc_cutover(store, report, tmp):
     """After the automatic cutover (control/flags.json cutover=done), once: disable the old PC full-build task, and -
     pre-approved by the owner, only if the history backfill is confirmed in the private repo AND a restore test from
@@ -191,6 +212,7 @@ def main():
                                                    "chains": report, "release": tag}, sha)
         if not a.store_dir:
             pc_cutover(store, report, tmp)
+            dispatch_pipeline(store)
         print(f"relay done: {tag}, {sn['branches']} branches, {sn['rows']} rows, {size / 1e6:.2f} MB")
     finally:
         if a.keep:

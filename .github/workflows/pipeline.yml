@@ -12,7 +12,11 @@ on:
     - cron: "40 6 * * *"
     - cron: "50 8 * * *"
     - cron: "10 11 * * *"
-  workflow_dispatch: {}
+  workflow_dispatch:       # by hand, or by the PC relay right after its upload (trigger=relay: an unattended run)
+    inputs:
+      trigger:
+        description: "manual / relay"
+        default: "manual"
 
 permissions: {}   # nothing by default; each job asks for what it needs
 
@@ -46,6 +50,7 @@ jobs:
           SITE_REPO: ${{ github.repository }}
           PYTHONIOENCODING: utf-8
           EVENT: ${{ github.event_name }}
+          TRIGGER: ${{ inputs.trigger }}
         run: |
-          if [ "$EVENT" = "schedule" ]; then skip=--skip-if-done; else skip=; fi
+          if [ "$EVENT" = "schedule" ] || [ "$TRIGGER" = "relay" ]; then skip=--skip-if-done; else skip=; fi
           python -B ops/pipeline.py --runner actions --work "$RUNNER_TEMP/work" $skip
