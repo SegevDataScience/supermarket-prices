@@ -77,16 +77,18 @@ def km(v):
 
 
 PAGE_CSS = r'''
-:root{--bg:#f5f6f2;--card:#ffffff;--card2:#f3f5f1;--line:#dfe4dd;--text:#18201d;--muted:#55605b;
+:root{--fs-xs:.8125rem;--fs-s:.875rem;--fs-m:1rem;--fs-l:1.125rem;--fs-xl:1.375rem;--fs-2xl:1.75rem;
+  --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;--tap:44px;--bar:72px;
+  --bg:#f5f6f2;--card:#ffffff;--card2:#f3f5f1;--line:#dfe4dd;--text:#18201d;--muted:#55605b;
   --accent:#0d7a5c;--accent-ink:#ffffff;--accent-soft:#e3f2ec;--warn:#9a5200;--warn-soft:#fff4e2;--good:#0d7a5c;
-  --price:#0b5e47;--focus:#1b6fe0;--shadow:0 1px 2px rgb(16 24 20/.05),0 6px 20px rgb(16 24 20/.06);--radius:18px}
+  --price:#0b5e47;--focus:#1557b8;--shadow:0 1px 2px rgb(16 24 20/.05),0 6px 20px rgb(16 24 20/.06);--radius:18px}
 @media (prefers-color-scheme:dark){:root{--bg:#0e1311;--card:#161d1a;--card2:#1d2622;--line:#2b3631;--text:#ebf1ee;--muted:#a6b3ad;
   --accent:#4cc9a0;--accent-ink:#06261b;--accent-soft:#183329;--warn:#f2b45a;--warn-soft:#2e2414;--good:#5fd6ad;
-  --price:#7fe3c0;--focus:#7fb4ff;--shadow:0 1px 2px rgb(0 0 0/.3),0 8px 24px rgb(0 0 0/.25)}}
+  --price:#7fe3c0;--focus:#8fbfff;--shadow:0 1px 2px rgb(0 0 0/.3),0 8px 24px rgb(0 0 0/.25)}}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 system-ui,"Segoe UI",Arial,sans-serif}
-main{max-width:760px;margin:0 auto;padding:24px 16px 48px}
+main{max-width:760px;margin:0 auto;padding:var(--s4) var(--s4) calc(var(--bar) + var(--s6) + env(safe-area-inset-bottom))}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:8px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .skip{position:absolute;inset-inline-start:12px;top:-60px;background:var(--accent);color:var(--accent-ink);padding:8px 14px;border-radius:10px;z-index:50}
@@ -113,7 +115,7 @@ textarea{padding:12px 14px;resize:vertical;min-height:150px;line-height:1.6}
 input:hover,select:hover,textarea:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 25%,transparent)}
 input:disabled{background:var(--card2);color:var(--muted);cursor:not-allowed}
-::placeholder{color:color-mix(in srgb,var(--muted) 80%,transparent)}
+::placeholder{color:var(--muted);opacity:1}
 .ac{position:relative}
 .ac-list{position:absolute;top:calc(100% + 4px);inset-inline:0;z-index:20;max-height:280px;overflow:auto;background:var(--card);
   border:1.5px solid var(--accent);border-radius:12px;box-shadow:var(--shadow);padding:4px}
@@ -128,7 +130,7 @@ input:disabled{background:var(--card2);color:var(--muted);cursor:not-allowed}
 .btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);flex:1 1 220px;font-size:1.05rem;font-weight:700}
 .btn.primary:hover{filter:brightness(1.07)}
 .btn:disabled{opacity:.65;cursor:progress}
-.btn.small{min-height:40px;padding:8px 14px;font-size:.92rem}
+.btn.small{min-height:var(--tap);padding:8px 14px;font-size:var(--fs-s)}
 #out{margin-top:8px}
 #out:empty{display:none}
 .meta{color:var(--muted);font-size:.9rem;margin:18px 0 0}
@@ -150,7 +152,7 @@ h3{font-size:1.02rem;margin:22px 0 10px;font-weight:700}
 .price{text-align:end;white-space:nowrap} .price b{font-size:1.1rem;font-variant-numeric:tabular-nums}
 .price small.ok{color:var(--good)} .price small.partial{color:var(--warn)}
 details.more{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
-details.more summary{cursor:pointer;font-weight:700;list-style:none;min-height:40px;display:flex;align-items:center;gap:8px}
+details.more summary{cursor:pointer;font-weight:700;list-style:none;min-height:var(--tap);display:flex;align-items:center;gap:8px}
 details.more summary::-webkit-details-marker{display:none}
 details.more summary::before{content:"";width:8px;height:8px;border-inline-start:2px solid var(--accent);border-bottom:2px solid var(--accent);transform:rotate(45deg);transition:transform .15s;margin-inline-end:4px}
 details.more[open] summary::before{transform:rotate(-45deg)}
@@ -160,10 +162,10 @@ details.more[open] summary::before{transform:rotate(-45deg)}
 .pline b{font-variant-numeric:tabular-nums;white-space:nowrap}
 .pline i{font-style:normal;font-size:.75rem;color:var(--warn);border:1px solid color-mix(in srgb,var(--warn) 45%,transparent);border-radius:6px;padding:0 6px;margin-inline-start:4px}
 .pline.cheap b{color:var(--good)}
-details.all summary{cursor:pointer;color:var(--accent);font-size:.88rem;font-weight:600;margin-top:6px;min-height:32px;display:flex;align-items:center}
+details.all summary{cursor:pointer;color:var(--accent);font-size:.88rem;font-weight:600;margin-top:6px;min-height:var(--tap);display:flex;align-items:center}
 .pcheap{color:var(--muted);font-size:.85rem;margin-top:2px} .muted{color:var(--muted)}
 .refsel{display:block;font-size:.85rem;color:var(--muted);margin:6px 0}
-.refsel select{min-height:40px;padding:6px 10px;font-size:15px;margin-top:4px}
+.refsel select{min-height:var(--tap);padding:6px 10px;font-size:15px;margin-top:4px}
 .notes{color:var(--muted);font-size:.9rem;padding-inline-start:18px}
 .fine{color:var(--muted);font-size:.85rem;margin-top:14px}
 .tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 4px}
@@ -200,7 +202,7 @@ details.it summary{display:grid;grid-template-columns:1fr auto;gap:2px 10px;curs
 details.it summary::-webkit-details-marker{display:none}
 .it-name{font-weight:650} .it-mine{font-weight:700;font-variant-numeric:tabular-nums} .it-meta{grid-column:1/-1;color:var(--muted);font-size:.8rem}
 details.it[open] summary{margin-bottom:6px} .it-body:empty{display:none}
-.pk-count{margin:0;color:var(--muted);font-size:.9rem} .pk-auto summary{cursor:pointer;font-weight:600;padding:6px 0}
+.pk-count{margin:0;color:var(--muted);font-size:.9rem} .pk-auto summary{cursor:pointer;font-weight:600;padding:6px 0;min-height:var(--tap);display:flex;align-items:center}
 .pk-auto .pk-item{margin-top:8px} .pk-item legend small{color:var(--warn);font-weight:600}
 .cards.pair .card.best{grid-column:auto} .hero-tag.muted{color:var(--muted)}
 @media (min-width:640px){.cards.pair{grid-template-columns:1fr 1fr}}
@@ -214,7 +216,7 @@ fieldset.mode legend{font-size:.88rem;font-weight:600;color:var(--muted);padding
 .nav{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 a.navb{display:inline-flex;align-items:center;min-height:44px;padding:6px 14px;border-radius:999px;border:1.5px solid var(--accent);color:var(--accent);font-weight:600;text-decoration:none;font-size:.9rem;background:var(--card)}
 a.navb:hover{background:var(--accent-soft)}
-.leaflet-popup-content .nav{gap:6px;margin-top:6px} .leaflet-popup-content a.navb{min-height:32px;padding:2px 10px;font-size:.82rem;background:#fff;color:#0b6b50;border-color:#0b6b50}
+.leaflet-popup-content .nav{gap:6px;margin-top:6px} .leaflet-popup-content a.navb{min-height:var(--tap);padding:2px 10px;font-size:.82rem;background:#fff;color:#0b6b50;border-color:#0b6b50}
 details.all>summary{min-height:44px;display:flex;align-items:center;cursor:pointer}
 .addr label.conv{display:flex;flex-direction:row;align-items:center;gap:10px;min-height:44px;color:var(--text);font-weight:500;font-size:.95rem}
 .addr label.conv input{width:22px;height:22px;min-height:0;margin:0;accent-color:var(--accent)}
@@ -233,20 +235,64 @@ dialog#picker h2{margin:0 0 6px;font-size:1.2rem}
 dialog#picker .actions{margin-top:10px;flex:none}
 .pk-item{border:1px solid var(--line);border-radius:14px;padding:8px 12px;margin:0}
 .pk-item legend{font-weight:700;padding:0 6px}
-.pk-opt{display:flex;gap:10px;align-items:flex-start;padding:8px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+.pk-opt{display:flex;gap:10px;align-items:flex-start;padding:10px 4px;min-height:var(--tap);border-bottom:1px solid var(--line);cursor:pointer}
 .pk-opt:last-child{border-bottom:0} .pk-opt input{margin-top:5px;width:18px;height:18px;flex:none;min-height:0}
 .pk-opt b{display:block;font-weight:600} .pk-opt small{display:block;color:var(--muted);font-size:.82rem}
-.pk-opt i{font-style:normal;color:var(--warn)} .pk-save{display:flex;gap:8px;align-items:center;font-size:.9rem}
+.pk-opt i{font-style:normal;color:var(--warn)} .pk-save{display:flex;gap:8px;align-items:center;font-size:.9rem;min-height:var(--tap)}
 .pk-save input{width:18px;height:18px;min-height:0}
 details.how ul{margin:10px 0 0;padding-inline-start:20px;color:var(--text);font-size:.92rem;line-height:1.7}
-details.how summary{cursor:pointer;font-weight:700}
+details.how summary{cursor:pointer;font-weight:700;min-height:var(--tap);display:flex;align-items:center;gap:var(--s2)}
 a.web{color:var(--accent);font-weight:600;text-decoration:none;white-space:nowrap;margin-inline-start:6px;display:inline-block;padding:2px 0}
 a.web:hover{text-decoration:underline}
 @media (max-width:560px){.addr{grid-template-columns:1fr 1fr}.addr .wide{grid-column:1/-1}
   .row{grid-template-columns:28px 1fr auto;gap:8px;padding:12px;align-items:start}
   .price{max-width:6.5rem} .price small{white-space:normal;line-height:1.35}}
-@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+/* ---- app shell (site-v2 UI) ---- */
+.ic{width:1.25em;height:1.25em;flex:none;vertical-align:-.25em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.topbar{position:sticky;top:0;z-index:30;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);
+  border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
+.topbar .bar{max-width:760px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:var(--s3);padding:var(--s2) var(--s4);min-height:56px}
+.brand{display:flex;align-items:center;gap:var(--s2);min-width:0}
+.brand .logo{width:36px;height:36px;border-radius:10px;font-size:0;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center}
+.brand .logo .ic{width:22px;height:22px}
+.brand h1{margin:0;font-size:var(--fs-l);font-weight:800;line-height:1.2;white-space:nowrap}
+.locchip{display:inline-flex;align-items:center;gap:6px;min-height:var(--tap);max-width:60%;padding:6px 14px;border-radius:999px;
+  border:1.5px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:var(--fs-s);font-weight:600;cursor:pointer}
+.locchip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.locchip[aria-expanded=true]{border-color:var(--accent);background:var(--accent-soft)}
+.intro{color:var(--muted);font-size:var(--fs-s);margin:var(--s2) 4px 0}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:var(--s5);margin:var(--s4) 0;box-shadow:var(--shadow)}
+@media (max-width:560px){.panel{padding:var(--s4)}}
+.panel h2{margin:0 0 var(--s3);font-size:var(--fs-l);font-weight:700;display:flex;align-items:center;gap:var(--s2)}
+.panel[hidden]{display:none}
+#search textarea{min-height:190px;font-size:var(--fs-l)}
+.segmented{border:0;margin:var(--s4) 0 0;padding:4px;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--card2);
+  border-radius:14px;border:1px solid var(--line);min-width:0}
+.segmented legend{font-size:var(--fs-s);font-weight:600;color:var(--muted);padding:0 4px;margin-bottom:4px;float:inline-start;width:100%}
+.segmented label{display:flex;align-items:center;justify-content:center;gap:6px;min-height:var(--tap);padding:6px 8px;border-radius:10px;
+  cursor:pointer;font-size:var(--fs-s);font-weight:600;color:var(--text);text-align:center;line-height:1.25}
+.segmented input{position:absolute;opacity:0;width:1px;height:1px;margin:0;min-height:0}
+.segmented label:has(input:checked){background:var(--card);color:var(--accent);box-shadow:0 1px 3px rgb(0 0 0/.12);border:1.5px solid var(--accent)}
+.segmented label:has(input:focus-visible){outline:3px solid var(--focus);outline-offset:1px}
+.actionbar{position:fixed;inset-inline:0;bottom:0;z-index:40;background:color-mix(in srgb,var(--card) 94%,transparent);backdrop-filter:blur(8px);
+  border-top:1px solid var(--line);padding:var(--s3) var(--s4) calc(var(--s3) + env(safe-area-inset-bottom))}
+.actionbar .in{max-width:760px;margin:0 auto;display:flex;gap:var(--s3)}
+.actionbar .btn{min-height:52px;margin:0}
+.actionbar .btn.primary{flex:1 1 auto;font-size:var(--fs-l)}
+.mapbtn{display:inline-flex;align-items:center;gap:4px;min-height:var(--tap);padding:4px 12px;margin-top:var(--s2);border-radius:999px;font:inherit;
+  font-size:var(--fs-s);font-weight:600;color:var(--accent);background:var(--card);border:1.5px solid var(--accent);cursor:pointer}
+.row .mapbtn{margin-top:4px}
+.card,.row,.panel,details.more{transition:box-shadow .15s,border-color .15s,background .15s}
+details.more>*:not(summary){animation:open .18s ease-out}
+@keyframes open{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.offline{background:var(--accent-soft);border:1px solid var(--accent);border-radius:14px;padding:12px 14px;margin:14px 0;font-size:.95rem}
+.rank .medal{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-size:var(--fs-s)}
+.hero-tag{display:inline-flex;align-items:center;gap:6px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 '''
+
+ICON_SPRITE = '<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true"><symbol id="i-cart" viewBox="0 0 24 24"><path d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h8.9a1 1 0 0 0 1-.8L20 8H6.2"/><circle cx="9" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/></symbol><symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></symbol><symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></symbol><symbol id="i-car" viewBox="0 0 24 24"><path d="M5 16V11l2-5h10l2 5v5"/><path d="M3 16h18v3H3z"/><circle cx="7.5" cy="13.5" r=".8"/><circle cx="16.5" cy="13.5" r=".8"/></symbol><symbol id="i-truck" viewBox="0 0 24 24"><path d="M2 6h11v10H2zM13 10h4l4 3v3h-8z"/><circle cx="6" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></symbol><symbol id="i-scale" viewBox="0 0 24 24"><path d="M12 4v16M7 20h10M4 8h16M6 8l-3 6a3 3 0 0 0 6 0zM18 8l-3 6a3 3 0 0 0 6 0z"/></symbol><symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8"/></symbol><symbol id="i-coins" viewBox="0 0 24 24"><ellipse cx="9" cy="7" rx="6" ry="3"/><path d="M3 7v5c0 1.7 2.7 3 6 3s6-1.3 6-3V7"/><path d="M9 15v2c0 1.7 2.7 3 6 3s6-1.3 6-3v-5c0-1.6-2.4-2.9-5.5-3"/></symbol><symbol id="i-store" viewBox="0 0 24 24"><path d="M4 9l1.5-5h13L20 9M4 9h16v2a3 3 0 0 1-5.3 2 3 3 0 0 1-5.4 0A3 3 0 0 1 4 11zM5 13v7h14v-7M10 20v-4h4v4"/></symbol><symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></symbol><symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14"/></symbol><symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol><symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></symbol><symbol id="i-tag" viewBox="0 0 24 24"><path d="M3 12V4h8l9 9-8 8z"/><circle cx="7.5" cy="8" r="1.2"/></symbol><symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.5v.5"/></symbol><symbol id="i-locate" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></symbol></svg>'  # inline SVG icons (one sprite, no files, CSP-safe)
+
 
 # product-name normalization: one copy (family/norm.js), also run by the site packer with Node
 NORM_JS = (Path(__file__).resolve().parent / "norm.js").read_text(encoding="utf-8").replace("\r\n", "\n").split("// ---- page ----\n", 1)[1]
@@ -257,6 +303,7 @@ SEARCH_JS = r'''<script>
   const $ = (id) => document.getElementById(id);
   const money = (v) => "₪" + v.toLocaleString("he-IL", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   // every chain / Kaggle / map value is untrusted text: it reaches HTML only through esc() (tested: ops/xss_check.mjs)
+  const ic = (n) => `<svg class=ic aria-hidden=true focusable=false><use href="#i-${n}"/></svg>`;
   const esc = (s) => String(s ?? "").replace(/[&<>"'`]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;", "`": "&#96;" }[c]));
   /*NORM_JS*/
   // special versions: chosen only when asked for ("קולה" is the regular one, "קולה זירו" the zero)
@@ -377,7 +424,7 @@ SEARCH_JS = r'''<script>
     });
     MAP.fitBounds(pts, { padding: [28, 28], maxZoom: 15 });
     $("out").querySelectorAll("[data-si]").forEach((row) => row.addEventListener("click", (e) => {
-      if (e.target.closest("a")) return;
+      if (e.target.closest("a") || (row.tagName !== "BUTTON" && e.target.closest("button"))) return;
       const m = markers.get(+row.dataset.si); if (!m) return;
       box.scrollIntoView({ behavior: "smooth", block: "center" }); MAP.setView(m.getLatLng(), Math.max(MAP.getZoom(), 14)); m.openPopup();
     }));
@@ -890,12 +937,13 @@ SEARCH_JS = r'''<script>
         ? `אין אפשרות משלוח לסל הזה: אין עד ${R} ק"מ סניף של רשת שמוכרת באינטרנט, ושירותי המשלוחים הארציים לא מוכרים את המוצרים. נסו מרחק גדול יותר או "אני נוסע לחנות".`
         : `לא נמצאו המוצרים האלה בחנויות עד ${R} ק"מ. נסו מרחק מקסימלי גדול יותר או מילים אחרות.`}</div>`;
       QA({ md, cards: [] });
+      announce("לא נמצאו תוצאות.");
       return;
     }
     const w = cards[0], next = cards[1] || null;
     const vsNext = next ? +(next.final - w.final).toFixed(2) : 0;
     const showShared = cards.some((o) => o.found !== shared.length);
-    const medal = ["🥇", "🥈", "🥉"];
+    const medal = [1, 2, 3].map((n) => `<span class=medal>${n}</span>`);
     const where = (o) => {
       const st = o.st;
       if (o.via === "delivery") return o.own ? `🚚 אתר המשלוחים של הרשת · המחירים מקובץ אתר ההזמנות (יש לוודא שמגיעים לכתובת)`
@@ -904,7 +952,7 @@ SEARCH_JS = r'''<script>
       return st.approx ? `📍 מיקום משוער: ≈ ${st.km.toFixed(1)} ק"מ (לפי מרכז היישוב - הכתובת לא אותרה במפה) · ${esc(st.addr)}`
         : `📍 ${st.km.toFixed(1)} ק"מ · 🚗 כ-${driveMin(st.km)} דק' נסיעה (הערכה) · ${esc(st.addr)}`;
     };
-    const kindTag = (o) => (o.via === "delivery" ? "🚚 משלוח" : "🚗 בחנות");
+    const kindTag = (o) => (o.via === "delivery" ? `${ic("truck")} משלוח` : `${ic("car")} בחנות`);
     const missLine = (o) => o.missing.length ? `<small class=miss>חסר: ${esc(o.missing.slice(0, 3).join(", "))}${o.missing.length > 3 ? ` ועוד ${o.missing.length - 3}` : ""}</small>` : "";
     const nameOf = (o) => `${o.st.name}${md === "both" || (md === "store" && o.via === "delivery") ? ` (${o.via === "delivery" ? "משלוח" : "בחנות"})` : ""}`;
 
@@ -912,7 +960,7 @@ SEARCH_JS = r'''<script>
     const card = (o, i) => {
       const vs = o === w ? vsNext : +(o.final - w.final).toFixed(2);
       return `<article class="card${o === w ? " best" : ""}"${o.via === "store" ? ` data-si="${o.si}" title="הצג במפה"` : ""}>
-        <div class=card-top>${o === w ? `<span class=hero-tag>🏆 מומלץ - הכי זול${md === "both" ? ` · ${kindTag(o)}` : ""}</span>`
+        <div class=card-top>${o === w ? `<span class=hero-tag>${ic("trophy")} מומלץ - הכי זול${md === "both" ? ` · ${kindTag(o)}` : ""}</span>`
           : md === "both" ? `<span class="hero-tag muted">${kindTag(o)}</span>` : `<span class=card-rank aria-label="מקום ${i + 1}">${medal[i] || i + 1}</span>`}</div>
         <div class=card-name>${esc(o.st.name)}</div>
         <div class=card-where>${where(o)}${site(o.st)}</div>
@@ -922,7 +970,7 @@ SEARCH_JS = r'''<script>
           ${o.subs ? `<span class=chip>↺ ${o.subs} תחליפים</span>` : ""}
           ${o === w && next ? (vs >= 0.005 ? `<span class="chip good">זול ב-${money(vs)} מהאפשרות הבאה (${esc(nameOf(next))})</span>` : `<span class=chip>אותו מחיר כמו ${esc(nameOf(next))}</span>`) : ""}
           ${o !== w && vs >= 0.005 ? `<span class=chip>יקר ב-${money(vs)} מהמומלץ</span>` : ""}</div>
-        ${o.via === "store" ? nav(o.st) : ""}${missLine(o)}</article>`;
+        ${o.via === "store" ? nav(o.st) : ""}${missLine(o)}${o.via === "store" && md !== "delivery" ? `<button type=button class=mapbtn data-si="${o.si}">${ic("map")} הצג במפה</button>` : ""}</article>`;
     };
 
     // ---------- one plain trade-off line ----------
@@ -958,25 +1006,25 @@ SEARCH_JS = r'''<script>
     const topGaps = gaps.slice(0, Math.min(10, Math.max(5, gaps.filter((g) => Math.abs(g.gap) >= 1).length)));
     const itemsGap = next ? +(next.cmp - w.cmp).toFixed(2) : 0, feeGap = next ? +(next.fee - w.fee).toFixed(2) : 0;
     const topSum = +topGaps.reduce((t, g) => t + g.gap, 0).toFixed(2);
-    const savings = topGaps.length ? `<section class=savings aria-labelledby=sv-title><h3 id=sv-title>💰 מאיפה החיסכון</h3>
+    const savings = topGaps.length ? `<details class="more savings" id=savings><summary>${ic("coins")} מאיפה החיסכון (${topGaps.length} מוצרים)</summary>
       <p class=fine style="margin-top:-6px">המוצרים שעושים את ההבדל בין ${esc(nameOf(w))} לבין ${esc(nameOf(next))}, על ${shared.length} המוצרים שיש בשתיהן${gaps.length > topGaps.length ? ` · ${topGaps.length} המשמעותיים מתוך ${gaps.length}` : ""}:</p>
       <ol class=gaps>${topGaps.map((g) => `<li class="${g.gap > 0 ? "plus" : "minus"}"><span class=g-name>${esc(g.it.text)}</span>
         <span class=g-gap>${g.gap > 0 ? `זול יותר ב-${money(g.gap)}` : `יקר יותר ב-${money(-g.gap)}`}</span>
         <small>כאן ${money(g.mine)} · ב-${esc(next.st.name)} ${money(g.other)}</small></li>`).join("")}</ol>
-      <p class=fine>${topGaps.length < gaps.length ? `המוצרים האלה אחראים ל-${money(topSum)} מתוך הפרש של ${money(itemsGap)} במחירי המוצרים` : `סה"כ הפרש במחירי המוצרים: ${money(itemsGap)}`}${feeGap ? `, ועוד ${money(Math.abs(feeGap))} דמי משלוח ${feeGap > 0 ? `ב-${esc(nameOf(next))}` : `ב-${esc(nameOf(w))}`} = הפרש של ${money(vsNext)}` : ""}.</p></section>` : "";
+      <p class=fine>${topGaps.length < gaps.length ? `המוצרים האלה אחראים ל-${money(topSum)} מתוך הפרש של ${money(itemsGap)} במחירי המוצרים` : `סה"כ הפרש במחירי המוצרים: ${money(itemsGap)}`}${feeGap ? `, ועוד ${money(Math.abs(feeGap))} דמי משלוח ${feeGap > 0 ? `ב-${esc(nameOf(next))}` : `ב-${esc(nameOf(w))}`} = הפרש של ${money(vsNext)}` : ""}.</p></details>` : "";
 
     // ---------- 3. rankings (collapsed) ----------
     const rowOf = (o, i) => `<li class="row${o === w ? " best" : ""}"${o.via === "store" ? ` data-si="${o.si}" title="הצג במפה"` : ""}><span class=rank aria-label="מקום ${i + 1}">${o.st.unknown ? "❓" : medal[i] || i + 1}</span>
-      <span class=who><b>${esc(o.st.name)}${o.st.kind === "convenience" ? " <small class=muted>(חנות נוחות)</small>" : ""}</b><small>${where(o)}${site(o.st)}</small>${missLine(o)}</span>
+      <span class=who><b>${esc(o.st.name)}${o.st.kind === "convenience" ? " <small class=muted>(חנות נוחות)</small>" : ""}</b><small>${where(o)}${site(o.st)}</small>${missLine(o)}${o.via === "store" && o.st.la != null ? `<button type=button class=mapbtn data-si="${o.si}">${ic("map")} במפה</button>` : ""}</span>
       <span class=price><b>${money(o.total + o.fee)}</b><small class="${o.found === nItems ? "ok" : "partial"}">${o.found} מתוך ${nItems} מוצרים${o.subs ? ` · ${o.subs} תחליפים` : ""}${o.fee ? ` · כולל ${money(o.fee)} משלוח (משוער)` : ""}</small></span></li>`;
     const nChains = new Set(P.store.map((o) => chainOf(o.st))).size;
-    const storeList = md !== "delivery" ? `<details class=more><summary>🏪 דירוג כל החנויות (${ST.ranked.length})</summary>
+    const storeList = md !== "delivery" ? `<details class=more><summary>${ic("store")} דירוג כל החנויות (${ST.ranked.length})</summary>
         <p class=fine>${P.store.length} סניפים מ-${nChains} רשתות עד ${R} ק"מ. מדורג לפי מספר המוצרים שנמצאו ואז לפי הסכום המלא - המרחק לא משנה את הדירוג. לחיצה על חנות מראה אותה במפה.</p>
         <ol class=ranking>${ST.ranked.map(rowOf).join("")}</ol></details>` : "";
-    const delivList = md !== "store" && DL.ranked.length ? `<details class=more><summary>🚚 אפשרויות משלוח (${DL.ranked.length})</summary>
+    const delivList = md !== "store" && DL.ranked.length ? `<details class=more><summary>${ic("truck")} אפשרויות משלוח (${DL.ranked.length})</summary>
         <p class=fine>רשתות שמוכרות באינטרנט, עם ${money(DELIVERY.fee)} דמי משלוח משוערים. מדורג לפי מספר המוצרים ואז לפי הסכום כולל משלוח.</p>
         <ol class=ranking>${DL.ranked.map(rowOf).join("")}</ol></details>` : "";
-    const unknownList = P.unknown.length ? `<details class=more><summary>❓ מיקום לא ידוע (${P.unknown.length})</summary>
+    const unknownList = P.unknown.length ? `<details class=more><summary>${ic("help")} מיקום לא ידוע (${P.unknown.length})</summary>
         <p class=fine>סניפים ביישוב שבחרתם שהכתובת שלהם לא אותרה במפה. הם לא נכללים בסינון לפי מרחק ובדירוג - רק לידיעה.</p>
         <ol class=ranking>${P.unknown.map(rowOf).join("")}</ol></details>` : "";
 
@@ -1008,13 +1056,13 @@ SEARCH_JS = r'''<script>
     };
     const autoN = items.filter((it) => it.auto).length;
     const dates = [...new Set(lineOpts.map((o) => o.st.date))].sort();
-    const modeName = { both: "⚖️ גם וגם", store: "🚗 נסיעה לחנות", delivery: "🚚 משלוח" }[md];
+    const modeName = { both: "גם וגם", store: "נסיעה לחנות", delivery: "משלוח" }[md];
 
     $("out").innerHTML = `
       ${notes.map((t) => `<div class=notice>${t}</div>`).join("")}
-      <p class=meta>📍 ${esc(home.label)} · ${P.store.length} סניפים מ-${nChains} רשתות עד ${R} ק"מ · ${nItems} מוצרים · ${modeName} · מחירים מעודכנים ל-${esc(dates.length > 1 ? `${dateHe(dates[0])}-${dateHe(dates[dates.length - 1])}` : dateHe(dates[0]))}</p>
+      <p class=meta>${ic("pin")} ${esc(home.label)} · ${P.store.length} סניפים מ-${nChains} רשתות עד ${R} ק"מ · ${nItems} מוצרים · ${modeName} · מחירים מעודכנים ל-${esc(dates.length > 1 ? `${dateHe(dates[0])}-${dateHe(dates[dates.length - 1])}` : dateHe(dates[0]))}</p>
       <section class="cards${md === "both" ? " pair" : ""}" aria-label="${md === "both" ? "החנות הכי טובה מול המשלוח הכי טוב" : "סיכום האפשרויות המובילות"}">${cards.map(card).join("")}</section>
-      <p class=fine style="margin:4px 0 0">🏷️ מחירי מדף בלבד - בלי מבצעים ומחירי מועדון.</p>
+      <p class=fine style="margin:4px 0 0">${ic("tag")} מחירי מדף בלבד - בלי מבצעים ומחירי מועדון.</p>
       ${trade ? `<div class=tradeoff>${trade}</div>` : ""}
       ${md === "both" && next && next.si === w.si ? `<p class=fine>אותו סניף – ההבדל הוא דמי המשלוח.</p>` : ""}
       ${oddItems.length ? `<p class=fine>⚠ ${oddItems.length === 1 ? "מוצר אחד" : `${oddItems.length} מוצרים`} עם מחיר חריג (פער של יותר מפי 3 בין הרשתות) לא ${oddItems.length === 1 ? "נכלל" : "נכללו"} בהשוואה: ${esc(oddItems.slice(0, 5).map((it) => it.text).join(", "))}${oddItems.length > 5 ? " ועוד" : ""}. כדאי לוודא את המחיר בחנות.</p>` : ""}
@@ -1022,14 +1070,14 @@ SEARCH_JS = r'''<script>
       ${savings}
       ${md !== "delivery" && P.store.length ? `<div id=map role=region aria-label="מפת החנויות: הבית והחנויות לפי המקום בדירוג"></div>` : ""}
       ${storeList}${delivList}${unknownList}
-      <details class=more id=allitems><summary>📋 הצג את כל המוצרים (${nItems})</summary>
+      <details class=more id=allitems><summary>${ic("list")} הצג את כל המוצרים (${nItems})</summary>
         ${autoN ? `<p class=fine>${autoN} מוצרים נבחרו אוטומטית (האפשרויות היו כמעט זהות במחיר ובגודל) - אפשר לשנות בפירוט של כל מוצר.</p>` : ""}
         <div class=it-tools><label class=sr-only for=it-search>חיפוש מוצר</label><input id=it-search type=search placeholder="חיפוש מוצר ברשימה">
           <label class=sr-only for=it-sort>מיון</label><select id=it-sort><option value=list>לפי הסדר ברשימה</option><option value=gap>לפי ההשפעה על החיסכון</option>
           <option value=name>לפי שם</option><option value=price>לפי המחיר באפשרות המומלצת</option><option value=missing>חסרים קודם</option></select></div>
         <p class=fine style="margin:6px 0">המחיר בכל שורה: ב-${esc(nameOf(w))}. פתחו שורה כדי לראות כל חנות, ברקוד, ולהחליף את המוצר להשוואה.</p>
         <ul class=products id=itlist>${itemInfo.map(itemRow).join("")}</ul></details>
-      <div class=downloads><button type=button class="btn small" id=xls>⬇ הורדה לאקסל</button></div>
+      <div class=downloads><button type=button class="btn small" id=xls>${ic("download")} הורדה לאקסל</button></div>
       <p class=fine>ההתאמה לפי ברקוד; "תחליף" = החנות לא מוכרת את אותו מוצר. ירקות בלי ק"ג נספרים כ-150 גרם ליחידה. מרחקים בקו אוויר; זמן נסיעה = הערכה (קו אוויר × ${ROAD_FACTOR}, ${AVG_KMH} קמ"ש). דמי משלוח = הערכה (${money(DELIVERY.fee)}).</p>`;
     const sheet = () => csvText(optList, cards, items, home, md);
     $("xls").addEventListener("click", () => download(sheet()));
@@ -1041,6 +1089,8 @@ SEARCH_JS = r'''<script>
       sharedIdx: shared, storeKm: P.store.map((o) => o.st.km), nStore: P.store.length, nDeliv: P.delivery.length,
       deliveryChains: P.delivery.map((o) => chainOf(o.st)), deliveryFees: P.delivery.map((o) => o.fee), storeFees: P.store.map((o) => o.fee),
       refsOk: items.every((it) => it.r.weighted || it.r.picks.every((x) => !x || x.sub || x.pi === it.r.ref)), csv: sheet });
+    announce(`נמצאו תוצאות: המומלץ ${nameOf(w)}, ${money(w.final)}, ${w.found} מתוך ${nItems} מוצרים.`);
+    saveLast();
     // the per-store detail of an item: built on first open (a 100-item list stays light)
     const list = $("itlist");
     list.addEventListener("toggle", (e) => {
@@ -1102,8 +1152,11 @@ SEARCH_JS = r'''<script>
       dlg.querySelector(".pk-count").textContent = `${real.length} ${real.length === 1 ? "שורה" : "שורות"} לבחירה${auto.length ? ` · ${auto.length} נבחרו אוטומטית` : ""}`;
       dlg.querySelector(".pk-body").innerHTML = real.map((it, li) => group(it, li)).join("")
         + (auto.length ? `<details class=pk-auto><summary>נבחרו אוטומטית (${auto.length}) - האפשרויות כמעט זהות במחיר ובגודל. לבדיקה</summary>${auto.map((it, j) => group(it, real.length + j)).join("")}</details>` : "");
+      const opener = document.activeElement && document.activeElement !== document.body ? document.activeElement : $("go");
       const finish = (ok, defaults) => {
         if (dlg.open) dlg.close();
+        // focus back where it was (the button is enabled again by then), or to the results
+        setTimeout(() => { const t = ok ? $("out") : opener; if (t && t.focus) t.focus({ preventScroll: !ok }); }, 60);
         if (!ok) return done(null);
         const m = new Map(), keep = $("pk-save").checked;
         all.forEach((it, li) => {
@@ -1226,14 +1279,64 @@ SEARCH_JS = r'''<script>
     if (wrongBox) $("out").insertAdjacentHTML("afterbegin", wrongBox);
   }
 
+  const goLabel = $("go").innerHTML;
   $("go").addEventListener("click", async () => {
     $("go").disabled = true; $("go").textContent = "מחפש…"; $("out").setAttribute("aria-busy", "true");
     try { await search(); } catch (e) { showError(e); }
-    $("go").disabled = false; $("go").textContent = "השוו מחירים"; $("out").removeAttribute("aria-busy");
+    $("go").disabled = false; $("go").innerHTML = goLabel; $("out").removeAttribute("aria-busy");
+    if (LAST && $("out").querySelector(".cards")) { whereOpen(false); $("results").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); }
   });
-  $("clear").addEventListener("click", () => { $("q").value = ""; $("out").innerHTML = ""; $("q").focus(); });
+  $("clear").addEventListener("click", () => { $("q").value = ""; $("out").innerHTML = ""; LAST = null; try { localStorage.removeItem("lastsearch"); } catch {} $("q").focus(); });
+  // ---------- app shell: the location chip in the top bar opens / closes the location panel ----------
+  function announce(t) { const a = $("announce"); a.textContent = ""; setTimeout(() => { a.textContent = t; }, 50); }
+  function locLabel() {
+    const p = place(), r = $("rad").value;
+    $("loc-label").textContent = GEO ? `המיקום שלי · ${r} ק"מ` : p ? `${p.n} · ${r} ק"מ` : "בחרו מיקום";
+  }
+  function whereOpen(open) {
+    $("where").hidden = !open; $("loc-btn").setAttribute("aria-expanded", open ? "true" : "false");
+  }
+  $("loc-btn").addEventListener("click", () => {
+    const open = $("where").hidden; whereOpen(open);
+    if (open) { $("where").scrollIntoView({ block: "nearest" }); ($("city").disabled ? $("geo") : $("city")).focus(); }
+  });
+  ["change", "input"].forEach((ev) => { $("city").addEventListener(ev, locLabel); $("rad").addEventListener(ev, locLabel); });
+  $("geo").addEventListener("click", () => setTimeout(locLabel, 0));
+  // ---------- offline: the last search is kept on this phone only, and runs again on the saved data ----------
+  function saveLast() {
+    if (GEO) return;  // the browser's location is never saved
+    try { localStorage.setItem("lastsearch", JSON.stringify({ q: $("q").value, city: $("city").value, street: $("street").value,
+      num: $("num").value, at: new Date().toISOString().slice(0, 10), data: MAN && MAN.date })); } catch {}
+    try {  // the data files this search used: the service worker keeps them for offline use
+      const sw = navigator.serviceWorker && navigator.serviceWorker.controller;
+      if (sw) sw.postMessage({ keep: performance.getEntriesByType("resource").map((e) => e.name).filter((u) => u.includes("/d/")) });
+    } catch {}
+  }
+  function offlineBanner(last) {
+    const box = $("offline"); box.replaceChildren();
+    if (navigator.onLine) return;
+    const d = document.createElement("div"); d.className = "offline"; d.setAttribute("role", "status");
+    const dh = (x) => String(x || "").split("-").reverse().join(".");
+    d.textContent = last ? `אין חיבור לאינטרנט – מוצגות התוצאות האחרונות שנשמרו בטלפון (חיפוש מ-${dh(last.at)}, מחירים מ-${dh(last.data)}).`
+      : "אין חיבור לאינטרנט – אפשר להשוות רק על נתונים שכבר נשמרו בטלפון.";
+    box.append(d);
+  }
+  async function restoreOffline() {
+    let last = null;
+    try { last = JSON.parse(localStorage.getItem("lastsearch") || "null"); } catch {}
+    offlineBanner(last);
+    if (navigator.onLine || !last || !last.q) return;
+    $("q").value = last.q; $("city").value = last.city || ""; $("num").value = last.num || "";
+    await cityPicked(); $("street").value = last.street || ""; locLabel();
+    $("go").click();
+  }
+  window.addEventListener("online", () => offlineBanner(null));
+  window.addEventListener("offline", () => { let last = null; try { last = JSON.parse(localStorage.getItem("lastsearch") || "null"); } catch {} offlineBanner(last); });
+  // installable app + fast repeat visits: the service worker (sw.js) keeps the app and the hashed data files
+  if ("serviceWorker" in navigator && location.protocol !== "file:")
+    window.addEventListener("load", () => setTimeout(() => navigator.serviceWorker.register("sw.js").catch(() => {}), 4000));
   if (["127.0.0.1", "localhost"].includes(location.hostname)) $("local-tools").hidden = false;  // same page; on the PC also a link to the full tool
-  init();
+  init().then(() => { locLabel(); if (!navigator.onLine) restoreOffline(); });
 })();
 </script>
 '''
@@ -1247,26 +1350,34 @@ def app_js():
 
 
 def write_assets():
-    """site/app.js + site/lib/leaflet/ (self-hosted, byte-identical to the cdnjs release)."""
+    """site/app.js + site/lib/leaflet/ (self-hosted, byte-identical to the cdnjs release) + the installable-app files:
+    manifest.webmanifest, icons/ (generated), sw.js (service worker)."""
     import shutil
+    import pwa
     (SITE / "app.js").write_text(app_js(), encoding="utf-8", newline="\n")
+    pwa.write(SITE, app_version())
     lib = SITE / "lib" / "leaflet"
     lib.mkdir(parents=True, exist_ok=True)
     for f in (ROOT / "family" / "static" / "leaflet").glob("*"):
         shutil.copyfile(f, lib / f.name)
 
 
+def app_version():
+    import hashlib
+    return hashlib.sha256(app_js().encode("utf-8")).hexdigest()[:10]
+
+
 def render(jobs, titles, stamp):
     e = html.escape
-    import hashlib
-    APP_VERSION = hashlib.sha256(app_js().encode("utf-8")).hexdigest()[:10]
+    APP_VERSION = app_version()
     try:  # the Kaggle credit appears only on days the published data contains Kaggle-sourced branches
         import integrity
         credit = integrity.kaggle_credit(json.loads((SITE / "data" / "stores.json").read_text(encoding="utf-8")).get("stores"))
     except (OSError, ValueError, ImportError):
         credit = ""
     stores_all = (jobs[0]["result"].get("stores") or []) if jobs else []
-    medal = {1: "🥇", 2: "🥈", 3: "🥉"}
+    medal = {n: f"<span class=medal>{n}</span>" for n in (1, 2, 3)}
+    trophy = '<svg class=ic aria-hidden=true focusable=false><use href="#i-trophy"/></svg>'
     sections, tabs = [], []
     for n, (job, title) in enumerate(zip(jobs, titles), start=1):
         r = job["result"]
@@ -1313,7 +1424,7 @@ def render(jobs, titles, stamp):
 <section class=list id=list{n}>
   <div class=list-head><h2>{e(title)}</h2><span class=pill>מחירים מ-{e(date_txt)}</span></div>
   <div class=hero>
-    <div class=hero-tag>🏆 הסל הכי זול</div>
+    <div class=hero-tag>{trophy} הסל הכי זול</div>
     <div class=hero-store>{e(w.get("store") or "—")}</div>
     <div class=hero-where>{where_w}</div>
     <div class=hero-total>{money(w.get("total_ils"))}</div>
@@ -1333,33 +1444,44 @@ def render(jobs, titles, stamp):
 </section>""")
     return f"""<!doctype html><html lang=he dir=rtl><head><meta charset=utf-8>
 <meta name=viewport content="width=device-width,initial-scale=1"><meta name=robots content="noindex,nofollow">
-<meta name=theme-color content="#0d7a5c"><title>איפה הכי זול לקנות</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self' https://nominatim.openstreetmap.org; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
-<link rel=icon href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛒</text></svg>">
-<style>{PAGE_CSS}</style></head><body><a class=skip href="#q">דילוג לרשימת הקניות</a><main>
-<header><div class=logo aria-hidden=true>🛒</div><div><h1>איפה הכי זול לקנות?</h1>
-<p>עודכן {e(stamp)} · מחירי מדף מהקבצים הרשמיים של הרשתות (בלי מבצעים ומחירי מועדון)</p></div></header>
-<div id=databanner></div><div id=freshness></div>
-<section class=list id=search aria-labelledby=search-title>
-  <div class=list-head><h2 id=search-title>השוואת מחירים</h2><span class=pill id=datapill>טוען נתונים…</span></div>
-  <div class=step><span class=num aria-hidden=true>1</span>איפה קונים?</div>
+<meta name=theme-color content="#0d7a5c" media="(prefers-color-scheme: light)"><meta name=theme-color content="#0e1311" media="(prefers-color-scheme: dark)">
+<title>איפה הכי זול לקנות</title><link rel=manifest href="manifest.webmanifest"><link rel=apple-touch-icon href="icons/icon-192.png">
+<meta name=color-scheme content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self' https://nominatim.openstreetmap.org; font-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
+<link rel=icon href="icons/icon.svg" type="image/svg+xml">
+<style>{PAGE_CSS}</style></head><body>{ICON_SPRITE}<a class=skip href="#q">דילוג לרשימת הקניות</a>
+<header class=topbar><div class=bar>
+  <div class=brand><span class=logo aria-hidden=true><svg class=ic aria-hidden=true focusable=false><use href="#i-cart"/></svg></span><h1>איפה הכי זול לקנות?</h1></div>
+  <button type=button id=loc-btn class=locchip aria-expanded=true aria-controls=where><svg class=ic aria-hidden=true focusable=false><use href="#i-pin"/></svg><span id=loc-label>בחרו מיקום</span><span class=sr-only> – שינוי מיקום</span></button>
+</div></header>
+<main id=main>
+<p class=intro>עודכן {e(stamp)} · מחירי מדף מהקבצים הרשמיים של הרשתות (בלי מבצעים ומחירי מועדון)</p>
+<div id=databanner></div><div id=freshness></div><div id=offline></div>
+<section id=where class=panel aria-labelledby=where-title>
+  <h2 id=where-title><svg class=ic aria-hidden=true focusable=false><use href="#i-pin"/></svg>איפה קונים?</h2>
   <div class=addr>
-    <div class="wide geo-row"><button type=button id=geo class="btn small" aria-pressed=false>📍 השתמשו במיקום הנוכחי שלי</button><span id=geo-status class=fine role=status></span></div>
+    <div class="wide geo-row"><button type=button id=geo class="btn small" aria-pressed=false><svg class=ic aria-hidden=true focusable=false><use href="#i-locate"/></svg>השתמשו במיקום הנוכחי שלי</button><span id=geo-status class=fine role=status></span></div>
     <label class="ac wide" for=city>עיר / יישוב / אזור<input id=city role=combobox aria-autocomplete=list aria-expanded=false aria-controls=city-list autocomplete=off autocorrect=off spellcheck=false placeholder="התחילו להקליד ובחרו מהרשימה"><div id=city-list class=ac-list role=listbox aria-label="יישובים" hidden></div></label>
     <label class="ac wide" for=street>רחוב (לא חובה)<input id=street role=combobox aria-autocomplete=list aria-expanded=false aria-controls=street-list autocomplete=off autocorrect=off spellcheck=false disabled placeholder="בחרו יישוב קודם"><div id=street-list class=ac-list role=listbox aria-label="רחובות" hidden></div></label>
     <label for=num>מספר בית<input id=num inputmode=numeric maxlength=5 placeholder="לא חובה"></label>
-    <label for=rad>מרחק מקסימלי מהבית<select id=rad><option value=2>2 ק"מ</option><option value=5 selected>5 ק"מ</option><option value=10>10 ק"מ</option><option value=20>20 ק"מ</option></select></label>
-    <fieldset class="wide mode"><legend>איך קונים?</legend>
-      <label class=seg><input type=radio name=mode value=both checked> ⚖️ גם וגם – האפשרות הכי טובה</label>
-      <label class=seg><input type=radio name=mode value=store> 🚗 אני נוסע לחנות</label>
-      <label class=seg><input type=radio name=mode value=delivery> 🚚 משלוח</label></fieldset>
+    <label for=rad>מרחק מקסימלי<select id=rad><option value=2>2 ק"מ</option><option value=5 selected>5 ק"מ</option><option value=10>10 ק"מ</option><option value=20>20 ק"מ</option></select></label>
     <label class="wide conv"><input type=checkbox id=conv> הצג גם חנויות נוחות (חנויות של תחנות דלק וכדומה)</label>
   </div>
-  <div class=step><span class=num aria-hidden=true>2</span><label for=q>מה קונים?</label></div>
+</section>
+<section id=search class=panel aria-labelledby=search-title>
+  <div class=list-head><h2 id=search-title><svg class=ic aria-hidden=true focusable=false><use href="#i-list"/></svg><label for=q>מה קונים?</label></h2><span class=pill id=datapill>טוען נתונים…</span></div>
   <p class=hint id=q-hint>מוצר בכל שורה, אפשר עם כמות: "10 מלפפונים", "חלב 2".</p>
-  <textarea id=q rows=6 aria-describedby=q-hint placeholder="חלב 3%&#10;10 מלפפונים&#10;במבה&#10;קפה טורקי"></textarea>
-  <div class=actions><button id=go class="btn primary" type=button>השוו מחירים</button><button id=clear class=btn type=button>ניקוי</button></div>
-  <div id=out aria-live=polite></div>
+  <textarea id=q rows=7 aria-describedby=q-hint placeholder="חלב 3%&#10;10 מלפפונים&#10;במבה&#10;קפה טורקי"></textarea>
+</section>
+<section id=results aria-labelledby=res-title>
+  <h2 id=res-title class=sr-only>תוצאות ההשוואה</h2>
+  <fieldset class=segmented><legend>איך קונים?</legend>
+    <label><input type=radio name=mode value=both checked><svg class=ic aria-hidden=true focusable=false><use href="#i-scale"/></svg>גם וגם</label>
+    <label><input type=radio name=mode value=store><svg class=ic aria-hidden=true focusable=false><use href="#i-car"/></svg>בחנות</label>
+    <label><input type=radio name=mode value=delivery><svg class=ic aria-hidden=true focusable=false><use href="#i-truck"/></svg>משלוח</label></fieldset>
+  <div id=out tabindex=-1></div>
+</section>
+<p id=announce class=sr-only aria-live=polite></p>
   <dialog id=picker aria-labelledby=pk-title>
     <h2 id=pk-title>התכוונת ל...?</h2>
     <p class=hint>לכמה שורות מתאימים כמה מוצרים שונים. בחרו את המוצר שהתכוונתם אליו (מסומן מראש: הנמכר בהכי הרבה רשתות).</p>
@@ -1369,7 +1491,7 @@ def render(jobs, titles, stamp):
     <div class=actions><button id=pk-all class="btn primary" type=button>קבל את כל ההצעות</button><button id=pk-ok class=btn type=button>השוו עם הבחירות שלי</button><button id=pk-cancel class=btn type=button>ביטול</button></div>
   </dialog>
 </section>
-<details class="list how"><summary>ℹ️ איך ההשוואה עובדת</summary><ul>
+<details class="panel how"><summary><svg class=ic aria-hidden=true focusable=false><use href="#i-info"/></svg>איך ההשוואה עובדת</summary><ul>
   <li><b>סוג המחיר:</b> מחיר מדף, בלי מבצעים ומחירי מועדון. תאריך המחירים מופיע בתוצאות.</li>
   <li><b>התאמה לפי ברקוד:</b> כל מוצר מושווה לפי הברקוד שלו בכל החנויות. מוצר שנמכר רק ברשת אחת (מותג פרטי או קוד פנימי של הרשת) לא משמש בסיס להשוואה, כדי שלא ייתן לרשת אחת יתרון לא הוגן.</li>
   <li><b>תחליף:</b> כשבחנות אין את אותו ברקוד, נלקח מוצר מאותו סוג ובגודל דומה, ומסומן "תחליף". מותג פרטי של רשת לא משמש תחליף. פירות וירקות מושווים לפי שם ומשקל.</li>
@@ -1384,14 +1506,17 @@ def render(jobs, titles, stamp):
   <li><b>חנויות נוחות</b> (בתחנות דלק וכדומה) מוסתרות כברירת מחדל - אפשר להציג אותן. באזור צפוף נטענים 150 הסניפים הקרובים.</li>
   <li><b>עדכניות:</b> כשהמחירים בני יותר מ-3 ימים מופיעה הודעה צהובה, ויותר מ-7 ימים - אדומה. רשת שהמחירים שלה ישנים ב-3 ימים ויותר מהרשת העדכנית ביותר לא נכללת בהמלצה. כשהחנויות בהשוואה מתאריכים שונים (פער של יותר מיומיים) זה כתוב בתוצאה.</li>
   <li><b>המיקום שלך:</b> "השתמשו במיקום הנוכחי שלי" משמש רק לחיפוש הזה, בתוך הדפדפן - לא נשמר ולא נשלח אלינו.</li>
+  <li><b>בלי אינטרנט:</b> אפשר להתקין את העמוד כאפליקציה. החיפוש האחרון (הרשימה והיישוב) נשמר רק בטלפון שלכם, כדי שאפשר יהיה לראות את התוצאות האחרונות גם בלי חיבור - עם תאריך המחירים. "ניקוי" מוחק אותו.</li>
   <li><b>בחירת מוצר:</b> כשמילה מתאימה לכמה מוצרים שונים נשאל "התכוונת ל...?". הבחירה נשמרת רק בטלפון שלכם, ואפשר לשנות אותה בפירוט לפי מוצר.</li>
   <li><b>פירוט:</b> בכל מוצר רואים איזה מוצר בדיוק נלקח בכל חנות, עם הברקוד שלו.</li>
 </ul><div id=health-table></div></details>
-{("<h2 class=section-title>📋 הרשימות השמורות</h2>" + (f'<nav class=tabs>{"".join(tabs)}</nav>' if len(tabs) > 1 else "") + "".join(sections)) if sections else ""}
+{("<h2 class=section-title><svg class=ic aria-hidden=true focusable=false><use href='#i-list'/></svg> הרשימות השמורות</h2>" + (f'<nav class=tabs>{"".join(tabs)}</nav>' if len(tabs) > 1 else "") + "".join(sections)) if sections else ""}
 <div id=notpub></div>
 <footer>מתעדכן אוטומטית כל 3 ימים. הסל הכי זול = הסכום הנמוך ביותר לכל המוצרים יחד, מבין החנויות שיש בהן הכי הרבה מהמוצרים (כולל תחליפים).
 <span id=local-tools hidden><br><a href="/advanced">הכלי המלא במחשב (בדיקה חיה של המחירים)</a></span></footer>
 </main>
+<nav class=actionbar aria-label="פעולות"><div class=in><button id=clear class=btn type=button>ניקוי</button>
+  <button id=go class="btn primary" type=button><svg class=ic aria-hidden=true focusable=false><use href="#i-search"/></svg>השווה</button></div></nav>
 <script src="app.js?v={APP_VERSION}"></script>
 </body></html>"""
 
