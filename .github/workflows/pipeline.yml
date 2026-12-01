@@ -1,6 +1,6 @@
-# Daily price pipeline on GitHub Actions (the primary publisher): 14 chains downloaded directly, Carrefour / Victory /
-# Hazi Hinam from the Kaggle mirror behind its gate, Mahsanei HaShuk (and any gap) from the PC relay, last good data
-# otherwise -> validation + integrity controls -> privacy check -> history backup -> site bundle -> Pages deploy.
+# Daily price pipeline on GitHub Actions (the primary publisher): 14 chains downloaded directly, the 4 Israel-only
+# chains from the PC relay of today/yesterday, the Kaggle mirror only as a gated fallback (accuracy + completeness),
+# last good data otherwise -> validation + integrity controls -> privacy check -> history backup -> site bundle -> Pages deploy.
 # Publishes only if every gate passes; otherwise the last good site stays and an issue is opened (in the private repo).
 # Logs show status codes, counts and sizes only - never prices or secrets.
 # 05:30 UTC = 07:30 Israel in winter, 08:30 in summer (always after the PC relay's 06:30).
