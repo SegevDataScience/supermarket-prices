@@ -24,7 +24,7 @@ function rewrite(url, data) {
   const u = url.split("?")[0];
   if (/\/data\/stores\.json$/.test(u)) data.stores.forEach((s) => { s.name = P + s.name; s.addr = P + (s.addr || ""); });
   else if (/\/data\/products\.json$/.test(u)) data.forEach((r) => { r[1] = poisonName(r[1]); r[4] = P; });
-  else if (/\/(data\/health\.json|d\/health\.[^/]*\.json)$/.test(u)) Object.values(data.chains || {}).forEach((c) => { c.name = P + (c.name || ""); });
+  else if (/\/(data\/health\.json|d\/health\.[^/]*\.json)$/.test(u)) { Object.values(data.chains || {}).forEach((c) => { c.name = P + (c.name || ""); }); data.notice = [...(Array.isArray(data.notice) ? data.notice : []), P]; }
   else if (/\/d\/t\/[^/]+\.json$/.test(u)) (Array.isArray(data) ? data : []).forEach((s) => { if (Array.isArray(s)) { s[1] = P + s[1]; s[3] = P + (s[3] || ""); } });
   else if (/\/d\/n\/[^/]+\.json$/.test(u)) Object.values(data.p || {}).forEach((r) => { r[1] = poisonName(r[1]); r[4] = P; });
   else if (/\/d\/ns\/[^/]+\.json$/.test(u)) (Array.isArray(data) ? data : []).forEach((r) => { if (Array.isArray(r)) { r[1] = poisonName(r[1]); r[4] = P; } });

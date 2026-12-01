@@ -181,3 +181,9 @@ APIFY_TOKEN (the owner decides whether to keep them).
 **Site sources (internal):** the page names a source only when it must: the Kaggle credit (CC BY-NC-SA) appears in
 "איך ההשוואה עובדת" only on days the published data contains Kaggle-sourced branches. The full source record per
 chain and branch stays internal: `health.json` `sources`, the `src` tag per branch, this file, the private repo.
+
+**Freshness notice (every visitor):** built with the data (`family/integrity.py` `freshness_notice`, stored in
+`health.json` `notice`, shown as plain text): line 1 names only the chains whose newest prices are older than the
+data date, each with its last update ("מחירי חלק מהרשתות לא עודכנו היום: קרפור (עודכן לאחרונה 30.11), ..."); line 2
+the chains left out (no current prices, or older than 7 days: "לא נכללו בהשוואה: ..."). Nothing when every chain is
+fresh. It never says where or how data is fetched (no PC / cloud / relay / Kaggle / Israel-abroad).

@@ -427,7 +427,7 @@ SEARCH_JS = r'''<script>
       const meta = await get("data/stores.json");
       STORES = meta.stores;
       dataAge(meta.date);
-      get("data/health.json").then((h) => { HEALTH = h; healthTable(); }).catch(() => {});
+      get("data/health.json").then((h) => { HEALTH = h; healthTable(); freshness(); }).catch(() => {});
       $("datapill").textContent = `${PLACES.length} יישובים · ${STORES.filter((s) => s.kind !== "delivery").length} סניפים · מחירים מעודכנים ל-${meta.date.split("-").reverse().join(".")}`;
     } catch (e) {
       $("datapill").textContent = "לא נטענו נתוני המחירים";
@@ -444,6 +444,16 @@ SEARCH_JS = r'''<script>
     STALE = new Set(Object.keys(newest).filter((c) => (new Date(top) - new Date(newest[c])) / 864e5 > STALE_DAYS));
     if (days > 3) $("databanner").innerHTML = `<div class="notice${days > 7 ? " bad" : ""}" role=alert>${days > 7
       ? `המחירים לא עודכנו מאז ${date.split("-").reverse().join(".")} – ייתכנו פערים.` : `המחירים מעודכנים ל-${date.split("-").reverse().join(".")} (לפני ${days} ימים).`}</div>`;
+  }
+  // chains whose prices are not from today (each with its last update) and chains left out - lines built with the
+  // data (family/integrity.py freshness_notice); shown as plain text, nothing when every chain is fresh
+  function freshness() {
+    const box = $("freshness"), lines = (HEALTH && Array.isArray(HEALTH.notice)) ? HEALTH.notice : [];
+    box.replaceChildren();
+    if (!lines.length) return;
+    const d = document.createElement("div"); d.className = "notice"; d.setAttribute("role", "status");
+    lines.forEach((l, i) => { if (i) d.append(document.createElement("br")); d.append(String(l)); });
+    box.append(d);
   }
   function notPublishing() {  // "אין נתונים עדכניים – הרשת לא מפרסמת כרגע" for chains with no current prices
     const np = (HEALTH && HEALTH.not_publishing) || [];
@@ -1093,7 +1103,7 @@ def write_assets():
         shutil.copyfile(f, lib / f.name)
 
 
-def render(jobs, titles, stamp, notice=""):
+def render(jobs, titles, stamp):
     e = html.escape
     import hashlib
     APP_VERSION = hashlib.sha256(app_js().encode("utf-8")).hexdigest()[:10]
@@ -1176,8 +1186,7 @@ def render(jobs, titles, stamp, notice=""):
 <style>{PAGE_CSS}</style></head><body><a class=skip href="#q">דילוג לרשימת הקניות</a><main>
 <header><div class=logo aria-hidden=true>🛒</div><div><h1>איפה הכי זול לקנות?</h1>
 <p>עודכן {e(stamp)} · מחירי מדף מהקבצים הרשמיים של הרשתות (בלי מבצעים ומחירי מועדון)</p></div></header>
-{f'<div class=notice>⚠ {e(notice)}</div>' if notice else ""}
-<div id=databanner></div>
+<div id=databanner></div><div id=freshness></div>
 <section class=list id=search aria-labelledby=search-title>
   <div class=list-head><h2 id=search-title>השוואת מחירים</h2><span class=pill id=datapill>טוען נתונים…</span></div>
   <div class=step><span class=num aria-hidden=true>1</span>איפה קונים?</div>
@@ -1306,21 +1315,8 @@ def main():
             _, data = app.export_job({**job, "plan": {**job["plan"], "address": "ליד הבית"}}, kind)
             (SITE / f"list{n}-{kind}.xlsx").write_bytes(data)
     stamp = datetime.now().strftime("%d.%m.%Y %H:%M")
-    notice = ""
-    if os.environ.get("GITHUB_ACTIONS"):
-        # GitHub's servers are outside Israel and several chains' price sites don't answer them.
-        last = {}
-        try:
-            last = json.loads((ROOT / "published" / "stamp.json").read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            pass
-        notice = ("עדכון חלקי: המחשב בבית לא עדכן את העמוד ב-3 הימים האחרונים, ולכן העדכון נעשה מהענן. חלק מהרשתות "
-                  "(למשל ויקטורי, סופר ספיר / נטו חסכון, זול ובגדול, יילו, קרפור) לא זמינות מחוץ לישראל ולא נבדקו, "
-                  "כך שייתכן שהסל הכי זול שונה.")
-        if last.get("stamp"):
-            notice += f" העדכון המלא האחרון: {last['stamp']}."
     write_assets()
-    (SITE / "index.html").write_bytes(render(jobs, titles, stamp, notice).encode("utf-8"))  # LF, byte-identical to GitHub
+    (SITE / "index.html").write_bytes(render(jobs, titles, stamp).encode("utf-8"))  # LF, byte-identical to GitHub
     # Run diagnostics (no address): which chains failed and why, readable at <page>/status.txt
     lines = [f"run {stamp}"]
     for job, title in zip(jobs, titles):
