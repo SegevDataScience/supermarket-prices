@@ -2,7 +2,10 @@
 
     python ops/relay.py [--chains carrefour,victory,mahsaniashuk,hazihinam] [--store-dir DIR] [--keep]
 
-Run daily by the Windows task "SupermarketRelay" (06:30, and at logon to catch up). Everything happens in a temporary
+Run daily by the Windows task "SupermarketRelay" (06:30 without waking the PC, and 30 min after logon to catch up -
+a catch-up run waits until the PC is idle). Light by design (ops/light.py): a job object caps the whole run at 500 MB,
+low priority, one branch at a time, leftover child processes killed on exit, skipped on battery below 30 %; the
+heartbeat records the peak memory and run time. Everything happens in a temporary
 folder that is deleted at the end; nothing stays on the PC. Uses the PC's existing GitHub login (Git Credential
 Manager, in memory only). Uploads to the private data repo:
   release "relay-YYYY-MM-DD"   relay-YYYYMMDD.tar.gz: the validated per-branch files (.tsv/.date/.src/.audit) and the
@@ -29,6 +32,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "ops"))
 import history as H  # noqa: E402
+import light as L  # noqa: E402
 import pipeline as P  # noqa: E402
 
 CHAINS = ["carrefour", "victory", "mahsaniashuk", "hazihinam"]
@@ -77,7 +81,7 @@ def _store_ids(chain, cache, env):
     return [str(s["store_id"]) for s in json.loads(lists[-1].read_text(encoding="utf-8"))] if lists else []
 
 
-def dispatch_pipeline(store):
+def dispatch_pipeline(store, extra=None):
     """Start the daily pipeline now (workflow_dispatch, trigger=relay) - a second clock besides GitHub's cron, which
     did not fire for this repo on 01.12.2026. The pipeline skips itself if a scheduled run already succeeded today.
     The result goes into the relay heartbeat; a failure never fails the relay."""
@@ -94,7 +98,7 @@ def dispatch_pipeline(store):
     except Exception as e:  # noqa: BLE001
         code = f"{type(e).__name__}: {getattr(e, 'code', '')}"
     hb, sha = store.get_control("relay-heartbeat.json")
-    store.put_control("relay-heartbeat.json", {**(hb or {}), "pipeline_dispatch": code}, sha)
+    store.put_control("relay-heartbeat.json", {**(hb or {}), **(extra or {}), "pipeline_dispatch": code}, sha)
     print("pipeline started:", code)
 
 
@@ -147,6 +151,15 @@ def pc_cutover(store, report, tmp):
     store.put_control("relay-heartbeat.json", {**(hb or {}), "pc_cutover": report["_pc_cutover"]}, hsha)
 
 
+def note(store, **fields):
+    """Merge fields into the heartbeat (a skip or an error - the day's results stay as they are)."""
+    try:
+        hb, sha = store.get_control("relay-heartbeat.json")
+        store.put_control("relay-heartbeat.json", {**(hb or {}), **fields}, sha)
+    except Exception as e:  # noqa: BLE001
+        print("heartbeat note failed:", type(e).__name__)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--chains", default=",".join(CHAINS))
@@ -155,13 +168,26 @@ def main():
     ap.add_argument("--skip-if-done", action="store_true", help="exit if today's relay already succeeded (catch-up runs)")
     a = ap.parse_args()
     day = datetime.now().strftime("%Y%m%d")
+    st = P.LocalStore(a.store_dir) if a.store_dir else P.GitHubStore(
+        os.environ.get("DATA_REPO", "SegevDataScience/supermarket-prices-data"), gcm_token())
     if a.skip_if_done:
-        st = P.LocalStore(a.store_dir) if a.store_dir else P.GitHubStore(
-            os.environ.get("DATA_REPO", "SegevDataScience/supermarket-prices-data"), gcm_token())
         hb, _ = st.get_control("relay-heartbeat.json")
         if hb and hb.get("day") == day and hb.get("complete") is True:  # an incomplete day is redone at the next logon
             print("today's relay already done")
             return
+    mode, limits = ("06:30", None)
+    if not a.store_dir:
+        mode = "catch-up" if L.is_catch_up() else "06:30"
+        if mode == "catch-up" and not L.wait_idle():
+            print("the PC was not idle - skipped; the next logon catches up")
+            return
+        if L.on_low_battery():
+            print("on battery below 30 % - skipped; the next logon catches up")
+            note(st, last_skip={"at": datetime.now().astimezone().isoformat(timespec="seconds"), "reason": "battery"})
+            return
+        limits = L.limit()
+    t0 = time.time()
+    light = lambda: {"mode": mode, "limits": limits, "peak_mb": L.peak_mb(), "run_s": round(time.time() - t0)}  # noqa: E731
     tmp = Path(tempfile.mkdtemp(prefix="relay-"))
     cache, work = tmp / "cache", tmp / "work"
     cache.mkdir()
@@ -170,12 +196,11 @@ def main():
            "PYTHONIOENCODING": "utf-8", "IL_SUPERMARKET_PLUGIN_DIR": str(ROOT / "vendor" / "il-supermarket-compare")}
     report = {}
     try:
-        store = P.LocalStore(a.store_dir) if a.store_dir else P.GitHubStore(
-            os.environ.get("DATA_REPO", "SegevDataScience/supermarket-prices-data"), gcm_token())
+        store = st
         car, _ = store.get_control("carrefour_ids.json")  # the reviewed Carrefour branch-ID table (control branch)
         if car:
             (work / "carrefour_ids.json").write_text(json.dumps(car, ensure_ascii=False), encoding="utf-8")
-        for chain in a.chains.split(","):
+        for chain in a.chains.split(","):  # one chain, one branch at a time (fresh_prices.py runs a chain's branches in turn)
             ids = store_ids(chain, cache, env)
             ok, failed = set(), Counter()
             for i in range(0, len(ids), 40):
@@ -209,11 +234,15 @@ def main():
         store.put_control("relay-heartbeat.json", {"at": datetime.now().astimezone().isoformat(timespec="seconds"),
                                                    "ok": any(r["ok"] for r in report.values()), "day": day,
                                                    "complete": all(r["status"] != "no store list" for r in report.values()),
-                                                   "chains": report, "release": tag}, sha)
+                                                   "chains": report, "release": tag, **light()}, sha)
         if not a.store_dir:
             pc_cutover(store, report, tmp)
-            dispatch_pipeline(store)
-        print(f"relay done: {tag}, {sn['branches']} branches, {sn['rows']} rows, {size / 1e6:.2f} MB")
+            dispatch_pipeline(store, light())  # peak memory + run time of the whole run, uploads included
+        print(f"relay done: {tag}, {sn['branches']} branches, {sn['rows']} rows, {size / 1e6:.2f} MB, peak {L.peak_mb()} MB")
+    except BaseException as e:
+        note(st, last_error={"at": datetime.now().astimezone().isoformat(timespec="seconds"),
+                             "error": f"{type(e).__name__}: " + re.sub(r"[A-Za-z]:[\\/]\S*", "<path>", str(e))[:160]}, **light())
+        raise
     finally:
         if a.keep:
             print("kept", tmp)

@@ -120,8 +120,7 @@ def snapshot(cache, refs, day, path, registry=None):
     Writes path (facts), items_path(path) (the variants this snapshot uses) and items_path(path)+registry update
     via the returned Registry. Returns stats."""
     cache, reg = Path(cache), Registry(registry)
-    cols = {c: [] for c in FACT.names}
-    branches = {}
+    parts, branches = [], {}  # one Arrow table per branch: Python objects exist for one branch at a time (PC relay: light)
     for ref in sorted(set(refs)):
         chain, sid = ref.split(":")
         found = I.find_tsv(cache, chain, sid, day)
@@ -130,7 +129,7 @@ def snapshot(cache, refs, day, path, registry=None):
         tsv, fday = found
         src = tsv.with_suffix(".src")
         fname, check = (src.read_text(encoding="utf-8").split("\t") + [""])[:2] if src.exists() else ("", "")
-        seen, n = {}, 0
+        seen, n, cols = {}, 0, {c: [] for c in FACT.names}
         for line in tsv.read_text(encoding="utf-8").splitlines():
             if not line.strip():
                 continue
@@ -149,7 +148,10 @@ def snapshot(cache, refs, day, path, registry=None):
             n += 1
         if n:
             branches[ref] = {"day": I.file_day(tsv, fday), "file": fname.strip(), "check": check.strip(), "rows": n}
-    t = pa.table(cols, schema=FACT).sort_by([("code", "ascending"), ("store", "ascending"), ("dup", "ascending")])
+            parts.append(pa.table(cols, schema=FACT))
+    t = pa.concat_tables(parts) if parts else FACT.empty_table()
+    del parts
+    t = t.sort_by([("code", "ascending"), ("store", "ascending"), ("dup", "ascending")])
     _write(t, path, {"branches": branches, "day": day}, FACT)
     used = set(pc.unique(t["var"]).to_pylist())
     pq.write_table(_items_table([r for r in reg.rows if r[0] in used]), items_path(path), **WRITE)

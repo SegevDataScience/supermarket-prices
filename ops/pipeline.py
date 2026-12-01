@@ -580,7 +580,8 @@ def daily_status(store, repo, token, a, ok, took, problems, log):
     rows = nl.join(f"| {c.get('name', k)} | {c.get('stores')}/{c.get('expected')} | {used.get(k, 'direct')} | {c.get('newest')} |"
                    for k, c in sorted((h.get("chains") or {}).items()))
     kg = (h.get("sources") or {}).get("kaggle", {})
-    relay = {k: (rhb or {}).get(k) for k in ("at", "ok", "day", "release", "pc_cutover")}
+    relay = {k: (rhb or {}).get(k) for k in ("at", "ok", "day", "release", "pc_cutover", "mode", "peak_mb", "run_s",
+                                             "last_skip", "last_error")}
     relay_chains = {k: {x: v.get(x) for x in ("ok", "expected", "newest")} for k, v in ((rhb or {}).get("chains") or {}).items()}
     parts = [
         f"**{'OK' if ok else 'FAILED'}** - {datetime.now().strftime('%d.%m.%Y %H:%M')} ({a.runner}, {took} s) - [run]({run})",
