@@ -430,12 +430,12 @@ SEARCH_JS = r'''<script>
     for (let j = 0; j < b.ids.length; j++) if (bits.charCodeAt(j >> 3) & (1 << (j & 7))) { ids.push(b.ids[j]); pr.push(over.has(j) ? over.get(j) : b.pr[j]); }
     return { ids: Int32Array.from(ids), pr: Int32Array.from(pr) };
   }
-  // products: names filed by search key (first 3 letters of a word) in buckets; a search loads only its words' buckets
+  // products: key files (ids per search key) + name shards (each product's row once); a search loads only what it needs
   let catalog = null;
   const KMAP = new Map(), bucketsDone = new Map();
   const ensureCatalog = () => catalog || (catalog = (async () => {  // the small files every search needs
     PRODUCTS = []; KEYIDX = new Map();
-    WIDX = { get: (k) => KMAP.get(k) || [] };
+    WIDX = { get: (k) => loadedIds(k) };
     const [voc, ctrl, refs] = await Promise.all([getH(MAN.files.vocab), MAN.files.ctrl ? getH(MAN.files.ctrl).catch(() => ({})) : {},
       MAN.files.refs ? getH(MAN.files.refs).catch(() => ({})) : {}]);
     VOCAB = new Set(voc); PREF4 = new Set(voc.filter((w) => w.length >= 4).map((w) => w.slice(0, 4)));
@@ -446,17 +446,67 @@ SEARCH_JS = r'''<script>
     });
   })());
   const REFKEYS = new Map();
-  async function ensureKeys(keys) {
+  async function ensureKeys(keys) {  // key files: ids only - {key: [head start, head count, id deltas...]}
     await ensureCatalog();
     const want = [...new Set([...keys].filter((k) => k && k.length >= 2).map((k) => crc32(k) % MAN.buckets))];
     await Promise.all(want.map((b) => {
-      if (!bucketsDone.has(b)) bucketsDone.set(b, getH(MAN.shards[b]).then((f) => {
-        for (const [id, row] of Object.entries(f.p)) { const pi = +id; if (!PRODUCTS[pi]) { PRODUCTS[pi] = row; KEYIDX.set(String(row[0]), pi); } }
-        for (const [k, ids] of Object.entries(f.k)) KMAP.set(k, ids);
+      if (!bucketsDone.has(b)) bucketsDone.set(b, getH(MAN.keys[b]).then((f) => {
+        for (const [k, a] of Object.entries(f)) {
+          const ids = new Int32Array(a.length - 2); let id = -1;
+          for (let j = 2; j < a.length; j++) { id += a[j]; ids[j - 2] = id; }
+          KMAP.set(k, { hs: a[0], hn: a[1], ids });
+        }
       }));
       return bucketsDone.get(b);
     }));
   }
+  // product rows (names stored once): shard s holds ids s*shard_n .. s*shard_n+shard_n-1
+  const rowsDone = new Map();
+  let LOADGEN = 0;
+  async function ensureRows(ids) {
+    const n = MAN.shard_n, want = [...new Set([...ids].map((i) => Math.floor(i / n)))].filter((s) => s >= 0 && s < MAN.shards.length);
+    await Promise.all(want.map((s) => {
+      if (!rowsDone.has(s)) rowsDone.set(s, getH(MAN.shards[s]).then((rows) => {
+        rows.forEach((row, j) => { const pi = s * n + j; PRODUCTS[pi] = row; KEYIDX.set(String(row[0]), pi); });
+        LOADGEN++;
+      }));
+      return rowsDone.get(s);
+    }));
+  }
+  // ids of a key whose rows are loaded (the matcher only ever sees loaded products)
+  const loadedCache = new Map();
+  const loadedIds = (k) => {
+    const e = KMAP.get(k); if (!e) return [];
+    const c = loadedCache.get(k); if (c && c.gen === LOADGEN) return c.ids;
+    const ids = []; for (const pi of e.ids) if (PRODUCTS[pi]) ids.push(pi);
+    loadedCache.set(k, { gen: LOADGEN, ids }); return ids;
+  };
+  // head-first: the products whose name starts with the item's first word (one block of ids) - ranked first by
+  // solve() anyway; the rest is loaded only when no head product fits (needFull)
+  const headIds = (q) => {  // the whole head block of the first word (the matcher checks the other words itself)
+    if (!q || !q.length) return [];
+    const e = KMAP.get(q[0].slice(0, 3)); if (!e) return [];
+    const out = []; for (let pi = e.hs; pi < e.hs + e.hn; pi++) out.push(pi);
+    return out;
+  };
+  // all candidates of an item, as solve() seeds them: the smallest id list among its words
+  const seedIds = (q) => (q || []).map((w) => (KMAP.get(w.slice(0, 3)) || { ids: [] }).ids).sort((a, b) => a.length - b.length)[0] || [];
+  const choiceWord = (it) => { try { return (localStorage.getItem(choiceKey(it)) || "").split("\t")[1] || ""; } catch { return ""; } };
+  // rows a parsed list needs first: head candidates, known reference products, a saved choice's head block
+  function needRows(items) {
+    const ids = new Set();
+    for (const it of items) {
+      [it.q, it.alt].forEach((q) => headIds(q).forEach((pi) => ids.add(pi)));
+      const r = REFS.get(it.q.join(" ") + "|" + (it.pct ?? "")); if (r !== undefined) ids.add(r);
+      // a saved choice: the product sits in the head block of its own first word (saved with the choice)
+      const cw = choiceWord(it), ce = cw && KMAP.get(cw); if (ce) for (let pi = ce.hs; pi < ce.hs + ce.hn; pi++) ids.add(pi);
+    }
+    return ids;
+  }
+  // an item whose result came from the head block alone must fall back to all its candidates when no head product
+  // fits: nothing found, or the best one is a single-shop product / the wrong version (zero, diet...)
+  const needFull = (it) => { const ref = it.r && it.r.ref;
+    return ref == null || exclusive(ref) || VARIANT.test(PRODUCTS[ref][1]) !== VARIANT.test(it.text); };
   // the buckets a list needs: every word's first 3 letters, also without 1-2 leading prefix letters (והחלב -> חלב)
   const listKeys = (text) => { const out = new Set();
     toks(N(prep(text))).forEach((t) => { [t, t.slice(1), t.slice(2)].forEach((w) => { if (w.length >= 2) out.add(w.slice(0, 3)); }); });
@@ -469,12 +519,17 @@ SEARCH_JS = r'''<script>
   // load what a search around a point needs, in the background as soon as the place is known
   let prefetching = null;
   let keyTimer = null;
-  const prefetchList = () => { clearTimeout(keyTimer); keyTimer = setTimeout(() => { if (MAN && $("q").value.trim()) ensureKeys(listKeys($("q").value)).catch(() => {}); }, 400); };
+  // while the list is typed: its key files, then the head rows of the lines understood so far
+  const prefetchList = () => { clearTimeout(keyTimer); keyTimer = setTimeout(() => { if (!MAN || !$("q").value.trim()) return;
+    const text = $("q").value;
+    ensureKeys(listKeys(text)).then(() => { NEED_BOTH.clear();
+      const items = text.split(/\n|,(?!\d)|(?<!\d),/).map((l) => l.trim()).filter(Boolean).map(parseLine).filter((it) => !it.bad);
+      NEED_BOTH.clear(); return ensureRows(needRows(items)); }).catch(() => {}); }, 400); };
   $("q").addEventListener("input", prefetchList);
   function prefetch(xy, radius) {
     prefetchList();
     prefetching = (async () => { await ensureTiles(xy, radius); ensureCatalog();
-      const near = STORES.filter((st) => st.kind !== "delivery" && st.la != null && km(xy, [st.la, st.lo]) <= radius + 2)
+      const near = STORES.filter((st) => st.kind !== "delivery" && st.la != null && km(xy, [st.la, st.lo]) <= radius)
         .sort((a, b) => km(xy, [a.la, a.lo]) - km(xy, [b.la, b.lo])).slice(0, MAX_BRANCHES);
       await Promise.all(near.map((st) => { const i = REFKEY.get(st.ref); if (!fileCache.has(i)) fileCache.set(i, branchPrices(st)); return fileCache.get(i); }));
       await ensureCatalog(); })().catch(() => {});
@@ -624,10 +679,12 @@ SEARCH_JS = r'''<script>
     return x.price > lim + (c[2] ? 0.005 : Math.max(0.10, 0.01 * lim)) ? lim : null; };
   let KEYIDX = null, WIDX = null;
   const withWord = (w) => WIDX.get(w.slice(0, 3)) || [];
-  const hasBoth = (a, b) => withWord(a).some((pi) => WORDS[pi].includes(a) && WORDS[pi].includes(b));
+  const NEED_BOTH = new Set();  // "written together / apart" checks that need rows not loaded yet (search() loads, re-parses)
+  const hasBoth = (a, b) => { const e = KMAP.get(a.slice(0, 3)); if (e && e.ids.some((pi) => !PRODUCTS[pi])) NEED_BOTH.add(a.slice(0, 3));
+    return withWord(a).some((pi) => WORDS[pi].includes(a) && WORDS[pi].includes(b)); };
   const choiceKey = (it) => "choice:" + it.q.join(" ") + "|" + (it.pct ?? "") + "|" + (it.amt ?? "");
   const loadChoice = (it) => { try { const k = (localStorage.getItem(choiceKey(it)) || "").split("	")[0]; return k && KEYIDX.has(k) ? KEYIDX.get(k) : undefined; } catch { return undefined; } };
-  const saveChoice = (it, pi) => { try { localStorage.setItem(choiceKey(it), PRODUCTS[pi][0] + "	" + (WORDS[pi].find((w) => w.length >= 2) || "").slice(0, 3)); } catch {} };
+  const saveChoice = (it, pi) => { try { localStorage.setItem(choiceKey(it), PRODUCTS[pi][0] + "	" + (WORDS[pi][0] || "").slice(0, 3)); } catch {} };  // + its head key (first word)
 
   // "האורז" -> "אורז", "ולחם" -> "לחם", "אורזז" -> "אורז"; null when nothing like it is sold anywhere
   function fixWord(w) {
@@ -1101,7 +1158,10 @@ SEARCH_JS = r'''<script>
     const home = { ...(GEO ? { xy: GEO.xy, label: "המיקום הנוכחי שלך" } : await homePoint(p)), radius };
     await Promise.all([loadStores(home, radius, p ? L(p.n) : null), ensureKeys(listKeys(lines.join(" ")))]);
     vocab();
-    const parsed = lines.map(parseLine), wrong = parsed.filter((it) => it.bad);
+    NEED_BOTH.clear();
+    let parsed = lines.map(parseLine);
+    if (NEED_BOTH.size) { await ensureRows([...NEED_BOTH].flatMap((k) => [...KMAP.get(k).ids])); NEED_BOTH.clear(); parsed = lines.map(parseLine); }
+    const wrong = parsed.filter((it) => it.bad);
     // the same line twice: one line, twice the amount
     const seenLine = new Map(), good = [];
     parsed.filter((it) => !it.bad).forEach((it) => {
@@ -1122,8 +1182,15 @@ SEARCH_JS = r'''<script>
       try { const c = (localStorage.getItem(choiceKey(it)) || "").split("	")[1]; if (c) more.add(c); } catch {}
       const r = REFS.get(it.q.join(" ") + "|" + (it.pct ?? "")); if (r !== undefined && REFKEYS.has(r)) more.add(REFKEYS.get(r)); });
     await ensureKeys(more);
+    await ensureRows(needRows(good));  // head-first: the products whose name starts with each item's first word
     try { localStorage.setItem("lastxy", JSON.stringify(home.xy)); } catch {}
-    let solved = good.map((it) => { const c = loadChoice(it); return { ...it, r: solve(it, c), chosen: c !== undefined }; });
+    const solveIt = (it) => { const c = loadChoice(it); return { ...it, r: solve(it, c), chosen: c !== undefined }; };
+    let solved = good.map(solveIt);
+    const full = solved.filter((it) => !it.chosen && needFull(it));  // no head product fits: all its candidates
+    if (full.length) {
+      await ensureRows(full.flatMap((it) => [...seedIds(it.q), ...seedIds(it.alt)]));
+      solved = solved.map((it) => (full.includes(it) ? solveIt(it) : it));
+    }
     // several different products for a line (and no earlier choice): ask, don't guess
     const ask = solved.filter((it) => !it.chosen && !it.r.known && it.r.ref != null && !it.r.weighted && it.r.cands.length > 1);
     // rows whose options really differ (price spread > 15% or different sizes) are asked, the biggest difference first;

@@ -14,11 +14,12 @@ a daily update changes only the files whose content changed):
   d/p/<hash>.json                 one branch: ["<base64 bitmap: which base products it sells>", [base index delta,
                                   price in agorot, ...] where its price differs from the base] - a few KB
   d/vocab.<hash>.json             every distinct word of the product names (the page's spelling help)
-  d/n/<bucket>.<hash>.json        product names filed by search key (first 3 letters of a word; bucket = crc32(key) % 512):
-                                  {"p": {id: [key, name, weighted, chains, brand, odd flag, exact words if needed]},
-                                   "k": {key: [ids]}} - a search loads only the buckets of its words 64 shards by a hash of the product key; product id = shard*4096 + the
-                                  product's place in its shard (sorted by key), so an id stays put while its shard
-                                  doesn't change - new products touch only their own shard.
+  d/ns/<s>.<hash>.json            product rows, each product ONCE: [key, name, weighted, chains, brand, odd, exact
+                                  words?]; ids follow (first word's key, name), shard s = ids s*128 .. s*128+127
+  d/k/<bucket>.<hash>.json        search keys (first 3 letters of a word; bucket = crc32(key) % 512), ids only:
+                                  {key: [head start, head count, id deltas...]} - "head" = the products whose name starts
+                                  with the key (one block of ids). The page loads an item's head block first and the rest
+                                  only when no head product fits ("head-first", same results as loading everything).
   d/places.<hash>.json            localities [name, code, lat, lon, streets hash]; d/streets/<code>.<hash>.json
   d/health.<hash>.json, d/ctrl.<hash>.json (controlled prices by product id), d/refs.<hash>.json
 Nothing personal; no file lists all branches or all files.
@@ -36,8 +37,8 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 TILE = 0.1
-SHARDS, SHARD_CAP = 64, 4096   # product ids: shard of the product key * 4096 + place (stable while the shard is)
-BUCKETS = 512                   # product names, filed by search key: a search loads only its words' buckets
+SHARD_N = 128                   # products per name shard (ids in (first search key, name) order)
+BUCKETS = 512                   # key files (ids only), filed by crc32(search key): a search loads only its words' files
 KIND = {"store": 0, "convenience": 1, "delivery": 2}
 
 
@@ -53,10 +54,6 @@ def tile_of(la, lo):
     return f"{math.floor(la / TILE)}_{math.floor(lo / TILE)}"
 
 
-def shard_of(key):
-    return zlib.crc32(str(key).encode("utf-8")) % SHARDS
-
-
 def delta_code(ids):
     out, last = [], -1
     for x in ids:
@@ -69,7 +66,7 @@ def pack(src, dst):
     src, dst = Path(src), Path(dst)
     tmp = dst.with_name(dst.name + ".build")
     shutil.rmtree(tmp, ignore_errors=True)
-    for sub in ("t", "p", "n", "c", "streets"):
+    for sub in ("t", "p", "ns", "k", "c", "streets"):
         (tmp / sub).mkdir(parents=True)
     rd = lambda n: json.loads((src / n).read_text(encoding="utf-8"))  # noqa: E731
     meta, products, places = rd("stores.json"), rd("products.json"), rd("places.json")
@@ -91,28 +88,36 @@ def pack(src, dst):
     files["vocab"] = put("vocab.{h}.json", wd["vocab"])
     exact = {int(k): v for k, v in wd["exact"].items()}
 
-    # products: stable ids by shard; row = [key, name, weighted, chains, brand, odd flag, exact words or 0]
-    shard_rows = [[] for _ in range(SHARDS)]
+    # products, names stored ONCE: ids follow the order (first search key, name), so the products whose name starts
+    # with a word sit next to each other (a search loads those first - "head-first", see the page's needRows()).
+    # row = [key, name, weighted, chains, brand, odd flag, exact words or 0]; shard s = ids s*SHARD_N .. +SHARD_N-1
+    rows_of = {}
     for pi, row in enumerate(products):
-        row = (list(row) + [0, 0])[:5] + [row[5] if len(row) > 5 else 0] + ([exact[pi]] if pi in exact else [])
-        shard_rows[shard_of(row[0])].append((str(row[0]), pi, row))
-    new_id, shard_files = {}, []
-    for s, rows in enumerate(shard_rows):
-        rows.sort()
-        if len(rows) > SHARD_CAP:
-            raise SystemExit(f"product shard {s} has {len(rows)} products (> {SHARD_CAP}): raise SHARD_CAP")
-        for pos, (_, pi, _) in enumerate(rows):
-            new_id[pi] = s * SHARD_CAP + pos
-    # name buckets: {"p": {id: row}, "k": {search key: [ids]}}; a product sits in the bucket of each of its keys
-    buckets = [{"p": {}, "k": defaultdict(list)} for _ in range(BUCKETS)]
-    for rows in shard_rows:
-        for _, pi, row in rows:
-            for k in wd["keys"][pi].split():
-                b = buckets[zlib.crc32(k.encode("utf-8")) % BUCKETS]
-                b["p"][new_id[pi]] = row
-                b["k"][k].append(new_id[pi])
-    for i, b in enumerate(buckets):
-        shard_files.append(put(f"n/{i}.{{h}}.json", {"p": b["p"], "k": {k: sorted(v) for k, v in sorted(b["k"].items())}}))
+        rows_of[pi] = (list(row) + [0, 0])[:5] + [row[5] if len(row) > 5 else 0] + ([exact[pi]] if pi in exact else [])
+    first_key = {pi: wd["first"][pi] for pi in range(len(products))}  # the first word as the page sees it (WORDS[0])
+    order = sorted(range(len(products)), key=lambda pi: (first_key[pi], str(products[pi][1]), str(products[pi][0])))
+    new_id = {pi: i for i, pi in enumerate(order)}
+    shard_files = [put(f"ns/{s}.{{h}}.json", [rows_of[pi] for pi in order[s * SHARD_N:(s + 1) * SHARD_N]])
+                   for s in range((len(order) + SHARD_N - 1) // SHARD_N)]
+    # key files (ids only): {search key: [head start, head count, id deltas...]} - "head" = the products whose first
+    # search key is this key (one block of ids); the deltas list every product that has the key anywhere
+    head = {}
+    for i, pi in enumerate(order):
+        k = first_key[pi]
+        if k:
+            s0, n0 = head.get(k, (i, 0))
+            head[k] = (s0, n0 + 1)
+    kfiles = [defaultdict(list) for _ in range(BUCKETS)]
+    for pi in range(len(products)):
+        for k in wd["keys"][pi].split():
+            kfiles[zlib.crc32(k.encode("utf-8")) % BUCKETS][k].append(new_id[pi])
+    key_files = []
+    for i, b in enumerate(kfiles):
+        out = {}
+        for k, ids in sorted(b.items()):
+            s0, n0 = head.get(k, (0, 0))
+            out[k] = [s0, n0] + delta_code(sorted(ids))
+        key_files.append(put(f"k/{i}.{{h}}.json", out))
 
     # places + streets
     centre = {p["n"]: (p["la"], p["lo"]) for p in places}
@@ -181,7 +186,7 @@ def pack(src, dst):
         files["refs"] = put("refs.{h}.json", {k: [new_id[v], wd["keys"][v].split()[0]] for k, v in rd("refs.json").items()
                                               if v in new_id and wd["keys"][v]})
 
-    manifest = {"v": 2, "date": meta["date"], "tile": TILE, "cap": SHARD_CAP, "buckets": BUCKETS,
+    manifest = {"v": 3, "date": meta["date"], "tile": TILE, "shard_n": SHARD_N, "buckets": BUCKETS, "keys": key_files,
                 "totals": {"places": len(places), "branches": n_branches}, "chains": chains_newest,
                 "files": files, "tiles": tile_files, "shards": shard_files, "bases": base_files}
     (tmp / "manifest.json").write_bytes(dump(manifest))

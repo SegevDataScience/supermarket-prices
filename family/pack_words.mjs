@@ -6,7 +6,7 @@ import fs from "node:fs";
 const src = fs.readFileSync(new URL("./norm.js", import.meta.url), "utf8").replace(/\r\n/g, "\n").split("// ---- page ----\n")[1];
 const { words, toks } = new Function(src + "\nreturn { words, toks };")();
 const names = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
-const vocab = new Set(), exact = {}, keys = [];
+const vocab = new Set(), exact = {}, keys = [], first = [];
 names.forEach((name, i) => {
   const w = words(name);
   w.forEach((x) => { if (x.length > 1) vocab.add(x); });
@@ -15,7 +15,11 @@ names.forEach((name, i) => {
     exact[i] = w.join(" ");
     w.forEach((x) => { if (x.length >= 2) have.add(x.slice(0, 3)); });
   }
+  // the first word as the page sees it (WORDS[pi][0]) - the product's "head" key; always indexed
+  const f = (w[0] || "").slice(0, 3);
+  if (f.length >= 2) have.add(f);
+  first.push(f);
   keys.push([...have].join(" "));  // the search index keys of this product
 });
-fs.writeFileSync(process.argv[3], JSON.stringify({ vocab: [...vocab].sort(), exact, keys }));
+fs.writeFileSync(process.argv[3], JSON.stringify({ vocab: [...vocab].sort(), exact, keys, first }));
 console.log(`words: ${vocab.size} distinct, exact words shipped for ${Object.keys(exact).length} of ${names.length} products`);
