@@ -1276,7 +1276,7 @@ SEARCH_JS = r'''<script>
     let picked = new Map(auto.map((it) => [it, it.r.ref]));
     if (real.length) {
       picked = await askPicker(real, auto);
-      if (!picked) { $("out").innerHTML = `<div class=notice>הבחירה בוטלה. אפשר לשנות את הרשימה וללחוץ שוב על "השוו מחירים".</div>`; return; }
+      if (!picked) { $("out").innerHTML = `<div class=notice>הבחירה בוטלה. אפשר לשנות את הרשימה וללחוץ שוב על "השווה".</div>`; return; }
     }
     solved = solved.map((it) => {
       if (!picked.has(it)) return it;

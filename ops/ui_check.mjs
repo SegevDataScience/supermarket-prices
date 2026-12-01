@@ -113,7 +113,7 @@ const WIDE = `(() => { const W = document.documentElement.clientWidth, out = [];
       const c = el.parentElement && (() => { const p = el.parentElement.getBoundingClientRect(); return p.left < -1 || p.right > W + 1; })();
       if (!c) out.push((el.id ? "#" + el.id : el.tagName.toLowerCase() + (typeof el.className === "string" && el.className ? "." + el.className.split(" ")[0] : "")) + " " + Math.round(r.left) + ".." + Math.round(r.right)); } }
   return out.slice(0, 8); })()`;
-const result = { states: {}, axe_serious: 0, axe_total: 0, small_targets: 0, focus_missing: 0, reflow_overflow: 0, picker_trap_ok: 0, js_errors: 0 };
+const result = { states: {}, axe_serious: 0, axe_total: 0, small_targets: 0, focus_missing: 0, reflow_overflow: 0, picker_trap_ok: 0, js_errors: 0, missing_results: 0 };
 const note = (name, data) => { result.states[name] = data; };
 
 async function load(scheme) {
@@ -155,7 +155,7 @@ for (const scheme of ["light", "dark"]) {
     }
     await setPlace();
     await js(`document.getElementById("q").value = ${JSON.stringify(LIST)}; const g = document.getElementById("go"); g.focus(); g.click(); true`);
-    const gotPicker = await runUntil(`${PICKER} || ${RESULTS}`) && await js(PICKER);
+    const gotPicker = await runUntil(`${PICKER} || ${RESULTS}`, 120000) && await js(PICKER);
     if (gotPicker) {
       await sleep(500);
       await shot(`2-picker-${tag}`, false); await check(`picker ${tag}`, { context: "dialog#picker" });
@@ -168,11 +168,12 @@ for (const scheme of ["light", "dark"]) {
         note("picker keyboard", { focus_stays_inside: inside, esc_closes: closed, focus_returns_to: back });
         console.log(`picker keyboard: inside ${inside}, Esc closes ${closed}, focus back to #${back}`);
         await js(`const g = document.getElementById("go"); g.focus(); g.click(); true`);
-        await runUntil(PICKER, 30000); await sleep(400);
+        await runUntil(PICKER, 120000); await sleep(400);   // the picker can take ~40 s (P3)
       }
       await js(`document.getElementById("pk-all").click(); true`);
     } else note(`picker ${tag}`, { shown: false });
-    await runUntil(RESULTS); await sleep(1500);
+    if (!(await runUntil(RESULTS, 120000))) { result.missing_results++; console.log(`no results ${tag}`); note(`results ${tag}`, { shown: false }); }
+    await sleep(1500);
     await js(`window.scrollTo(0, 0); true`);
     await shot(`3-results-${tag}`, true); await check(`results ${tag}`);
     await js(`(() => { const d = document.getElementById("savings"); if (d) { d.open = true; d.scrollIntoView({ block: "start" }); } return !!d; })()`);
@@ -202,7 +203,7 @@ result.js_errors = jsErrors.length;
 if (jsErrors.length) console.error("JS errors:", JSON.stringify(jsErrors.slice(0, 5)));
 fs.writeFileSync(OUT, JSON.stringify(result, null, 1));
 console.log(JSON.stringify({ axe_serious: result.axe_serious, axe_total: result.axe_total, small_targets: result.small_targets,
-  focus_missing: result.focus_missing, reflow_overflow: result.reflow_overflow, picker_trap_ok: result.picker_trap_ok, js_errors: result.js_errors }));
+  focus_missing: result.focus_missing, reflow_overflow: result.reflow_overflow, picker_trap_ok: result.picker_trap_ok, js_errors: result.js_errors, missing_results: result.missing_results }));
 cleanup();
-const ok = !result.axe_serious && !result.small_targets && !result.focus_missing && !result.reflow_overflow && result.picker_trap_ok && !result.js_errors;
+const ok = !result.axe_serious && !result.small_targets && !result.focus_missing && !result.reflow_overflow && result.picker_trap_ok && !result.js_errors && !result.missing_results;
 setTimeout(() => process.exit(ok ? 0 : 1), 1800);
