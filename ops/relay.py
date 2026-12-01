@@ -241,7 +241,7 @@ def main():
         print(f"relay done: {tag}, {sn['branches']} branches, {sn['rows']} rows, {size / 1e6:.2f} MB, peak {L.peak_mb()} MB")
     except BaseException as e:
         note(st, last_error={"at": datetime.now().astimezone().isoformat(timespec="seconds"),
-                             "error": f"{type(e).__name__}: {str(e)[:160]}"}, **light())
+                             "error": f"{type(e).__name__}: " + re.sub(r"[A-Za-z]:[\\/]\S*", "<path>", str(e))[:160]}, **light())
         raise
     finally:
         if a.keep:
