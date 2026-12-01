@@ -5,13 +5,18 @@ proceeds. This file names secrets only, never their values.
 
 ## Daily schedule and the automatic cutover (PC -> GitHub Actions)
 
-- **Daily pipeline** (`.github/workflows/pipeline.yml`): 05:30 UTC, with backup times 06:40, 08:50 and 11:10 UTC
-  because GitHub may delay or drop a scheduled event. A backup time exits at once if a scheduled run already succeeded
-  today (`--skip-if-done`; a manual run doesn't count, so it never costs the day its place in the cutover count). Each scheduled run writes the UTC day's result
-  into `heartbeat.json` `scheduled_days` (any success that day counts).
-- **Cutover** (`.github/workflows/cutover.yml`, 08:30 / 13:30 / 19:30 UTC, idempotent): when the two newest
-  `scheduled_days` are consecutive days, both successful, and the newer is today or yesterday, it deletes the public
-  `pages` branch (the old PC publish path, acceptance L3) and sets `cutover=done` in `control/flags.json`.
+- **Daily pipeline** (`.github/workflows/pipeline.yml`) has two independent clocks:
+  - GitHub's cron: 05:30 UTC with backup times 06:40, 08:50 and 11:10 UTC (GitHub may delay or drop a scheduled event;
+    on 01.12.2026 it fired nothing for this repo all day);
+  - the PC relay: right after its 06:30 upload it starts the pipeline (`workflow_dispatch`, `trigger=relay`) with the
+    owner's Git Credential Manager login (in memory); the result is in `relay-heartbeat.json` `pipeline_dispatch`.
+  Unattended runs (cron or relay) exit at once if an unattended run already succeeded today (`--skip-if-done`; a manual
+  run doesn't count). Each unattended run writes the UTC day's result into `heartbeat.json` `scheduled_days`.
+- **Cutover** (`.github/workflows/cutover.yml`; after every pipeline run via `workflow_run`, plus 08:30 / 13:30 /
+  19:30 UTC; idempotent): when the two newest `scheduled_days` are consecutive days, both successful, and the newer is
+  today or yesterday, it deletes the public `pages` branch (the old PC publish path, acceptance L3) and sets
+  `cutover=done` in `control/flags.json`. (The owner's rule was "2 consecutive successful scheduled runs"; since
+  GitHub's scheduler did not fire, a relay-started run counts as unattended too - manual runs never count.)
 - **PC side** (`ops/relay.py` `pc_cutover`, at the relay task's next run after `cutover=done`): disables
   `SupermarketFamilyPage`, runs `ops/check_no_local_data.py`, and deletes local price/history data only if the history
   backfill is confirmed in the private repo AND a restore test from it passes (pre-approved by the owner). Keeps code,
@@ -54,9 +59,14 @@ Test: `tests/test_ops.py` `UploadGuard` (a planted token / personal file aborts 
 
 ## PC relay (Carrefour, Victory, Mahsanei HaShuk, Hazi Hinam)
 
-`ops/relay.py`, run by the Windows task `SupermarketRelay` (definition: `ops/relay_task.xml`): daily 06:30 and 2 min
+`ops/relay.py`, run by the Windows task `SupermarketRelay` (definition: `ops/relay_task.xml`): daily 06:30 and 30 min
 after logon (exits at once if today's relay already succeeded), as the logged-in user with standard rights, hidden,
-network required, allowed on battery, stopped after 1 hour, never wakes the PC. Works in a temp folder deleted after
+network required, stopped after 2 hours, never wakes the PC. Light on the 8 GB PC (`ops/light.py`): a catch-up start
+(logon, or a missed 06:30) waits up to 90 min for the PC to be idle (no keyboard/mouse for 5 min); skipped on battery
+below 30 %; a Windows job object caps the whole run (relay + every child process) at 500 MB committed memory,
+below-normal priority (the relay itself in background mode), and kills any leftover child when the relay exits; one
+chain and one branch at a time; the snapshot is built one branch at a time. The heartbeat records `mode`, `peak_mb`,
+`run_s` (and `last_skip` / `last_error`). Works in a temp folder deleted after
 each run; uses the PC's GitHub login (Git Credential Manager, in memory). Uploads release `relay-YYYY-MM-DD`
 (Parquet + zstd, ~7 MB/day) and `control/relay-heartbeat.json` to the private data repo. Runs only while the user is
 logged in (no stored Windows password - owner's decision). Portable: Python + the repo + a GitHub login.
@@ -106,8 +116,15 @@ evidence to `control/security.json`, shown as SEC1-SEC12 in the "Daily status" a
   its open PR only through the same checks. The private repo cannot have rulesets or branch protection on the Free
   plan (GitHub Pro needed); it is protected by access: only the owner, and a token scoped to it alone.
 - SEC2 secret scanning + push protection: on (public). Not available for the private repo on Free.
-- SEC3 Dependabot alerts: on (both). Version updates (`.github/dependabot.yml`, pip + GitHub Actions, weekly): pull
-  requests only - nothing merges them automatically; review, check CI, merge by hand.
+- SEC3 Dependabot alerts: on (both). Version updates (`.github/dependabot.yml`, pip + GitHub Actions, weekly) as pull
+  requests, triaged by `.github/workflows/dependabot-triage.yml` (owner's rule, 01.12.2026):
+  - patch / minor -> GitHub auto-merge, which merges only after main's required checks (`tests`, `privacy`) pass;
+    actions stay pinned to commit SHAs (Dependabot updates the SHA and the version comment);
+  - major -> never merged automatically; an issue "Dependabot major update: <name>" opens. Review: read the release
+    notes for breaking changes that touch how this repo uses it, check the PR's checks, then merge or close the PR
+    with the reason. First review 01.12.2026: PRs #2-#9 merged (checkout 7, setup-python 7, setup-node 7,
+    upload-artifact 7, upload-pages-artifact 5: node 24 runtime; hidden files no longer uploaded to Pages - the site
+    has none; package-manager caching needs a package.json - none here; pip-install input removed - unused).
 - SEC4 Actions: runs from outside contributors / forks need the owner's approval (all external contributors);
   default `GITHUB_TOKEN` = read; no `pull_request_target`.
 - SEC5 nobody else: collaborators = owner only, no invitations, deploy keys or webhooks (both repos). Installed
@@ -164,3 +181,9 @@ APIFY_TOKEN (the owner decides whether to keep them).
 **Site sources (internal):** the page names a source only when it must: the Kaggle credit (CC BY-NC-SA) appears in
 "איך ההשוואה עובדת" only on days the published data contains Kaggle-sourced branches. The full source record per
 chain and branch stays internal: `health.json` `sources`, the `src` tag per branch, this file, the private repo.
+
+**Freshness notice (every visitor):** built with the data (`family/integrity.py` `freshness_notice`, stored in
+`health.json` `notice`, shown as plain text): line 1 names only the chains whose newest prices are older than the
+data date, each with its last update ("מחירי חלק מהרשתות לא עודכנו היום: קרפור (עודכן לאחרונה 30.11), ..."); line 2
+the chains left out (no current prices, or older than 7 days: "לא נכללו בהשוואה: ..."). Nothing when every chain is
+fresh. It never says where or how data is fetched (no PC / cloud / relay / Kaggle / Israel-abroad).

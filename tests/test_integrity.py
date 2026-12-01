@@ -244,6 +244,48 @@ class Sources(unittest.TestCase):
             del os.environ["IL_SOURCES_OFF"]
 
 
+class FreshnessNotice(unittest.TestCase):
+    """The site notice: only chains not updated on the data date (with their last date), excluded chains on a second
+    line, nothing when all is fresh - and never a word about where the data comes from."""
+    def health(self, **chains):
+        base = {"shufersal": {"name": "שופרסל", "expected": 50, "stores": 50, "newest": "20261201"},
+                "RamiLevi": {"name": "רמי לוי", "expected": 90, "stores": 90, "newest": "20261201"},
+                "empty": {"name": "ריקה", "expected": 0, "stores": 0, "newest": None}}
+        return {"data_date": "20261201", "chains": {**base, **chains}}
+
+    def test_all_fresh_no_notice(self):
+        self.assertEqual(I.freshness_notice(self.health()), [])
+
+    def test_two_stale_exact_text(self):
+        h = self.health(carrefour={"name": "קרפור", "expected": 147, "stores": 143, "newest": "20261130"},
+                        victory={"name": "ויקטורי", "expected": 70, "stores": 70, "newest": "20261130"})
+        self.assertEqual(I.freshness_notice(h), ["מחירי חלק מהרשתות לא עודכנו היום: קרפור (עודכן לאחרונה 30.11), ויקטורי (30.11)."
+                                                 " ייתכן שההשוואה מולן אינה מדויקת."])
+
+    def test_excluded_second_line(self):
+        h = self.health(carrefour={"name": "קרפור", "expected": 147, "stores": 143, "newest": "20261130"},
+                        mahsaniashuk={"name": "מחסני השוק", "expected": 72, "stores": 0, "newest": None},
+                        old={"name": "ישנה", "expected": 5, "stores": 5, "newest": "20261120"})
+        lines = I.freshness_notice(h)
+        self.assertEqual(lines[0], "מחירי חלק מהרשתות לא עודכנו היום: קרפור (עודכן לאחרונה 30.11). ייתכן שההשוואה מולן אינה מדויקת.")
+        self.assertEqual(lines[1], "לא נכללו בהשוואה: מחסני השוק, ישנה.")
+        only_excluded = self.health(mahsaniashuk={"name": "מחסני השוק", "expected": 72, "stores": 0, "newest": None})
+        self.assertEqual(I.freshness_notice(only_excluded), ["לא נכללו בהשוואה: מחסני השוק."])
+
+    def test_no_internals(self):
+        h = self.health(carrefour={"name": "קרפור", "expected": 147, "stores": 143, "newest": "20261129"},
+                        x={"name": "x", "expected": 3, "stores": 0, "newest": None})
+        text = " ".join(I.freshness_notice(h))
+        for word in ("מחשב", "ענן", "ישראל", "Kaggle", "relay", "ממסר", "מקור", "שרת"):
+            self.assertNotIn(word, text)
+
+    def test_old_notice_gone_and_page_uses_health(self):
+        src = (ROOT / "family" / "daily_page.py").read_text(encoding="utf-8")
+        for old in ("עדכון חלקי", "המחשב בבית", "מהענן", "מחוץ לישראל"):
+            self.assertNotIn(old, src)
+        self.assertIn("HEALTH.notice", src)
+
+
 class KaggleCredit(unittest.TestCase):
     """The site names Kaggle (CC BY-NC-SA) only on days its data is on the site; otherwise no source text at all."""
     def test_shown_only_with_kaggle_data(self):

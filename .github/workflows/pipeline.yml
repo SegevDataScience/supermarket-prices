@@ -12,7 +12,11 @@ on:
     - cron: "40 6 * * *"
     - cron: "50 8 * * *"
     - cron: "10 11 * * *"
-  workflow_dispatch: {}
+  workflow_dispatch:       # by hand, or by the PC relay right after its upload (trigger=relay: an unattended run)
+    inputs:
+      trigger:
+        description: "manual / relay"
+        default: "manual"
 
 permissions: {}   # nothing by default; each job asks for what it needs
 
@@ -28,13 +32,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 300
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "22"
       - run: pip install -q -r requirements.txt
@@ -46,6 +50,7 @@ jobs:
           SITE_REPO: ${{ github.repository }}
           PYTHONIOENCODING: utf-8
           EVENT: ${{ github.event_name }}
+          TRIGGER: ${{ inputs.trigger }}
         run: |
-          if [ "$EVENT" = "schedule" ]; then skip=--skip-if-done; else skip=; fi
+          if [ "$EVENT" = "schedule" ] || [ "$TRIGGER" = "relay" ]; then skip=--skip-if-done; else skip=; fi
           python -B ops/pipeline.py --runner actions --work "$RUNNER_TEMP/work" $skip

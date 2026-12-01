@@ -323,3 +323,29 @@ def kaggle_credit(stores):
     """The Kaggle credit line (CC BY-NC-SA) - only when the published data has a Kaggle-sourced branch (build source
     tag "src"); otherwise "" (no source / credit text on the site at all). stores = site/data/stores.json "stores"."""
     return KAGGLE_CREDIT if any((s or {}).get("src") == "kaggle" for s in stores or []) else ""
+
+
+def freshness_notice(health, max_days=FALLBACK_DAYS):
+    """The notice every visitor sees when some chains' prices are not from the data date (health["data_date"]):
+    line 1 - the chains whose newest prices are older, each with its last update; line 2 - the chains left out of
+    the comparison (no current prices, or older than max_days). [] when everything is fresh. Says nothing about where
+    or how the data was fetched."""
+    today = health.get("data_date")
+    if not today:
+        return []
+    ref = datetime.strptime(today, "%Y%m%d")
+    stale, excluded = [], []
+    for c in (health.get("chains") or {}).values():
+        if not c.get("expected"):
+            continue
+        name, newest = c.get("name") or "", c.get("newest")
+        if not c.get("stores") or not newest or (ref - datetime.strptime(newest, "%Y%m%d")).days > max_days:
+            excluded.append(name)
+        elif newest < today:
+            stale.append(f"{name} ({'עודכן לאחרונה ' if not stale else ''}{newest[6:8]}.{newest[4:6]})")
+    lines = []
+    if stale:
+        lines.append(f"מחירי חלק מהרשתות לא עודכנו היום: {', '.join(stale)}. ייתכן שההשוואה מולן אינה מדויקת.")
+    if excluded:
+        lines.append(f"לא נכללו בהשוואה: {', '.join(excluded)}.")
+    return lines

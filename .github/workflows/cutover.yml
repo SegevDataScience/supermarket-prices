@@ -1,5 +1,5 @@
-# Automatic cutover: once the daily pipeline has successful SCHEDULED runs on 2 consecutive days (heartbeat
-# scheduled_days; backup cron times that skip don't count), delete the public "pages"
+# Automatic cutover: once the daily pipeline has successful UNATTENDED runs (cron or the PC relay's trigger) on 2
+# consecutive days (heartbeat scheduled_days; skipped backup times and manual runs don't count), delete the public "pages"
 # branch (the old PC publish path) and set cutover=done in control/flags.json of the private repo. The PC relay task
 # sees the flag and finishes the PC side (disables the old full-build task, checks and cleans local data).
 name: Cutover
@@ -8,6 +8,9 @@ on:
     - cron: "30 8 * * *"     # after the daily pipeline (05:30 UTC); later times in case GitHub drops one (idempotent)
     - cron: "30 13 * * *"
     - cron: "30 19 * * *"
+  workflow_run:              # also right after every pipeline run (an event - not GitHub's scheduler)
+    workflows: ["Daily pipeline"]
+    types: [completed]
   workflow_dispatch: {}
 permissions: {}   # nothing by default; each job asks for what it needs
 jobs:
@@ -17,10 +20,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - run: pip install -q -r requirements.txt   # pipeline -> history imports pyarrow

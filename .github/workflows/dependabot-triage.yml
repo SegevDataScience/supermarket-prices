@@ -1,0 +1,45 @@
+# Dependabot triage (owner's rule, 01.12.2026):
+#   patch / minor update -> GitHub auto-merge, which merges only after main's required checks ("tests", "privacy")
+#                           pass on the PR (actions stay pinned to commit SHAs - Dependabot updates the SHA + comment)
+#   major update         -> no merge; an issue "Dependabot major update: ..." for the owner's review
+# Runs on the plain pull_request event (no privileged PR trigger); only for PRs opened by Dependabot.
+name: Dependabot triage
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+
+permissions: {}   # nothing by default; the job asks for what it needs
+
+jobs:
+  triage:
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write        # auto-merge writes main once the required checks pass
+      pull-requests: write   # enable auto-merge on the PR
+      issues: write          # the review issue for a major update
+    steps:
+      - id: meta
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+      - name: patch / minor -> auto-merge after the required checks
+        if: steps.meta.outputs.update-type == 'version-update:semver-patch' || steps.meta.outputs.update-type == 'version-update:semver-minor'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: gh pr merge --auto --merge "$PR_URL"
+      - name: major -> issue for review (once, when the PR opens)
+        if: steps.meta.outputs.update-type == 'version-update:semver-major' && github.event.action == 'opened'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          DEPS: ${{ steps.meta.outputs.dependency-names }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh issue create -R "$REPO" --title "Dependabot major update: $DEPS" --body "A major version update is waiting for review (not merged automatically): $PR_URL
+
+          $PR_TITLE
+
+          Review: read the release notes for breaking changes that touch how this repo uses it, check the PR's checks, then merge or close it with the reason (docs/OPERATIONS.md, Security -> Dependabot)."
