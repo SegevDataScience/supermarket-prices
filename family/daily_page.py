@@ -106,7 +106,7 @@ header p{margin:2px 0 0;color:var(--muted);font-size:.92rem}
 .pill{font-size:.8rem;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:3px 11px;background:var(--card2)}
 .step{display:flex;align-items:center;gap:10px;margin:22px 0 10px;font-weight:700;font-size:1.02rem}
 .step .num{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:.9rem;background:var(--accent);color:var(--accent-ink)}
-.hint{margin:-4px 0 10px;color:var(--muted);font-size:.9rem}
+.hint{margin:8px 0 10px;color:var(--muted);font-size:.9rem}
 .addr{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .addr label{font-size:.88rem;font-weight:600;color:var(--muted);display:grid;gap:6px}
 input,select,textarea{font:inherit;font-size:16px;color:var(--text);background:var(--card);border:1.5px solid var(--line);border-radius:12px;width:100%}
@@ -179,7 +179,7 @@ footer a{color:var(--accent)}
   border:2px solid #fff;box-shadow:0 1px 4px rgb(0 0 0/.35)}
 .pin span{transform:rotate(45deg);color:#fff;font:700 12px/1 system-ui,sans-serif}
 .pin.best{background:#0d7a5c;width:34px;height:34px} .pin.approx{opacity:.6;border-style:dashed}
-.home-pin{font-size:26px;line-height:1;filter:drop-shadow(0 1px 2px rgb(0 0 0/.4))}
+.home-pin{font-size:28px;line-height:1;color:#c2410c;filter:drop-shadow(0 1px 2px rgb(0 0 0/.4))} .home-pin .ic{stroke-width:2.6;fill:#fff}
 .leaflet-popup-content{font:14px/1.45 system-ui,sans-serif;direction:rtl;text-align:right}
 .tradeoff{background:var(--card);border:1px dashed var(--accent);border-radius:12px;padding:10px 12px;margin-top:10px;font-size:.9rem}
 .row{cursor:pointer}
@@ -268,7 +268,7 @@ a.web:hover{text-decoration:underline}
 #search textarea{min-height:190px;font-size:var(--fs-l)}
 .segmented{border:0;margin:var(--s4) 0 0;padding:4px;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--card2);
   border-radius:14px;border:1px solid var(--line);min-width:0}
-.segmented legend{font-size:var(--fs-s);font-weight:600;color:var(--muted);padding:0 4px;margin-bottom:4px;float:inline-start;width:100%}
+.segmented legend{font-size:var(--fs-s);font-weight:600;color:var(--muted);padding:0 4px}
 .segmented label{display:flex;align-items:center;justify-content:center;gap:6px;min-height:var(--tap);padding:6px 8px;border-radius:10px;
   cursor:pointer;font-size:var(--fs-s);font-weight:600;color:var(--text);text-align:center;line-height:1.25}
 .segmented input{position:absolute;opacity:0;width:1px;height:1px;margin:0;min-height:0}
@@ -412,7 +412,7 @@ SEARCH_JS = r'''<script>
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(MAP);
     const pts = [home.xy];
-    L.marker(home.xy, { icon: L.divIcon({ className: "", html: '<div class=home-pin aria-hidden=true>🏠</div>', iconSize: [28, 28], iconAnchor: [14, 26] }),
+    L.marker(home.xy, { icon: L.divIcon({ className: "", html: `<div class=home-pin aria-hidden=true>${ic("pin")}</div>`, iconSize: [28, 28], iconAnchor: [14, 26] }),
       title: "הבית", keyboard: false }).addTo(MAP).bindPopup(`<b>הכתובת שלך</b><br>${esc(home.label)}`);
     const markers = new Map();
     ranked.forEach((a, i) => {
@@ -947,11 +947,11 @@ SEARCH_JS = r'''<script>
     const medal = [1, 2, 3].map((n) => `<span class=medal>${n}</span>`);
     const where = (o) => {
       const st = o.st;
-      if (o.via === "delivery") return o.own ? `🚚 אתר המשלוחים של הרשת · המחירים מקובץ אתר ההזמנות (יש לוודא שמגיעים לכתובת)`
-        : `🚚 משלוח מהרשת · לפי המחירים בסניף ${esc(st.addr)} (${st.km.toFixed(1)} ק"מ). באתר ההזמנות המחיר עשוי להיות שונה`;
-      if (st.unknown) return `❓ מיקום לא ידוע · ${esc(st.addr)}`;
-      return st.approx ? `📍 מיקום משוער: ≈ ${st.km.toFixed(1)} ק"מ (לפי מרכז היישוב - הכתובת לא אותרה במפה) · ${esc(st.addr)}`
-        : `📍 ${st.km.toFixed(1)} ק"מ · 🚗 כ-${driveMin(st.km)} דק' נסיעה (הערכה) · ${esc(st.addr)}`;
+      if (o.via === "delivery") return o.own ? `${ic("truck")} אתר המשלוחים של הרשת · המחירים מקובץ אתר ההזמנות (יש לוודא שמגיעים לכתובת)`
+        : `${ic("truck")} משלוח מהרשת · לפי המחירים בסניף ${esc(st.addr)} (${st.km.toFixed(1)} ק"מ). באתר ההזמנות המחיר עשוי להיות שונה`;
+      if (st.unknown) return `${ic("help")} מיקום לא ידוע · ${esc(st.addr)}`;
+      return st.approx ? `${ic("pin")} מיקום משוער: ≈ ${st.km.toFixed(1)} ק"מ (לפי מרכז היישוב - הכתובת לא אותרה במפה) · ${esc(st.addr)}`
+        : `${ic("pin")} ${st.km.toFixed(1)} ק"מ · ${ic("car")} כ-${driveMin(st.km)} דק' נסיעה (הערכה) · ${esc(st.addr)}`;
     };
     const kindTag = (o) => (o.via === "delivery" ? `${ic("truck")} משלוח` : `${ic("car")} בחנות`);
     const missLine = (o) => o.missing.length ? `<small class=miss>חסר: ${esc(o.missing.slice(0, 3).join(", "))}${o.missing.length > 3 ? ` ועוד ${o.missing.length - 3}` : ""}</small>` : "";
@@ -979,14 +979,14 @@ SEARCH_JS = r'''<script>
     if (md === "store") {
       const nearest = cards.reduce((m, o) => (!m || o.st.km < m.st.km ? o : m), null);
       if (nearest && nearest !== w && !nearest.st.approx && !w.st.approx && nearest.final - w.final >= 0.005 && driveMin(w.st.km) > driveMin(nearest.st.km))
-        trade = `⚖️ <b>${esc(w.st.name)}</b> זולה ב-${money(nearest.final - w.final)} מ-${esc(nearest.st.name)}, אבל רחוקה ב-${minsHe(driveMin(w.st.km) - driveMin(nearest.st.km))} נסיעה יותר (${w.st.km.toFixed(1)} לעומת ${nearest.st.km.toFixed(1)} ק"מ, הערכה). ההחלטה שלכם.`;
+        trade = `${ic("scale")} <b>${esc(w.st.name)}</b> זולה ב-${money(nearest.final - w.final)} מ-${esc(nearest.st.name)}, אבל רחוקה ב-${minsHe(driveMin(w.st.km) - driveMin(nearest.st.km))} נסיעה יותר (${w.st.km.toFixed(1)} לעומת ${nearest.st.km.toFixed(1)} ק"מ, הערכה). ההחלטה שלכם.`;
     } else if (md === "both" && next) {
       const s = cards.find((o) => o.via === "store"), d = cards.find((o) => o.via === "delivery");
       const diff = +(d.final - s.final).toFixed(2), mins = driveMin(s.st.km);
-      if (s.st.approx) trade = `⚖️ ${diff >= 0.005 ? `משלוח יקר ב-${money(diff)}` : diff <= -0.005 ? `משלוח זול ב-${money(-diff)}` : "אותו מחיר"}. זמן הנסיעה ל-${esc(s.st.name)} לא ידוע (מיקום משוער).`;
-      else trade = diff >= 0.005 ? `⚖️ משלוח יקר ב-${money(diff)}, אבל חוסך נסיעה של ${mins === 1 ? "כדקה" : `כ-${mins} דקות`} לכל כיוון (הערכה) ל-${esc(s.st.name)}. ההחלטה שלכם.`
-        : diff <= -0.005 ? `⚖️ משלוח זול ב-${money(-diff)} וגם חוסך נסיעה של ${mins === 1 ? "כדקה" : `כ-${mins} דקות`} לכל כיוון (הערכה).`
-        : `⚖️ אותו מחיר - והמשלוח חוסך נסיעה של ${mins === 1 ? "כדקה" : `כ-${mins} דקות`} לכל כיוון (הערכה).`;
+      if (s.st.approx) trade = `${ic("scale")} ${diff >= 0.005 ? `משלוח יקר ב-${money(diff)}` : diff <= -0.005 ? `משלוח זול ב-${money(-diff)}` : "אותו מחיר"}. זמן הנסיעה ל-${esc(s.st.name)} לא ידוע (מיקום משוער).`;
+      else trade = diff >= 0.005 ? `${ic("scale")} משלוח יקר ב-${money(diff)}, אבל חוסך נסיעה של ${mins === 1 ? "כדקה" : `כ-${mins} דקות`} לכל כיוון (הערכה) ל-${esc(s.st.name)}. ההחלטה שלכם.`
+        : diff <= -0.005 ? `${ic("scale")} משלוח זול ב-${money(-diff)} וגם חוסך נסיעה של ${mins === 1 ? "כדקה" : `כ-${mins} דקות`} לכל כיוון (הערכה).`
+        : `${ic("scale")} אותו מחיר - והמשלוח חוסך נסיעה של ${mins === 1 ? "כדקה" : `כ-${mins} דקות`} לכל כיוון (הערכה).`;
     }
     const notes = [];
     if (md !== "delivery" && noStore) notes.push(`אין חנויות עם המוצרים האלה עד ${R} ק"מ - אפשר להגדיל את המרחק המקסימלי.`);
@@ -1015,7 +1015,7 @@ SEARCH_JS = r'''<script>
       <p class=fine>${topGaps.length < gaps.length ? `המוצרים האלה אחראים ל-${money(topSum)} מתוך הפרש של ${money(itemsGap)} במחירי המוצרים` : `סה"כ הפרש במחירי המוצרים: ${money(itemsGap)}`}${feeGap ? `, ועוד ${money(Math.abs(feeGap))} דמי משלוח ${feeGap > 0 ? `ב-${esc(nameOf(next))}` : `ב-${esc(nameOf(w))}`} = הפרש של ${money(vsNext)}` : ""}.</p></details>` : "";
 
     // ---------- 3. rankings (collapsed) ----------
-    const rowOf = (o, i) => `<li class="row${o === w ? " best" : ""}"${o.via === "store" ? ` data-si="${o.si}" title="הצג במפה"` : ""}><span class=rank aria-label="מקום ${i + 1}">${o.st.unknown ? "❓" : medal[i] || i + 1}</span>
+    const rowOf = (o, i) => `<li class="row${o === w ? " best" : ""}"${o.via === "store" ? ` data-si="${o.si}" title="הצג במפה"` : ""}><span class=rank aria-label="מקום ${i + 1}">${o.st.unknown ? ic("help") : medal[i] || i + 1}</span>
       <span class=who><b>${esc(o.st.name)}${o.st.kind === "convenience" ? " <small class=muted>(חנות נוחות)</small>" : ""}</b><small>${where(o)}${site(o.st)}</small>${missLine(o)}${o.via === "store" && o.st.la != null ? `<button type=button class=mapbtn data-si="${o.si}">${ic("map")} במפה</button>` : ""}</span>
       <span class=price><b>${money(o.total + o.fee)}</b><small class="${o.found === nItems ? "ok" : "partial"}">${o.found} מתוך ${nItems} מוצרים${o.subs ? ` · ${o.subs} תחליפים` : ""}${o.fee ? ` · כולל ${money(o.fee)} משלוח (משוער)` : ""}</small></span></li>`;
     const nChains = new Set(P.store.map((o) => chainOf(o.st))).size;
