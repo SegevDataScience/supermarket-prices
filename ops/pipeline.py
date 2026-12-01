@@ -285,14 +285,39 @@ def release(store, run_id):
                                         "runner": cur["runner"]}, sha)
 
 
-def heartbeat(store, runner, ok, data_date, extra=None):
+def heartbeat(store, runner, ok, data_date, extra=None, scheduled=False):
+    """control/heartbeat.json. scheduled=True (a cron-started Actions run): the UTC day's result goes into
+    scheduled_days {day: ok} (any success that day counts; last 14 days) - what the automatic cutover counts."""
     cur, sha = store.get_control("heartbeat.json")
     hb = dict(cur or {})
     hb[runner] = {"at": now().isoformat(timespec="seconds"), "ok": ok, "data_date": data_date, **(extra or {})}
     if ok:
         hb[f"{runner}_last_ok"] = hb[runner]["at"]
         hb["last_ok"] = {"runner": runner, "at": hb[runner]["at"], "data_date": data_date}
+    if scheduled:
+        days = dict(hb.get("scheduled_days") or {})
+        day = now().strftime("%Y%m%d")
+        days[day] = bool(days.get(day)) or ok
+        hb["scheduled_days"] = dict(sorted(days.items())[-14:])
     store.put_control("heartbeat.json", hb, sha)
+
+
+def done_today(store):
+    """True if a scheduled run already succeeded today (UTC) - backup cron times then skip. A manual run doesn't count,
+    so a manual rebuild never costs the day its place in the cutover count."""
+    hb, _ = store.get_control("heartbeat.json")
+    return bool(((hb or {}).get("scheduled_days") or {}).get(now().strftime("%Y%m%d")))
+
+
+def cutover_ready(hb, today):
+    """The automatic cutover's rule: the two most recent days in scheduled_days are consecutive calendar days, both
+    successful, and the newer one is today or yesterday (UTC)."""
+    days = sorted((hb or {}).get("scheduled_days", {}).items())[-2:]
+    if len(days) < 2 or not all(ok for _, ok in days):
+        return False
+    d1, d2 = (datetime.strptime(d, "%Y%m%d") for d, _ in days)
+    t = datetime.strptime(today, "%Y%m%d")
+    return (d2 - d1).days == 1 and (t - d2).days in (0, 1)
 
 
 # ---------------- issues ----------------
@@ -319,6 +344,7 @@ def main(argv=None):
     ap.add_argument("--store-dir", help="a local folder instead of the private repo")
     ap.add_argument("--no-publish", action="store_true")
     ap.add_argument("--from-cache", metavar="DAY")
+    ap.add_argument("--skip-if-done", action="store_true", help="exit if a scheduled run already succeeded today (backup cron times)")
     a = ap.parse_args(argv)
 
     work = Path(a.work).resolve()
@@ -334,6 +360,9 @@ def main(argv=None):
     run_id = f"{a.runner}-{os.getpid()}-{int(time.time())}"
     tag = {"vm": "VM", "actions": "Actions", "pc": "PC"}[a.runner]
 
+    if a.skip_if_done and done_today(store):
+        log("a scheduled run already succeeded today - nothing to do (backup cron time)")
+        return 0
     if not acquire(store, a.runner, run_id, log):
         return 0
     t0, ok, data_date, problems = time.time(), False, None, []
@@ -355,7 +384,11 @@ def main(argv=None):
                    f"{now().isoformat(timespec='minutes')}: {'; '.join(problems)[:1500]}\nLog: release logs-{stamp[:6]}, "
                    f"{log.path.name}. The site keeps its last good data." if not ok else f"Recovered: run OK at {now().isoformat(timespec='minutes')}.")
         try:
-            heartbeat(store, a.runner, ok, data_date, {"seconds": took})
+            heartbeat(store, a.runner, ok, data_date, {"seconds": took}, scheduled=os.environ.get("GITHUB_EVENT_NAME") == "schedule")
+            if not a.store_dir:
+                daily_status(store, repo, token, a, ok, took, problems, log)
+        except Exception as e:  # noqa: BLE001 - status reporting must not hide the run's result
+            log(f"daily status not updated: {e}")
         finally:
             release(store, run_id)
     return 0 if ok else 1
@@ -498,7 +531,8 @@ def steps(a, work, store, log, issues, problems):
     tar_dir(st, dl / "state.tar.gz")
     store.put_asset(STATE_TAG, "state.tar.gz", dl / "state.tar.gz")
     log("state saved")
-    health_issues(health, wdir, issues)
+    np_ = not_publishing_changes(store, health.get("not_publishing", []), issues)
+    health_issues(health, wdir, issues, np_)
     return data_date
 
 
@@ -522,6 +556,53 @@ def relay_cleanup(store, today, log, keep_days=3):
     return done
 
 
+def daily_status(store, repo, token, a, ok, took, problems, log):
+    """One issue "Daily status" in the private repo, its body replaced after every run (GitHub e-mails the update)."""
+    site = ROOT / "site" / "data" / "health.json"
+    h = json.loads(site.read_text(encoding="utf-8")) if site.exists() else {}
+    rhb, _ = store.get_control("relay-heartbeat.json")
+    run = f"{os.environ.get('GITHUB_SERVER_URL', '')}/{os.environ.get('GITHUB_REPOSITORY', '')}/actions/runs/{os.environ.get('GITHUB_RUN_ID', '')}"
+    used = (h.get("sources") or {}).get("used", {})
+    nl = "\n"
+    rows = nl.join(f"| {c.get('name', k)} | {c.get('stores')}/{c.get('expected')} | {used.get(k, 'direct')} | {c.get('newest')} |"
+                   for k, c in sorted((h.get("chains") or {}).items()))
+    kg = (h.get("sources") or {}).get("kaggle", {})
+    relay = {k: (rhb or {}).get(k) for k in ("at", "ok", "day", "release", "pc_cutover")}
+    relay_chains = {k: {x: v.get(x) for x in ("ok", "expected", "newest")} for k, v in ((rhb or {}).get("chains") or {}).items()}
+    parts = [
+        f"**{'OK' if ok else 'FAILED'}** - {datetime.now().strftime('%d.%m.%Y %H:%M')} ({a.runner}, {took} s) - [run]({run})",
+        f"Data date: {h.get('data_date')} - branches {h.get('branches')} - products {h.get('products')}",
+        "| chain | branches | source | newest |" + nl + "|---|---|---|---|" + nl + rows,
+        f"Relay release used: {(h.get('sources') or {}).get('relay', {}).get('release')} - "
+        + (f"Kaggle: {kg['skipped']}" if kg.get("skipped") else
+           f"Kaggle gate: {kg.get('gate')} (match {kg.get('cross_check_rate')}, {kg.get('cross_check_pairs')} pairs, "
+           f"version age {kg.get('age_h')} h){' - ' + kg['error'] if kg.get('error') else ''} - completeness: "
+           + json.dumps({c: {"gate": (kg[c].get("completeness") or {}).get("gate"), "min": (kg[c].get("completeness") or {}).get("min"),
+                             "lost_rows": (kg[c].get("dropped_rows") or {}).get("kaggle_non_numeric_price", 0)}
+                         for c in ("carrefour", "victory", "hazihinam") if isinstance(kg.get(c), dict)})),
+        "Relay heartbeat: " + json.dumps(relay, ensure_ascii=False) + nl + "Relay chains: " + json.dumps(relay_chains, ensure_ascii=False),
+        f"Failed controls: {[c['id'] for c in h.get('controls', []) if not c.get('ok')]}" + nl
+        + f"Relay cleanup: {h.get('relay_cleanup', [])}",
+    ]
+    if problems:
+        parts.append("Problems: " + "; ".join(problems)[:1500])
+    try:  # the acceptance table; opens "Project complete" once when every row passes (ops/acceptance.py)
+        import acceptance
+        parts.append("Acceptance:" + nl + acceptance.report(store, repo, token, os.environ.get("SITE_REPO"),
+                                                            os.environ.get("GITHUB_TOKEN"), h, log))
+    except Exception as e:  # noqa: BLE001 - the table must not stop the status update
+        parts.append(f"Acceptance: not checked ({type(e).__name__}: {e})"[:300])
+    body = (nl + nl).join(parts)
+    os.environ["GH_TOKEN"] = token
+    issue = gh_issue.find_open(repo, "Daily status")
+    if issue:
+        gh_issue.call("PATCH", f"/repos/{repo}/issues/{issue['number']}", {"body": body})
+        gh_issue.call("POST", f"/repos/{repo}/issues/{issue['number']}/comments", {"body": f"Updated: {'OK' if ok else 'FAILED'} ({run})"})
+    else:
+        gh_issue.call("POST", f"/repos/{repo}/issues", {"title": "Daily status", "body": body, "labels": [gh_issue.LABEL]})
+    log("daily status updated")
+
+
 def deploy(runner, log):
     """Start the Pages deploy workflow in the public repo (it takes site.tar.gz from the private repo)."""
     tok = os.environ.get("VM_DEPLOY_TOKEN") or os.environ.get("GITHUB_TOKEN")
@@ -537,10 +618,30 @@ def deploy(runner, log):
         log(f"deploy workflow started ({r.status})")
 
 
-def health_issues(health, wdir, issues):
+def not_publishing_changes(store, now_np, issues):
+    """Any chain with no valid file for any branch in our areas for > 7 days is "not publishing" (excluded; the site
+    says "אין נתונים עדכניים – הרשת לא מפרסמת כרגע"). Its stale-data issue is closed with a one-time explanation, and a
+    one-time notice is sent when it publishes again - no issue stays open for a chain that simply stopped."""
+    prev, sha = store.get_control("not_publishing.json")
+    prev = set((prev or {}).get("chains", []))
+    now_np = set(now_np)
+    for c in sorted(now_np - prev):
+        issues.set(f"Stale data: {c}", False, f"{c} has had no valid file for any branch in our areas for over 7 days: it is now "
+                   "listed as not publishing (excluded, with a notice on the site) and returns automatically when it publishes again.")
+    for c in sorted(prev - now_np):
+        issues.set(f"Chain publishing again: {c}", True, f"{c} publishes again and is back in the comparison.")
+        issues.set(f"Chain publishing again: {c}", False, "One-time notice.")
+    if now_np != prev:
+        store.put_control("not_publishing.json", {"chains": sorted(now_np), "at": now().isoformat(timespec="seconds")}, sha)
+    return now_np
+
+
+def health_issues(health, wdir, issues, not_publishing=()):
     for key, c in sorted(health.get("chains", {}).items()):
         name = key
         exp = c.get("expected") or 0
+        if key in not_publishing:
+            continue  # handled by not_publishing_changes (no open-ended stale issue)
         issues.set(f"Stale data: {name}", bool(c.get("stale")),
                    f"{name}: newest file {c.get('newest')}, more than 3 days old." if c.get("stale") else "Fresh data again.")
         share = (c.get("rejected") or 0) / exp if exp else 0

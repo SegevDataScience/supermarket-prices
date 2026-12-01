@@ -53,7 +53,7 @@ def download(path, version, dest):
 def ours(cache, chain, day):
     """{source file name: (store id, {item code: agorot})} for our TSVs of `day`."""
     out = {}
-    for src in Path(cache).glob(f"{chain}-*-{day}.src"):
+    for src in Path(cache).glob(f"{chain}-*-{day}.src"):  # day may be "*": any day in the cache (matched by file name)
         tsv = src.with_suffix(".tsv")
         if not tsv.exists():
             continue

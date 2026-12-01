@@ -1,0 +1,45 @@
+# Daily price pipeline on GitHub Actions (the primary publisher): 14 chains downloaded directly, the 4 Israel-only
+# chains from the PC relay of today/yesterday, the Kaggle mirror only as a gated fallback (accuracy + completeness),
+# last good data otherwise -> validation + integrity controls -> privacy check -> history backup -> site bundle -> Pages deploy.
+# Publishes only if every gate passes; otherwise the last good site stays and an issue is opened (in the private repo).
+# Logs show status codes, counts and sizes only - never prices or secrets.
+# 05:30 UTC = 07:30 Israel in winter, 08:30 in summer (always after the PC relay's 06:30).
+name: Daily pipeline
+
+on:
+  schedule:                # GitHub may delay or drop a scheduled event: 3 backup times, each skips if today already succeeded
+    - cron: "30 5 * * *"
+    - cron: "40 6 * * *"
+    - cron: "50 8 * * *"
+    - cron: "10 11 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  actions: write          # starts the Pages deploy workflow after a successful run
+
+concurrency:
+  group: daily-pipeline
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: pip install -q -r requirements.txt
+      - name: pipeline
+        env:
+          DATA_TOKEN: ${{ secrets.ACTIONS_DATA_TOKEN }}
+          DATA_REPO: SegevDataScience/supermarket-prices-data
+          GITHUB_TOKEN: ${{ github.token }}
+          SITE_REPO: ${{ github.repository }}
+          PYTHONIOENCODING: utf-8
+        run: python -B ops/pipeline.py --runner actions --work "$RUNNER_TEMP/work" ${{ github.event_name == 'schedule' && '--skip-if-done' || '' }}

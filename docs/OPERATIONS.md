@@ -3,24 +3,22 @@
 Work in progress: the full runbook (daily run, monitoring, restore, secrets, costs) is written as the VM setup
 proceeds. This file names secrets only, never their values.
 
-## Cutover: from the PC to the VM
+## Daily schedule and the automatic cutover (PC -> GitHub Actions)
 
-Do this **only after the VM has completed 2 successful scheduled runs in a row** (check `heartbeat.json` on the
-`control` branch of the private data repo: `vm_last_ok` on two consecutive days, and the live page's footer
-"מחירים מעודכנים ל-" from a VM build).
-
-1. **Stop the PC publisher.** Disable the Windows scheduled task `SupermarketFamilyPage` (and any other PC schedule),
-   so the VM is the only primary publisher:
-   `Disable-ScheduledTask -TaskName SupermarketFamilyPage`, then prove it with
-   `Get-ScheduledTask -TaskName SupermarketFamilyPage | Select-Object TaskName, State` (State = Disabled).
-   `Get-ScheduledTask | Where-Object { $_.Actions.Execute -match 'python|\.bat' }` lists any other schedule to check.
-2. **Remove the old publish path.** Delete the public `pages` branch and remove the push trigger and the
-   "pages branch" step from `.github/workflows/family-page.yml` (acceptance item L3).
-3. **Relay-bundle cleanup built and tested** (before the cutover): relay-YYYY-MM-DD releases older than 3 days are
-   deleted only after their data is confirmed in the history backup (full/delta); each deletion is logged in
-   health.json; an unconsumed bundle is never deleted.
-4. **Check the PC.** Run `ops/check_no_local_data.py`; then ask the owner before cleaning the local price cache
-   (show the list of folders/files and the total size first; acceptance item L1).
+- **Daily pipeline** (`.github/workflows/pipeline.yml`): 05:30 UTC, with backup times 06:40, 08:50 and 11:10 UTC
+  because GitHub may delay or drop a scheduled event. A backup time exits at once if a scheduled run already succeeded
+  today (`--skip-if-done`; a manual run doesn't count, so it never costs the day its place in the cutover count). Each scheduled run writes the UTC day's result
+  into `heartbeat.json` `scheduled_days` (any success that day counts).
+- **Cutover** (`.github/workflows/cutover.yml`, 08:30 / 13:30 / 19:30 UTC, idempotent): when the two newest
+  `scheduled_days` are consecutive days, both successful, and the newer is today or yesterday, it deletes the public
+  `pages` branch (the old PC publish path, acceptance L3) and sets `cutover=done` in `control/flags.json`.
+- **PC side** (`ops/relay.py` `pc_cutover`, at the relay task's next run after `cutover=done`): disables
+  `SupermarketFamilyPage`, runs `ops/check_no_local_data.py`, and deletes local price/history data only if the history
+  backfill is confirmed in the private repo AND a restore test from it passes (pre-approved by the owner). Keeps code,
+  config, lists.json and history.json. Every deleted path and size -> `control/cleanup-log.json`; result in
+  `relay-heartbeat.json` `pc_cutover` and in the "Daily status" issue.
+- **Relay-bundle cleanup**: relay-YYYY-MM-DD releases older than 3 days are deleted only after their data is in the
+  history backup (full/delta); each deletion is logged in health.json.
 
 ## Carrefour branch-ID table
 
@@ -65,19 +63,24 @@ logged in (no stored Windows password - owner's decision). Portable: Python + th
 
 ## Sources of the Israel-only chains (Carrefour, Victory, Mahsanei HaShuk, Hazi Hinam)
 
-Order each day (`ops/sources.py`, run by the pipeline before the build):
-1. **Kaggle mirror** `erlichsefi/israeli-supermarkets-2024` (public download, no account; CC BY-NC-SA 3.0 IGO) for
-   Carrefour (incl. its Yeinot Bitan branches), Victory and Hazi Hinam - only when the **gate** passes:
-   dataset version <= 24 h old, each branch's file from today or yesterday, and the cross-check of the mirror against
-   our own direct downloads (same source files; yesterday's version, since today's downloads run later) matches
-   >= 99.5% on >= 500 item x branch pairs. Below that: not used that day + issue "Kaggle mirror mismatch".
-   HTTP 401/403/429: issue "Kaggle download blocked" (then create a free Kaggle account + token).
-   Kaggle data is untrusted input: CSV only, our validation, never executed.
-2. **PC relay** (newest `relay-YYYY-MM-DD` release, <= 7 days) for every chain Kaggle did not supply - always
-   Mahsanei HaShuk (its current source, laibcatalog.co.il, is blocked from abroad and empty on Kaggle).
-3. **Last good data** (<= 7 days), then the chain drops out and the page says
-   "אין נתונים עדכניים – הרשת לא מפרסמת כרגע" (health.json `not_publishing`); it returns as soon as it publishes.
-`health.json` `sources` records the gate, the match rate and which source each chain used.
+Order each day (`ops/sources.py`, run by the pipeline before the build) - relay first since 01.12.2026, because
+Kaggle loses about 1/5 of the prices (the item row stays, `itemprice` is empty; checked against the relay's parse of
+the same branch-day files: Carrefour 2,665/2,665 and Hazi Hinam 33,353/33,363 of those items have a price there):
+1. **PC relay of today or yesterday** (`relay-YYYY-MM-DD`: the original XML files, complete) for every chain it has.
+2. **Kaggle mirror** `erlichsefi/israeli-supermarkets-2024` (public download, no account; CC BY-NC-SA 3.0 IGO) for
+   Carrefour (incl. its Yeinot Bitan branches), Victory and Hazi Hinam - only for a chain (1) did not supply, and only
+   when every gate passes:
+   - freshness: dataset version <= 24 h old, each branch's file from today or yesterday;
+   - accuracy: the cross-check against our own direct downloads (same source files) matches >= 99.5% on >= 500 pairs
+     (below: issue "Kaggle mirror mismatch");
+   - completeness: every branch has a valid price on >= 98% of its rows, and >= 98% of the relay's row count for the
+     same branch and day when we have it. One branch below -> nothing of that chain from Kaggle that day
+     (`sources.kaggle.<chain>.completeness`, rows lost: `dropped_rows.kaggle_non_numeric_price`).
+   HTTP 401/403/429: issue "Kaggle download blocked". Kaggle data is untrusted input: CSV only, our validation, never executed.
+3. **Older relay release / last good data** (<= 7 days; Kaggle-sourced leftovers are removed, never "last good"), then
+   the chain drops out and the page says "אין נתונים עדכניים – הרשת לא מפרסמת כרגע" (health.json `not_publishing`);
+   it returns as soon as it publishes. Mahsanei HaShuk is relay-only.
+`health.json` `sources` records the relay release used, the Kaggle gates and which source each chain used.
 
 ### Source tags and the one switch
 Every price file carries its source in its marker (`source=pc-relay`, `source=kaggle`; none = direct) and each
