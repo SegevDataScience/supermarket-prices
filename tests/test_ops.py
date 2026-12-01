@@ -239,6 +239,26 @@ class Schedule(unittest.TestCase):
         self.assertFalse(R({}, "20261202"))
 
 
+class Acceptance(unittest.TestCase):
+    def test_all_pass_only_with_every_fact(self):
+        import acceptance as A
+        now = datetime(2026, 12, 3, 9, tzinfo=timezone.utc)
+        f = {"now": now, "privacy_ci": "success", "pages_branch": "absent", "site_v2": "merged", "history_for": "20261203",
+             "heartbeat": {"last_ok": {"runner": "actions", "at": "2026-12-03T06:10:00+00:00"}},
+             "relay_heartbeat": {"at": "2026-12-03T06:36:08+02:00", "ok": True},
+             "flags": {"cutover": "done", "pc_cleanup": "done", "old_task_disabled": True},
+             "cleanup_log": {"deleted": [{"path": "x", "bytes": 1}], "after": []},
+             "health": {"data_date": "20261203", "chains": {"keshet": {"stores": 0}, "shufersal": {"stores": 40}},
+                        "not_publishing": {"keshet": {}}},
+             "open_issues": ["Daily status", "Carrefour: new branch-ID mappings to review"]}
+        self.assertTrue(all(ok for *_, ok, _ in A.evaluate(f)))
+        for k, v in (("site_v2", "not merged (3 commits ahead)"), ("open_issues", ["Stale data: Victory"]), ("open_issues", None),
+                     ("cleanup_log", {"after": [{"path": "y", "bytes": 5}]}), ("pages_branch", "present"), ("health", {})):
+            bad = {**f, k: v}
+            self.assertFalse(all(ok for *_, ok, _ in A.evaluate(bad)), k)
+        self.assertFalse(all(ok for *_, ok, _ in A.evaluate({})))   # nothing known: nothing passes
+
+
 class History(unittest.TestCase):
     def test_snapshot_delta_apply_restore(self):
         with tempfile.TemporaryDirectory() as d:

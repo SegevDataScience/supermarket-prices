@@ -586,6 +586,12 @@ def daily_status(store, repo, token, a, ok, took, problems, log):
     ]
     if problems:
         parts.append("Problems: " + "; ".join(problems)[:1500])
+    try:  # the acceptance table; opens "Project complete" once when every row passes (ops/acceptance.py)
+        import acceptance
+        parts.append("Acceptance:" + nl + acceptance.report(store, repo, token, os.environ.get("SITE_REPO"),
+                                                            os.environ.get("GITHUB_TOKEN"), h, log))
+    except Exception as e:  # noqa: BLE001 - the table must not stop the status update
+        parts.append(f"Acceptance: not checked ({type(e).__name__}: {e})"[:300])
     body = (nl + nl).join(parts)
     os.environ["GH_TOKEN"] = token
     issue = gh_issue.find_open(repo, "Daily status")
