@@ -421,6 +421,7 @@ def finish(entries, fresh_ok, failed, today, n_places, network):
               "not_publishing": sorted(c for c, v in chains_out.items() if v["expected"] and not v["stores"]),
               "name_mismatches": {"count_all": mism_n, "generic_codes": mism_gen, "review": mism,
                                   "note": "packaged barcodes are unique - different wording is normal; generic produce codes are reused by chains"}, "canary": canary_res, "controls": ctl.items}
+    health["notice"] = I.freshness_notice(health)  # the page shows these lines to every visitor (none when all is fresh)
     text = json.dumps(health, ensure_ascii=False, indent=1)
     (WORK / "health-last.json").write_text(text, encoding="utf-8")
     bad = ctl.failed()
