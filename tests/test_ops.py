@@ -140,6 +140,78 @@ class UploadGuard(unittest.TestCase):
                 s.put_asset("state", "site2.tar.gz", d / "site2.tar.gz")
 
 
+class Sources(unittest.TestCase):
+    """Source priority (relay today/yesterday > Kaggle gated > last good) and Kaggle's completeness gate."""
+    HEAD = "file_name,storeid,chainid,itemcode,itemname,itemprice,quantity,unitofmeasure,bisweighted,unitofmeasureprice,manufacturename\n"
+
+    def kaggle_csv(self, d, priced, empty, day="20261201"):
+        rows = [f"PriceFull7290700100008-000-205-{day}-000328.gz.xml,205,7290700100008,1,a,5.90,1,u,0,1,m"]
+        rows += [f",,,{100 + i},x,{'' if i < empty else '3.50'},1,u,0,1,m" for i in range(priced + empty - 1)]
+        f = Path(d) / "k.csv"
+        f.write_text(self.HEAD + "\n".join(rows) + "\n", encoding="utf-8")
+        return f
+
+    def test_completeness_gate(self):
+        import sources as S
+        with tempfile.TemporaryDirectory() as d:
+            # 20% empty prices (what Kaggle does today): nothing written, counted
+            c = S.import_chain("hazihinam", self.kaggle_csv(d, 80, 20), d, "20261201", {}, {})
+            self.assertEqual((c["completeness"]["gate"], c["accepted"]), ("fail", 0))
+            self.assertEqual(c["dropped_rows"]["kaggle_non_numeric_price"], 20)
+            self.assertFalse(list(Path(d).glob("*.tsv")))
+            # complete file: written
+            c = S.import_chain("hazihinam", self.kaggle_csv(d, 100, 0), d, "20261201", {}, {})
+            self.assertEqual((c["completeness"]["gate"], c["accepted"]), ("pass", 1))
+            # complete on its own, but the relay had 10% more rows for the same branch/day: Kaggle lost rows -> fail
+            for f in Path(d).glob("hazihinam-*"):
+                f.unlink()
+            c = S.import_chain("hazihinam", self.kaggle_csv(d, 100, 0), d, "20261201", {}, {}, {("205", "20261201"): 110})
+            self.assertEqual((c["completeness"]["gate"], c["completeness"]["with_relay_reference"], c["accepted"]), ("fail", 1, 0))
+
+    def run_merge(self, d, relay_age, kaggle_ok=True):
+        import sources as S
+        cache, work, rel = Path(d) / "cache", Path(d) / "work", Path(d) / "rel"
+        for x in (cache, work, rel):
+            x.mkdir()
+        for chain in ("carrefour", "victory", "hazihinam"):  # one relay branch per chain
+            (rel / f"{chain}-1-20261201.tsv").write_text("1\ta\t5.90\t1\tu\t0\t1\tm", encoding="utf-8")
+            (rel / f"{chain}-1-20261201.date").write_text("20261201", encoding="utf-8")
+            (rel / f"{chain}-1-20261201.src").write_text("f\tok source=pc-relay", encoding="utf-8")
+        # yesterday's Kaggle-sourced Carrefour branch 9, restored from history: must not survive as "last good"
+        (cache / "carrefour-9-20261130.tsv").write_text("x", encoding="utf-8")
+        (cache / "carrefour-9-20261130.src").write_text("f\tok source=kaggle (restored from history)", encoding="utf-8")
+        called = []
+
+        class Issues:
+            def set(self, *a):
+                pass
+        orig = S.newest_relay, S.kaggle_meta, S.cross_check, S.fetch
+        S.newest_relay = lambda store, day, tmp: ("relay-2026-12-01", relay_age, rel) if relay_age is not None else (None, None, None)
+        S.kaggle_meta = lambda: called.append("meta") or {"lastUpdated": datetime.now(timezone.utc).isoformat(), "currentVersionNumber": 9}
+        S.cross_check = lambda *a: (1.0, 1000, {"chains": []})
+        S.fetch = lambda path, dest: Path(dest).write_text(self.HEAD.replace("\n", "") + "\n", encoding="utf-8")
+        try:
+            return S.merge(cache, work, "20261201", None, lambda *a: None, Issues()), called, cache
+        finally:
+            S.newest_relay, S.kaggle_meta, S.cross_check, S.fetch = orig
+
+    def test_fresh_relay_wins_and_kaggle_is_not_asked(self):
+        with tempfile.TemporaryDirectory() as d:
+            rep, called, cache = self.run_merge(d, relay_age=0)
+            self.assertEqual(rep["used"]["carrefour"], "pc-relay 2026-12-01")
+            self.assertIn("skipped", rep["kaggle"])
+            self.assertEqual(called, [])
+            self.assertTrue((cache / "hazihinam-1-20261201.tsv").exists())
+            self.assertFalse((cache / "carrefour-9-20261130.tsv").exists())   # Kaggle leftover dropped
+            self.assertEqual(rep["used"]["mahsaniashuk"], "last good data (<= 7 days) or excluded")
+
+    def test_old_relay_asks_kaggle_then_falls_back(self):
+        with tempfile.TemporaryDirectory() as d:
+            rep, called, cache = self.run_merge(d, relay_age=3)
+            self.assertIn("meta", called)                                       # (b) tried first
+            self.assertEqual(rep["used"]["victory"], "pc-relay 2026-12-01 (3 days old)")   # Kaggle had nothing -> (c)
+
+
 class History(unittest.TestCase):
     def test_snapshot_delta_apply_restore(self):
         with tempfile.TemporaryDirectory() as d:

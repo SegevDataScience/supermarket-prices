@@ -544,8 +544,13 @@ def daily_status(store, repo, token, a, ok, took, problems, log):
         f"**{'OK' if ok else 'FAILED'}** - {datetime.now().strftime('%d.%m.%Y %H:%M')} ({a.runner}, {took} s) - [run]({run})",
         f"Data date: {h.get('data_date')} - branches {h.get('branches')} - products {h.get('products')}",
         "| chain | branches | source | newest |" + nl + "|---|---|---|---|" + nl + rows,
-        f"Kaggle gate: {kg.get('gate')} (match {kg.get('cross_check_rate')}, {kg.get('cross_check_pairs')} pairs, "
-        f"version age {kg.get('age_h')} h){' - ' + kg['error'] if kg.get('error') else ''}",
+        f"Relay release used: {(h.get('sources') or {}).get('relay', {}).get('release')} - "
+        + (f"Kaggle: {kg['skipped']}" if kg.get("skipped") else
+           f"Kaggle gate: {kg.get('gate')} (match {kg.get('cross_check_rate')}, {kg.get('cross_check_pairs')} pairs, "
+           f"version age {kg.get('age_h')} h){' - ' + kg['error'] if kg.get('error') else ''} - completeness: "
+           + json.dumps({c: {"gate": (kg[c].get("completeness") or {}).get("gate"), "min": (kg[c].get("completeness") or {}).get("min"),
+                             "lost_rows": (kg[c].get("dropped_rows") or {}).get("kaggle_non_numeric_price", 0)}
+                         for c in ("carrefour", "victory", "hazihinam") if isinstance(kg.get(c), dict)})),
         "Relay heartbeat: " + json.dumps(relay, ensure_ascii=False) + nl + "Relay chains: " + json.dumps(relay_chains, ensure_ascii=False),
         f"Failed controls: {[c['id'] for c in h.get('controls', []) if not c.get('ok')]}" + nl
         + f"Relay cleanup: {h.get('relay_cleanup', [])}",
