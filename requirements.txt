@@ -3,6 +3,6 @@
 requests==2.34.2
 urllib3==2.8.0
 certifi==2026.10.23
-idna==3.19
+idna==3.20
 charset-normalizer==3.5.3
 pyarrow==26.0.1
