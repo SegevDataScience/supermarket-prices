@@ -2,7 +2,7 @@
 # Change a version on purpose only, then run the tests (python -m unittest discover tests).
 requests==2.34.2
 urllib3==2.8.0
-certifi==2026.10.23
+certifi==2026.11.20
 idna==3.20
 charset-normalizer==3.5.3
 pyarrow==26.0.1
