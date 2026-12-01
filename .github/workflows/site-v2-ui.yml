@@ -1,0 +1,112 @@
+# site-v2 UI review (by hand): builds the v2 site from today's data on a GitHub runner (never on the owner's PC) and
+# runs every check the merge gate runs - accessibility (ops/ui_check.mjs: axe-core on home / picker / results /
+# savings, phone + desktop, light + dark; tap targets, focus, picker keyboard, reflow), Lighthouse performance +
+# accessibility (3 runs), the speed targets (3 runs), the XSS / CSP check - then publishes the screenshots to the
+# "ui-shots" branch and posts them with the numbers on pull request #11 for the owner's design review.
+# Screenshots show public price data and a generic shopping list only. Logs: numbers only.
+name: site-v2 UI review
+
+on:
+  workflow_dispatch: {}
+
+permissions: {}   # nothing by default; the job asks for what it needs
+
+concurrency:
+  group: site-v2-ui
+  cancel-in-progress: false
+
+jobs:
+  review:
+    permissions:
+      contents: write        # push the screenshots to the ui-shots branch (main is untouched)
+      pull-requests: write   # comment on PR #11
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: site-v2
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+      - name: v2 site from today's data + privacy check
+        env:
+          GH_TOKEN: ${{ secrets.ACTIONS_DATA_TOKEN }}
+        run: |
+          pip install -q -r requirements.txt
+          python -m unittest discover -s tests > /dev/null 2>&1 || { echo "unit tests failed"; exit 1; }
+          gh release download state -R SegevDataScience/supermarket-prices-data -p site.tar.gz -D "$RUNNER_TEMP"
+          mkdir -p site && tar -xzf "$RUNNER_TEMP/site.tar.gz" -C site
+          python -B family/daily_page.py --publish > /dev/null
+          python ops/privacy_check.py site
+      - name: XSS / CSP check
+        env:
+          CHROME: /usr/bin/google-chrome
+        run: node ops/xss_check.mjs site
+      - name: accessibility + screenshots (ops/ui_check.mjs)
+        env:
+          CHROME: /usr/bin/google-chrome
+        run: |
+          npm install --no-save --prefix "$RUNNER_TEMP/axe" axe-core@4.10.2 > /dev/null
+          node ops/ui_check.mjs site --axe "$RUNNER_TEMP/axe/node_modules/axe-core/axe.min.js" --shots shots --out ui.json || true
+      - name: speed, 3 runs
+        env:
+          CHROME: /usr/bin/google-chrome
+        run: for i in 1 2 3; do node ops/perf_check.mjs site --out "run$i.json" > /dev/null || true; done
+      - name: Lighthouse mobile (performance + accessibility), 3 runs
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: |
+          python -m http.server 8799 -d site > /dev/null 2>&1 &
+          sleep 2
+          for i in 1 2 3; do npx -y lighthouse@12.2.1 http://localhost:8799/ --only-categories=performance,accessibility --form-factor=mobile \
+            --chrome-flags="--headless=new --no-sandbox" --output=json --output-path="lh$i.json" --quiet || true; done
+      - name: targets
+        run: |
+          python ops/site_gate.py run1.json run2.json run3.json --lighthouse lh1.json lh2.json lh3.json --ui ui.json --out gate.json > gate.md || true
+          cat gate.md >> "$GITHUB_STEP_SUMMARY"
+      - name: publish the screenshots (ui-shots branch) and post them on PR #11
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          url="https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git"
+          if ! git clone -q --depth 1 --branch ui-shots "$url" pub 2>/dev/null; then
+            mkdir pub && git -C pub init -q && git -C pub checkout -q --orphan ui-shots && git -C pub remote add origin "$url"
+          fi
+          mkdir -p "pub/$RUN_ID" && cp shots/*.png "pub/$RUN_ID/"
+          git -C pub add -A
+          git -C pub -c user.name="site-v2 UI review" -c user.email="actions@users.noreply.github.com" commit -q -m "UI screenshots, run $RUN_ID"
+          git -C pub push -q origin HEAD:ui-shots
+          python - <<'PY'
+          import json, os
+          repo, run, url = os.environ["REPO"], os.environ["RUN_ID"], os.environ["RUN_URL"]
+          img = lambda n, w: f'<a href="https://github.com/{repo}/blob/ui-shots/{run}/{n}.png"><img src="https://raw.githubusercontent.com/{repo}/ui-shots/{run}/{n}.png" width="{w}"></a>'
+          have = set(os.listdir("shots"))
+          rows = []
+          for state, title in (("1-home", "home"), ("2-picker", "picker"), ("3-results", "results"), ("4-savings", "savings open")):
+              cells = [img(f"{state}-{v}-{s}", 170 if v == "mobile" else 300) if f"{state}-{v}-{s}.png" in have else "missing"
+                       for v in ("mobile", "desktop") for s in ("light", "dark")]
+              rows.append(f"| {title} | " + " | ".join(cells) + " |")
+          ui = json.load(open("ui.json")) if os.path.exists("ui.json") else {}
+          gate = open("gate.md", encoding="utf-8").read() if os.path.exists("gate.md") else "(no targets)"
+          axe = {k: [f"{v['id']} ({v['impact']}, {v['nodes']})" for v in s.get("axe", []) if v["impact"] in ("serious", "critical")]
+                 for k, s in ui.get("states", {}).items() if s.get("axe")}
+          axe_txt = "\n".join(f"- {k}: {', '.join(v)}" for k, v in axe.items() if v) or "- none"
+          body = (f"## site-v2 UI review - [run]({url})\n\nScreenshots (phone 375 px / desktop 1280 px, light / dark; click for full size):\n\n"
+                  "| state | phone light | phone dark | desktop light | desktop dark |\n|---|---|---|---|---|\n" + "\n".join(rows)
+                  + f"\n\n### Targets (medians of 3 runs on the runner)\n\n{gate}\n\n### axe serious / critical\n\n{axe_txt}\n\n"
+                  f"Picker keyboard: {ui.get('states', {}).get('picker keyboard')} · keyboard focus: {ui.get('states', {}).get('keyboard focus')}\n\n"
+                  "**Design OK:** add the label `design-ok` to this pull request. The site-v2 gate merges only with it (this one time) "
+                  "and with every automatic gate passing.")
+          open("comment.md", "w", encoding="utf-8").write(body)
+          PY
+          gh api "repos/$REPO/issues/11/comments" -F body=@comment.md --jq .html_url

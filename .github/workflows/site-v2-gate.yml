@@ -4,7 +4,11 @@
 #   3. the v2 site built from today's data (private repo, release "state") passes the privacy check and the
 #      browser XSS / CSP check (ops/xss_check.mjs),
 #   4. the medians of 3 speed runs (ops/perf_check.mjs, throttled mobile) and of 3 Lighthouse runs meet every target
-#      (ops/site_gate.py: P1a/P1b/P1c, P3, P4, S4 site size, P5 Lighthouse).
+#      (ops/site_gate.py: P1a/P1b/P1c, P3, P4, S4 site size, P5 Lighthouse),
+#   5. accessibility (WCAG 2.2 AA): ops/ui_check.mjs (axe-core 0 serious/critical on every main state, 44 px targets,
+#      visible focus, picker focus trap / Esc / focus return, reflow at 320 px) + Lighthouse accessibility >= 95,
+#   6. ONE TIME (owner, 01.12.2026): the new app-like design is merged only after the owner's design OK - the label
+#      "design-ok" on pull request #11. Later site-v2 pull requests need only the automatic gates.
 # Then the open site-v2 -> main pull request is merged at exactly the tested commit (main's ruleset still requires
 # the "tests" and "privacy" checks; the next daily run publishes the v2 site). Every result goes to
 # control/site-v2-gate.json in the private repo ("Daily status" shows it). Logs: numbers only, never data or secrets.
@@ -26,6 +30,7 @@ jobs:
     permissions:
       contents: write        # merging a PR writes main (the ruleset still requires the checks)
       pull-requests: write   # merge the open site-v2 -> main PR
+      issues: read           # the one-time "design-ok" label on PR #11
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
@@ -73,6 +78,13 @@ jobs:
         env:
           CHROME: /usr/bin/google-chrome
         run: node ops/xss_check.mjs site
+      - name: 3c. accessibility of every main state (ops/ui_check.mjs, axe-core pinned)
+        if: steps.merge.outputs.state == 'candidate'
+        env:
+          CHROME: /usr/bin/google-chrome
+        run: |
+          npm install --no-save --prefix "$RUNNER_TEMP/axe" axe-core@4.10.2 > /dev/null
+          node ops/ui_check.mjs site --axe "$RUNNER_TEMP/axe/node_modules/axe-core/axe.min.js" --out ui.json || true
       - name: 4a. speed, 3 runs
         if: steps.merge.outputs.state == 'candidate'
         env:
@@ -85,14 +97,14 @@ jobs:
         run: |
           python -m http.server 8799 -d site > /dev/null 2>&1 &
           sleep 2
-          for i in 1 2 3; do npx -y lighthouse@12.2.1 http://localhost:8799/ --only-categories=performance --form-factor=mobile \
+          for i in 1 2 3; do npx -y lighthouse@12.2.1 http://localhost:8799/ --only-categories=performance,accessibility --form-factor=mobile \
             --chrome-flags="--headless=new --no-sandbox" --output=json --output-path="lh$i.json" --quiet || true; done
       - name: 4c. targets
         id: targets
         if: steps.merge.outputs.state == 'candidate'
         run: |
           set -o pipefail
-          python ops/site_gate.py run1.json run2.json run3.json --lighthouse lh1.json lh2.json lh3.json --out gate.json | tee -a "$GITHUB_STEP_SUMMARY"
+          python ops/site_gate.py run1.json run2.json run3.json --lighthouse lh1.json lh2.json lh3.json --ui ui.json --out gate.json | tee -a "$GITHUB_STEP_SUMMARY"
       - name: 5. merge the open site-v2 -> main pull request (exactly the tested commit; main's required checks apply)
         if: steps.merge.outputs.state == 'candidate'
         env:
@@ -102,6 +114,8 @@ jobs:
           head=$(git rev-parse origin/site-v2)
           n=$(gh api "repos/$REPO/pulls?state=open&base=main&head=${REPO%%/*}:site-v2" --jq '.[0].number // empty')
           if [ -z "$n" ]; then echo "no open site-v2 -> main pull request (the owner opens it once)"; exit 1; fi
+          if [ "$n" = "11" ] && ! gh api "repos/$REPO/issues/$n/labels" --jq '.[].name' | grep -qx design-ok; then
+            echo "all automatic gates passed - waiting for the owner's design OK (label design-ok on PR #11)"; exit 1; fi
           gh api -X PUT "repos/$REPO/pulls/$n/merge" -f merge_method=merge -f sha="$head"             -f commit_title="Merge site-v2 (gate passed: QA + speed targets)" --jq .merged
       - name: result -> control/site-v2-gate.json
         if: always() && env.DATA_TOKEN != ''

@@ -102,6 +102,21 @@ skips every Kaggle file; also remove the credit line (family/daily_page.py, "מ�
 Transport only: releases older than 3 days are deleted by the pipeline **only after** that day is in the history
 (`full-`/`delta-<day>` in `history-YYYY-MM`); every deletion is logged in health.json `relay_cleanup`.
 
+## site-v2: UI review and merge gate
+
+All building and browser testing runs on GitHub Actions (owner's rule: on the PC only light edits, unit tests, git).
+- `site-v2 UI review` (`.github/workflows/site-v2-ui.yml`, by hand): builds the v2 site from today's data, runs
+  `ops/ui_check.mjs` (axe-core 4.10.2 on home / picker / results / savings open, phone 375 px + desktop, light + dark;
+  44 px tap targets, visible focus, the picker's focus trap / Esc / focus return, reflow at 320 px), Lighthouse
+  performance + accessibility, the speed runs and the XSS / CSP check; pushes the screenshots to the `ui-shots`
+  branch and posts them with the numbers on PR #11.
+- `site-v2 gate` merges PR #11 only when every target in `ops/site_gate.py` passes (speed P1-P5, S4, accessibility
+  A1-A6: Lighthouse accessibility >= 95, 0 serious/critical axe violations, ...) AND - this one time - the owner has
+  put the label `design-ok` on PR #11. Later site-v2 pull requests need only the automatic gates.
+- The installable app: `family/pwa.py` writes `manifest.webmanifest`, `icons/` and `sw.js` (service worker: app shell
+  + content-hashed data cache-first, page and `d/manifest.json` network-first; the last search runs offline, labelled
+  with its dates; the list is kept only on the visitor's phone, "ניקוי" deletes it).
+
 ## Security
 
 Goal: only the owner can see secrets or change anything; nothing sensitive can leak. Re-check everything with

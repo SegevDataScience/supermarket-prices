@@ -1,9 +1,11 @@
 """site-v2 merge gate (GOAL B7): medians of the speed runs vs the owner's targets.
 
-    python ops/site_gate.py run1.json run2.json run3.json --lighthouse lh1.json lh2.json lh3.json --out gate.json
+    python ops/site_gate.py run1.json run2.json run3.json --lighthouse lh1.json lh2.json lh3.json --ui ui.json --out gate.json
 
 Every target must be met by the median of 3 runs on the GitHub runner (throttled mobile profile, ops/perf_check.mjs)
-and the Lighthouse mobile performance score; a missing measurement fails. Exit 0 only if all pass. The workflow
+and the Lighthouse mobile performance + accessibility scores, plus the accessibility check of the page (ops/ui_check.mjs:
+axe-core serious/critical violations, tap targets, visible focus, the picker's focus trap, reflow at 320 px); a missing
+measurement fails. Exit 0 only if all pass. The workflow
 (.github/workflows/site-v2-gate.yml) merges site-v2 into main only after this and the QA suites pass.
 """
 import argparse
@@ -24,6 +26,13 @@ TARGETS = [
     ("P4 heap", "p4.heap_mb", "<=", 150, "MB"),
     ("S4 site size", "site.gzip_mb", "<=", 12, "MB gz"),
     ("P5 Lighthouse", "lighthouse.performance", ">=", 90, "score"),
+    # WCAG 2.2 AA (owner, 01.12.2026): Lighthouse accessibility >= 95 and ops/ui_check.mjs on every main state
+    ("A1 Lighthouse accessibility", "lighthouse.accessibility", ">=", 95, "score"),
+    ("A2 axe serious/critical", "ui.axe_serious", "<=", 0, "violations"),
+    ("A3 tap targets < 44 px", "ui.small_targets", "<=", 0, "controls"),
+    ("A4 focus not visible", "ui.focus_missing", "<=", 0, "controls"),
+    ("A5 picker focus trap / Esc / return", "ui.picker_trap_ok", ">=", 1, "ok"),
+    ("A6 reflow at 320 px", "ui.reflow_overflow", "<=", 0, "pages"),
 ]
 
 
@@ -38,9 +47,11 @@ def median(runs, path):
     return statistics.median(vals) if len(vals) == len(runs) and vals else None
 
 
-def evaluate(runs, lighthouse_scores):
-    """-> (all_ok, rows [(id, median, op, target, unit, ok)])."""
-    runs = [dict(r, lighthouse={"performance": s}) for r, s in zip(runs, lighthouse_scores + [None] * len(runs))]
+def evaluate(runs, lighthouse_scores, lighthouse_a11y=(), ui=None):
+    """-> (all_ok, rows [(id, median, op, target, unit, ok)]). ui: one ops/ui_check.mjs result (same for every run)."""
+    pad = lambda xs: list(xs) + [None] * len(runs)  # noqa: E731
+    runs = [dict(r, lighthouse={"performance": s, "accessibility": a}, ui=ui or {})
+            for r, s, a in zip(runs, pad(lighthouse_scores), pad(lighthouse_a11y))]
     rows = []
     for i, path, op, target, unit in TARGETS:
         m = median(runs, path)
@@ -49,10 +60,10 @@ def evaluate(runs, lighthouse_scores):
     return all(r[-1] for r in rows) and len(runs) >= 3, rows
 
 
-def lighthouse_score(path):
-    """Lighthouse JSON report -> performance score 0..100 (None if missing)."""
+def lighthouse_score(path, category="performance"):
+    """Lighthouse JSON report -> a category score 0..100 (None if missing)."""
     try:
-        s = json.load(open(path, encoding="utf-8"))["categories"]["performance"]["score"]
+        s = json.load(open(path, encoding="utf-8"))["categories"][category]["score"]
         return round(s * 100) if isinstance(s, (int, float)) else None
     except (OSError, KeyError, TypeError, ValueError):
         return None
@@ -62,6 +73,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("runs", nargs="+")
     ap.add_argument("--lighthouse", nargs="*", default=[])
+    ap.add_argument("--ui", help="ops/ui_check.mjs result (ui.json)")
     ap.add_argument("--out", default="gate.json")
     a = ap.parse_args(argv)
     runs = []
@@ -70,7 +82,14 @@ def main(argv=None):
             runs.append(json.load(open(p, encoding="utf-8")))
         except (OSError, ValueError):
             runs.append({})
-    ok, rows = evaluate(runs, [lighthouse_score(p) for p in a.lighthouse])
+    ui = None
+    if a.ui:
+        try:
+            ui = json.load(open(a.ui, encoding="utf-8"))
+        except (OSError, ValueError):
+            ui = None
+    ok, rows = evaluate(runs, [lighthouse_score(p) for p in a.lighthouse],
+                        [lighthouse_score(p, "accessibility") for p in a.lighthouse], ui)
     md = "| target | median of 3 | goal | result |\n|---|---|---|---|\n" + "\n".join(
         f"| {i} | {m if m is not None else 'missing'} {unit} | {op} {t} | {'PASS' if k else 'FAIL'} |" for i, m, op, t, unit, k in rows)
     json.dump({"ok": ok, "rows": [dict(zip(("id", "median", "op", "target", "unit", "ok"), r)) for r in rows]},
