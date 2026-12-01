@@ -226,6 +226,32 @@ class Sources(unittest.TestCase):
             self.assertEqual(rep["used"]["victory"], "pc-relay 2026-12-01 (3 days old)")   # Kaggle had nothing -> (c)
 
 
+class RelayLight(unittest.TestCase):
+    """The PC relay stays light: catch-up runs wait for an idle PC, low battery skips, the 06:30 window."""
+    def test_catch_up_window(self):
+        import light as L
+        d = datetime(2026, 12, 2)
+        self.assertFalse(L.is_catch_up(d.replace(hour=6, minute=30)))
+        self.assertFalse(L.is_catch_up(d.replace(hour=7, minute=10)))
+        self.assertTrue(L.is_catch_up(d.replace(hour=8, minute=0)))
+        self.assertTrue(L.is_catch_up(d.replace(hour=6, minute=0)))
+
+    def test_battery(self):
+        import light as L
+        self.assertTrue(L.low_battery(False, 29))
+        self.assertFalse(L.low_battery(False, 30))
+        self.assertFalse(L.low_battery(True, 5))      # on AC power
+        self.assertFalse(L.low_battery(False, None))  # unknown
+
+    def test_wait_idle(self):
+        import light as L
+        seq = iter([10, 100, 400])
+        slept = []
+        self.assertTrue(L.wait_idle(300, 600, 60, idle=lambda: next(seq), sleep=slept.append))
+        self.assertEqual(len(slept), 2)
+        self.assertFalse(L.wait_idle(300, 120, 60, idle=lambda: 0, sleep=lambda s: None))
+
+
 class Schedule(unittest.TestCase):
     """Backup cron times skip once today succeeded; cutover counts consecutive days with a scheduled success."""
     def test_skip_and_cutover_days(self):

@@ -59,9 +59,14 @@ Test: `tests/test_ops.py` `UploadGuard` (a planted token / personal file aborts 
 
 ## PC relay (Carrefour, Victory, Mahsanei HaShuk, Hazi Hinam)
 
-`ops/relay.py`, run by the Windows task `SupermarketRelay` (definition: `ops/relay_task.xml`): daily 06:30 and 2 min
+`ops/relay.py`, run by the Windows task `SupermarketRelay` (definition: `ops/relay_task.xml`): daily 06:30 and 30 min
 after logon (exits at once if today's relay already succeeded), as the logged-in user with standard rights, hidden,
-network required, allowed on battery, stopped after 1 hour, never wakes the PC. Works in a temp folder deleted after
+network required, stopped after 2 hours, never wakes the PC. Light on the 8 GB PC (`ops/light.py`): a catch-up start
+(logon, or a missed 06:30) waits up to 90 min for the PC to be idle (no keyboard/mouse for 5 min); skipped on battery
+below 30 %; a Windows job object caps the whole run (relay + every child process) at 500 MB committed memory,
+below-normal priority (the relay itself in background mode), and kills any leftover child when the relay exits; one
+chain and one branch at a time; the snapshot is built one branch at a time. The heartbeat records `mode`, `peak_mb`,
+`run_s` (and `last_skip` / `last_error`). Works in a temp folder deleted after
 each run; uses the PC's GitHub login (Git Credential Manager, in memory). Uploads release `relay-YYYY-MM-DD`
 (Parquet + zstd, ~7 MB/day) and `control/relay-heartbeat.json` to the private data repo. Runs only while the user is
 logged in (no stored Windows password - owner's decision). Portable: Python + the repo + a GitHub login.
