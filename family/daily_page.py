@@ -2,7 +2,6 @@
 products already decided on the PC are compared) and write a static page + Excel files to site/.
 
     python family/daily_page.py                 # uses family/config.json (local, not committed)
-    FAMILY_CONFIG='{...}' python family/daily_page.py   # the GitHub Actions run: config from a secret
 
 The address is used for the search only; it never appears on the page.
 """
@@ -26,10 +25,10 @@ SITE = ROOT / "site"
 DATA = ROOT / "family" / "data"  # product decisions made on the PC (search patterns, reference products)
 
 
+QUIET = bool(os.environ.get("GITHUB_ACTIONS"))  # a public CI log: no basket names, totals or other personal output
+
+
 def load_config():
-    raw = os.environ.get("FAMILY_CONFIG")
-    if raw:
-        return json.loads(raw)
     return json.loads((ROOT / "family" / "config.json").read_text(encoding="utf-8"))
 
 
@@ -86,7 +85,7 @@ PAGE_CSS = r'''
   --price:#7fe3c0;--focus:#7fb4ff;--shadow:0 1px 2px rgb(0 0 0/.3),0 8px 24px rgb(0 0 0/.25)}}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 Heebo,system-ui,"Segoe UI",Arial,sans-serif}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 system-ui,"Segoe UI",Arial,sans-serif}
 main{max-width:760px;margin:0 auto;padding:24px 16px 48px}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:8px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -176,10 +175,10 @@ footer a{color:var(--accent)}
 @media (max-width:560px){#map{height:240px}}
 .pin{display:grid;place-items:center;width:28px;height:28px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#4b5563;
   border:2px solid #fff;box-shadow:0 1px 4px rgb(0 0 0/.35)}
-.pin span{transform:rotate(45deg);color:#fff;font:700 12px/1 Heebo,system-ui,sans-serif}
+.pin span{transform:rotate(45deg);color:#fff;font:700 12px/1 system-ui,sans-serif}
 .pin.best{background:#0d7a5c;width:34px;height:34px} .pin.approx{opacity:.6;border-style:dashed}
 .home-pin{font-size:26px;line-height:1;filter:drop-shadow(0 1px 2px rgb(0 0 0/.4))}
-.leaflet-popup-content{font:14px/1.45 Heebo,system-ui,sans-serif;direction:rtl;text-align:right}
+.leaflet-popup-content{font:14px/1.45 system-ui,sans-serif;direction:rtl;text-align:right}
 .tradeoff{background:var(--card);border:1px dashed var(--accent);border-radius:12px;padding:10px 12px;margin-top:10px;font-size:.9rem}
 .row{cursor:pointer}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin:14px 0 6px}
@@ -255,11 +254,12 @@ SEARCH_JS = r'''<script>
   // browser on the price files in data/ (refreshed from the home PC). No server, no AI.
   const $ = (id) => document.getElementById(id);
   const money = (v) => "₪" + v.toLocaleString("he-IL", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  // every chain / Kaggle / map value is untrusted text: it reaches HTML only through esc() (tested: ops/xss_check.mjs)
+  const esc = (s) => String(s ?? "").replace(/[&<>"'`]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;", "`": "&#96;" }[c]));
   const N = (s) => String(s || "").toLowerCase().replace(/["'״׳`.,()\-*\/+%!?:;]/g, " ")
     .replace(/ך/g, "כ").replace(/ם/g, "מ").replace(/ן/g, "נ").replace(/ף/g, "פ").replace(/ץ/g, "צ").replace(/\s+/g, " ").trim();
   // special versions: chosen only when asked for ("קולה" is the regular one, "קולה זירו" the zero)
-  const VARIANT = /מוגז|סודה|זירו|zero|דיאט|diet|לייט|light|ללא סוכר|ללא תוספת סוכר|נטול|מופחת|max|מקס(?![א-ת])/i;
+  const VARIANT = /מוגז|סודה|זירו|zero|דיאט|diet|לייט|light|ללא סוכר|ללא תוספת סוכר|נטול|מופחת|\bmax\b|מקס(?![א-ת])/i;
   const OTHER = /אדמה|קינדר|הפתעה|שוקולד|בונבון|בון בון|חתול|כלב|לחיות|פנסי ?פיסט|פריסקיז|ויסקס|פדיגרי|בטעמ|ממרח|צ ?יפס|פופקו|פריכ|ספרינג|משקה|מגבונ|לילד|לתינוק|תינוק|במלח|בחומצ|כבוש|חמוצ|שימור|קפוא|מיובש|מוחמצ|שבבי|מטוגנ|במילוי|ממולא|רביעי|שישי|שלישי|מארז|זוג(?![א-ת])/;
   const UNITW = /^(גרמ|גר|ג|ליטר|ל|מל|מ"ל|יח|יחידות|קג|קילו|גרמים)$/;
   const SIZE = /(\d+(?:\.\d+)?)\s*(ק"?ג|קג|קילו|גרמ|גר|ג|ליטר|ל|מ"?ל|מל|יח)(?![א-ת])/;
@@ -294,7 +294,8 @@ SEARCH_JS = r'''<script>
   const driveMin = (k) => Math.max(1, Math.round((k * ROAD_FACTOR / AVG_KMH) * 60));
   const nav = (st) => {
     if (st.kind === "delivery") return "";
-    const ll = !st.approx && st.la != null ? `${st.la},${st.lo}` : null, q = encodeURIComponent(st.addr || st.name);
+    const la = Number(st.la), lo = Number(st.lo);  // coordinates come from data: numbers only into the link
+    const ll = !st.approx && st.la != null && Number.isFinite(la) && Number.isFinite(lo) ? `${la},${lo}` : null, q = encodeURIComponent(st.addr || st.name || "");
     const lab = (app) => `aria-label="ניווט אל ${esc(st.name)} ב-${app} (נפתח בלשונית חדשה)"`;
     return `<span class=nav><a class=navb target=_blank rel="noopener noreferrer" ${lab("Waze")} href="https://waze.com/ul?${ll ? `ll=${ll}` : `q=${q}`}&navigate=yes">ניווט ב-Waze</a>`
       + `<a class=navb target=_blank rel="noopener noreferrer" ${lab("Google Maps")} href="https://www.google.com/maps/dir/?api=1&destination=${ll || q}">Google Maps</a></span>`;
@@ -346,8 +347,8 @@ SEARCH_JS = r'''<script>
     if (leaflet) return leaflet;
     leaflet = new Promise((ok, fail) => {
       const css = document.createElement("link"); css.rel = "stylesheet";
-      css.href = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"; document.head.appendChild(css);
-      const js = document.createElement("script"); js.src = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js";
+      css.href = "lib/leaflet/leaflet.min.css"; document.head.appendChild(css);   // self-hosted (CSP: no third-party scripts)
+      const js = document.createElement("script"); js.src = "lib/leaflet/leaflet.min.js";
       js.onload = () => ok(window.L); js.onerror = () => { leaflet = null; fail(new Error("map")); }; document.head.appendChild(js);
     });
     return leaflet;
@@ -526,7 +527,7 @@ SEARCH_JS = r'''<script>
   // every chain has its own internal codes, they are compared by name and weight)
   const generic = (pi) => { const k = String(PRODUCTS[pi][0]); return k.includes(":") || k.startsWith("7290000"); };  // produce / deli codes
   const exclusive = (pi) => !(PRODUCTS[pi][2] === 1 && generic(pi)) && (CH(pi) < 2 || String(PRODUCTS[pi][0]).includes(":"));
-  const codeLabel = (pi) => { const k = String(PRODUCTS[pi][0]); return k.includes(":") ? "קוד פנימי של הרשת" : "ברקוד " + k.split("~")[0] + (k.endsWith("~u") ? " (ליחידה / לאריזה)" : ""); };
+  const codeLabel = (pi) => { const k = String(PRODUCTS[pi][0]); return k.includes(":") ? "קוד פנימי של הרשת" : "ברקוד " + esc(k.split("~")[0]) + (k.endsWith("~u") ? " (ליחידה / לאריזה)" : ""); };
   // the build flags products whose chain medians differ > 3x and by > 5 NIS: shown, never compared
   const odd = (x) => !!x && PRODUCTS[x.pi].length > 5 && PRODUCTS[x.pi][5] === 1;
   // price-controlled products (official maximum, proportional for other package sizes): a price above it is flagged,
@@ -1075,8 +1076,32 @@ SEARCH_JS = r'''<script>
 '''
 
 
+def app_js():
+    """The page's script (SEARCH_JS without its tags), served as site/app.js - CSP: no inline scripts."""
+    js = SEARCH_JS.strip()
+    assert js.startswith("<script>") and js.endswith("</script>")
+    return js[len("<script>"):-len("</script>")].strip() + "\n"
+
+
+def write_assets():
+    """site/app.js + site/lib/leaflet/ (self-hosted, byte-identical to the cdnjs release)."""
+    import shutil
+    (SITE / "app.js").write_text(app_js(), encoding="utf-8", newline="\n")
+    lib = SITE / "lib" / "leaflet"
+    lib.mkdir(parents=True, exist_ok=True)
+    for f in (ROOT / "family" / "static" / "leaflet").glob("*"):
+        shutil.copyfile(f, lib / f.name)
+
+
 def render(jobs, titles, stamp, notice=""):
     e = html.escape
+    import hashlib
+    APP_VERSION = hashlib.sha256(app_js().encode("utf-8")).hexdigest()[:10]
+    try:  # the Kaggle credit appears only on days the published data contains Kaggle-sourced branches
+        import integrity
+        credit = integrity.kaggle_credit(json.loads((SITE / "data" / "stores.json").read_text(encoding="utf-8")).get("stores"))
+    except (OSError, ValueError, ImportError):
+        credit = ""
     stores_all = (jobs[0]["result"].get("stores") or []) if jobs else []
     medal = {1: "🥇", 2: "🥈", 3: "🥉"}
     sections, tabs = [], []
@@ -1146,8 +1171,7 @@ def render(jobs, titles, stamp, notice=""):
     return f"""<!doctype html><html lang=he dir=rtl><head><meta charset=utf-8>
 <meta name=viewport content="width=device-width,initial-scale=1"><meta name=robots content="noindex,nofollow">
 <meta name=theme-color content="#0d7a5c"><title>איפה הכי זול לקנות</title>
-<link rel=preconnect href="https://fonts.googleapis.com"><link rel=preconnect href="https://fonts.gstatic.com" crossorigin>
-<link rel=stylesheet href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&display=swap">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self' https://nominatim.openstreetmap.org; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
 <link rel=icon href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛒</text></svg>">
 <style>{PAGE_CSS}</style></head><body><a class=skip href="#q">דילוג לרשימת הקניות</a><main>
 <header><div class=logo aria-hidden=true>🛒</div><div><h1>איפה הכי זול לקנות?</h1>
@@ -1184,7 +1208,7 @@ def render(jobs, titles, stamp, notice=""):
   </dialog>
 </section>
 <details class="list how"><summary>ℹ️ איך ההשוואה עובדת</summary><ul>
-  <li><b>מקור המחירים:</b> קבצי המחירים הרשמיים שכל רשת מפרסמת לפי חוק שקיפות המחירים - מחיר מדף, בלי מבצעים ומחירי מועדון. תאריך הקובץ מופיע בתוצאות.</li>
+  <li><b>סוג המחיר:</b> מחיר מדף, בלי מבצעים ומחירי מועדון. תאריך המחירים מופיע בתוצאות.</li>
   <li><b>התאמה לפי ברקוד:</b> כל מוצר מושווה לפי הברקוד שלו בכל החנויות. מוצר שנמכר רק ברשת אחת (מותג פרטי או קוד פנימי של הרשת) לא משמש בסיס להשוואה, כדי שלא ייתן לרשת אחת יתרון לא הוגן.</li>
   <li><b>תחליף:</b> כשבחנות אין את אותו ברקוד, נלקח מוצר מאותו סוג ובגודל דומה, ומסומן "תחליף". מותג פרטי של רשת לא משמש תחליף. פירות וירקות מושווים לפי שם ומשקל.</li>
   <li><b>מוצר חסר:</b> מסומן "חסר" ליד החנות. החנויות מדורגות קודם לפי מספר המוצרים שנמצאו, וההשוואה ביניהן נעשית רק על המוצרים שיש בכולן (הסל המשותף); הסכום המלא מוצג בנפרד.</li>
@@ -1193,8 +1217,7 @@ def render(jobs, titles, stamp, notice=""):
   <li><b>זמן נסיעה:</b> הערכה גסה בלבד: המרחק בקו אוויר × 1.4 (הכבישים לא ישרים), במהירות ממוצעת של 30 קמ"ש. לזמן אמיתי - כפתורי Waze / Google Maps. כשהחנות הזולה רחוקה יותר מחנות אחרת בכרטיסים, מופיעה שורה אחת: בכמה היא זולה ובכמה דקות היא רחוקה יותר. ההחלטה שלכם.</li>
   <li><b>דמי משלוח:</b> ₪30 משוערים לכל רשת (המחיר האמיתי משתנה לפי הרשת, הסל והאזור). רשתות עם משלוח (רשימה שנבדקה ידנית, ייתכן שלא מלאה): שופרסל, רמי לוי, קרפור, ויקטורי, טיב טעם, חצי חינם, יוחננוף, קשת טעמים. לשופרסל ולטיב טעם יש קובץ מחירים של אתר המשלוחים עצמו; בשאר הרשתות מוצגים מחירי הסניף הקרוב של הרשת (עד המרחק שבחרתם) - באתר ההזמנות המחיר עשוי להיות שונה. יש לוודא באתר הרשת שמגיעים לכתובת.</li>
   <li><b>מיקום החנויות:</b> הכתובת של כל סניף אותרה פעם אחת במפה של OpenStreetMap (בקצב של בקשה אחת לשנייה, ונשמרה במטמון). סניף שהרחוב שלו לא אותר מוצב במרכז היישוב ומסומן ≈. סניף בלי מיקום בכלל מופיע בנפרד תחת "מיקום לא ידוע", ולא נכלל בסינון לפי מרחק.</li>
-  <li><b>מקורות ורישיון:</b> רוב המחירים נלקחים ישירות מאתרי השקיפות של הרשתות. לחלק מהרשתות (קרפור, ויקטורי, חצי חינם) המחירים מגיעים גם מהמאגר <a href="https://www.kaggle.com/datasets/erlichsefi/israeli-supermarkets-2024" rel="noopener">israeli-supermarkets-2024</a> של erlichsefi ב-Kaggle, ברישיון <a href="https://creativecommons.org/licenses/by-nc-sa/3.0/igo/" rel="noopener license">CC BY-NC-SA 3.0 IGO</a>, אחרי בדיקה יומית מול ההורדה הישירה שלנו. נתוני המחירים שהאתר מפרסם מוצעים באותו רישיון (<a href="https://creativecommons.org/licenses/by-nc-sa/3.0/igo/" rel="noopener license">CC BY-NC-SA 3.0 IGO</a>).</li>
-  <li><b>מוצרים בפיקוח:</b> המחירים המרביים הרשמיים (משרד הכלכלה ומשרד החקלאות, מתוך data.gov.il) נבדקים כל יום. מחיר בחנות שגבוה מהמחיר המרבי (או מהמחיר היחסי לאריזה אחרת של ביצים, חלב, גבינות, אשל, גיל ושמנת) מסומן "⚠ מעל המחיר המפוקח" - זה יכול להיות טעות בקובץ או מחיר גבוה באמת.</li>
+{credit}  <li><b>מוצרים בפיקוח:</b> המחירים המרביים הרשמיים נבדקים כל יום. מחיר בחנות שגבוה מהמחיר המרבי (או מהמחיר היחסי לאריזה אחרת של ביצים, חלב, גבינות, אשל, גיל ושמנת) מסומן "⚠ מעל המחיר המפוקח" - זה יכול להיות טעות בקובץ או מחיר גבוה באמת.</li>
   <li><b>מחיר חריג:</b> מוצר שהמחיר החציוני שלו ברשת אחת גבוה פי 3 ויותר מברשת אחרת (ובפער של יותר מ-₪5) מסומן "⚠ מחיר חריג – כדאי לוודא", ולא נכלל בהשוואה ובחישוב החיסכון. קודי תוצרת כלליים (7290000…) מושווים רק כשגם אופן המכירה זהה (לפי ק"ג או ליחידה).</li>
   <li><b>חנויות נוחות</b> (בתחנות דלק וכדומה) מוסתרות כברירת מחדל - אפשר להציג אותן. באזור צפוף נטענים 150 הסניפים הקרובים.</li>
   <li><b>עדכניות:</b> כשהמחירים בני יותר מ-3 ימים מופיעה הודעה צהובה, ויותר מ-7 ימים - אדומה. רשת שהמחירים שלה ישנים ב-3 ימים ויותר מהרשת העדכנית ביותר לא נכללת בהמלצה. כשהחנויות בהשוואה מתאריכים שונים (פער של יותר מיומיים) זה כתוב בתוצאה.</li>
@@ -1205,10 +1228,9 @@ def render(jobs, titles, stamp, notice=""):
 {("<h2 class=section-title>📋 הרשימות השמורות</h2>" + (f'<nav class=tabs>{"".join(tabs)}</nav>' if len(tabs) > 1 else "") + "".join(sections)) if sections else ""}
 <div id=notpub></div>
 <footer>מתעדכן אוטומטית כל 3 ימים. הסל הכי זול = הסכום הנמוך ביותר לכל המוצרים יחד, מבין החנויות שיש בהן הכי הרבה מהמוצרים (כולל תחליפים).
-<br>חלק מהמחירים: <a href="https://www.kaggle.com/datasets/erlichsefi/israeli-supermarkets-2024" rel="noopener">israeli-supermarkets-2024</a> (erlichsefi, Kaggle) · נתוני המחירים באתר: <a href="https://creativecommons.org/licenses/by-nc-sa/3.0/igo/" rel="noopener license">CC BY-NC-SA 3.0 IGO</a>
 <span id=local-tools hidden><br><a href="/advanced">הכלי המלא במחשב (בדיקה חיה של המחירים)</a></span></footer>
 </main>
-""" + SEARCH_JS + """
+<script src="app.js?v={APP_VERSION}"></script>
 </body></html>"""
 
 
@@ -1272,12 +1294,14 @@ def main():
         old.unlink()
     jobs, titles = [], []
     for n, entry in enumerate(cfg["lists"], start=1):
-        print(f"== {entry.get('title', n)}", flush=True)
+        if not QUIET:  # basket names / totals come from the family's private config: never into a public CI log
+            print(f"== {entry.get('title', n)}", flush=True)
         job = run_list(entry)
         jobs.append(job)
         titles.append(entry.get("title") or f"רשימה {n}")
         w = job["result"].get("winner") or {}
-        print(f"   winner: {w.get('store')} {w.get('total_ils')} ({w.get('items_found')}/{w.get('items_total')})", flush=True)
+        if not QUIET:
+            print(f"   winner: {w.get('store')} {w.get('total_ils')} ({w.get('items_found')}/{w.get('items_total')})", flush=True)
         for kind in ("compare", "items"):
             _, data = app.export_job({**job, "plan": {**job["plan"], "address": "ליד הבית"}}, kind)
             (SITE / f"list{n}-{kind}.xlsx").write_bytes(data)
@@ -1295,6 +1319,7 @@ def main():
                   "כך שייתכן שהסל הכי זול שונה.")
         if last.get("stamp"):
             notice += f" העדכון המלא האחרון: {last['stamp']}."
+    write_assets()
     (SITE / "index.html").write_bytes(render(jobs, titles, stamp, notice).encode("utf-8"))  # LF, byte-identical to GitHub
     # Run diagnostics (no address): which chains failed and why, readable at <page>/status.txt
     lines = [f"run {stamp}"]

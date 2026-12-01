@@ -447,6 +447,13 @@ def steps(a, work, store, log, issues, problems):
     build = [sys.executable, "-B", "family/build_regions.py"] + (["--from-cache", a.from_cache] if a.from_cache else [])
     run(build, env, log, timeout=3 * 3600)
     run([sys.executable, "-B", "family/daily_page.py", "--publish"], env, log, timeout=1800)
+    # SEC10/11: poisoned names must render as plain text, and the page must work under its Content-Security-Policy
+    chrome = os.environ.get("CHROME") or shutil.which("google-chrome") or shutil.which("chromium")
+    if chrome and shutil.which("node"):
+        log("== XSS / CSP check")
+        run(["node", "ops/xss_check.mjs", str(site)], {**env, "CHROME": chrome}, log, timeout=600)
+    elif os.environ.get("GITHUB_ACTIONS"):
+        raise RuntimeError("XSS / CSP check could not run (no browser or node on the runner)")
     health = json.loads((site / "data" / "health.json").read_text(encoding="utf-8"))
     if src_report is not None:  # which source each Israel-only chain came from today, the Kaggle gate
         health["sources"] = src_report

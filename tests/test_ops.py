@@ -264,8 +264,10 @@ class Acceptance(unittest.TestCase):
              "cleanup_log": {"deleted": [{"path": "x", "bytes": 1}], "after": []},
              "health": {"data_date": "20261203", "chains": {"keshet": {"stores": 0}, "shufersal": {"stores": 40}},
                         "not_publishing": {"keshet": {}}},
-             "open_issues": ["Daily status", "Carrefour: new branch-ID mappings to review"]}
+             "open_issues": ["Daily status", "Carrefour: new branch-ID mappings to review"],
+             "security": {"at": "2026-12-01", "items": {i: {"ok": True, "evidence": "x"} for i, _ in A.SEC_ITEMS}}}
         self.assertTrue(all(ok for *_, ok, _ in A.evaluate(f)))
+        self.assertFalse(all(ok for *_, ok, _ in A.evaluate({**f, "security": {"items": {"SEC1": {"ok": True}}}})))  # unaudited items fail
         for k, v in (("site_v2", "not merged (3 commits ahead)"), ("open_issues", ["Stale data: Victory"]), ("open_issues", None),
                      ("cleanup_log", {"after": [{"path": "y", "bytes": 5}]}), ("pages_branch", "present"), ("health", {})):
             bad = {**f, k: v}
@@ -287,6 +289,46 @@ class SiteGate(unittest.TestCase):
         self.assertFalse(G.evaluate([good, good, {}], [92] * 3)[0])                  # a crashed speed run fails
         self.assertFalse(G.evaluate([good] * 2, [92] * 2)[0])                        # fewer than 3 runs fails
         self.assertTrue(G.evaluate([good, slow, good], [92] * 3)[0])                 # median of 3
+
+
+class WorkflowRules(unittest.TestCase):
+    """SEC6, enforced by CI: minimal permissions per job, actions pinned to a full commit SHA, no pull_request_target,
+    no ${{ }} expression inside a run: script (values go through env:), no set -x."""
+    def test_every_workflow(self):
+        import re
+        bad = []
+        for f in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
+            t = f.read_text(encoding="utf-8")
+            if not re.search(r"^permissions: \{\}", t, re.M):
+                bad.append(f"{f.name}: top-level permissions not {{}}")
+            jobs = t[t.index("\njobs:"):]
+            for m in re.finditer(r"^  ([A-Za-z0-9_-]+):\n((?:    .*\n|\s*\n)+)", jobs, re.M):
+                if not re.search(r"^    permissions:", m.group(2), re.M):
+                    bad.append(f"{f.name}: job {m.group(1)} has no permissions")
+            for u in re.findall(r"uses: ([^\s#]+)", t):
+                if not u.startswith("./") and not re.fullmatch(r"[\w.-]+/[\w./-]+@[0-9a-f]{40}", u):
+                    bad.append(f"{f.name}: not pinned to a SHA: {u}")
+            if "pull_request_target" in t:
+                bad.append(f"{f.name}: pull_request_target")
+            if re.search(r"^\s*set -x", t, re.M):
+                bad.append(f"{f.name}: set -x")
+            lines = t.split("\n")
+            for i, line in enumerate(lines):
+                m = re.match(r"^(\s*)(?:- )?run: (.*)$", line)
+                if not m:
+                    continue
+                ind = len(m.group(1))
+                body = [m.group(2)] + [l for l in _block(lines, i + 1, ind)]
+                if any("${{" in b for b in body):
+                    bad.append(f"{f.name}:{i + 1}: expression inside run:")
+        self.assertEqual(bad, [])
+
+
+def _block(lines, start, ind):
+    for l in lines[start:]:
+        if l.strip() and len(l) - len(l.lstrip()) <= ind:
+            return
+        yield l
 
 
 class History(unittest.TestCase):
