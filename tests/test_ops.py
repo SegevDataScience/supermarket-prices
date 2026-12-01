@@ -259,6 +259,22 @@ class Acceptance(unittest.TestCase):
         self.assertFalse(all(ok for *_, ok, _ in A.evaluate({})))   # nothing known: nothing passes
 
 
+class SiteGate(unittest.TestCase):
+    def test_targets(self):
+        import site_gate as G
+        good = {"p1": {"click_to_results_ms": 900, "click_immediately_ms": 2500, "total_downloaded_kb": 1900},
+                "p3": {"to_picker_ms": 2500, "results_after_picker_ms": 150, "radius_change_ms": 80},
+                "p4": {"results_ms": 1500, "heap_mb": 30}, "site": {"gzip_mb": 11.5}}
+        ok, rows = G.evaluate([good] * 3, [92, 95, 91])
+        self.assertTrue(ok, rows)
+        slow = {**good, "p1": {**good["p1"], "click_to_results_ms": 1630}}           # today's P1a: 1.63 s
+        self.assertFalse(G.evaluate([slow] * 3, [92] * 3)[0])
+        self.assertFalse(G.evaluate([good] * 3, [92, None, 95])[0])                  # a missing Lighthouse run fails
+        self.assertFalse(G.evaluate([good, good, {}], [92] * 3)[0])                  # a crashed speed run fails
+        self.assertFalse(G.evaluate([good] * 2, [92] * 2)[0])                        # fewer than 3 runs fails
+        self.assertTrue(G.evaluate([good, slow, good], [92] * 3)[0])                 # median of 3
+
+
 class History(unittest.TestCase):
     def test_snapshot_delta_apply_restore(self):
         with tempfile.TemporaryDirectory() as d:
