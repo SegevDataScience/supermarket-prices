@@ -1,0 +1,22 @@
+# TEMPORARY (to be removed): proves GitHub's scheduler fires for this repo. Every 15 minutes it records the time the
+# scheduled event was due vs. when the job started. No data, no secrets, no checkout.
+name: Schedule probe
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch: {}
+
+permissions: {}
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Record the trigger
+        env:
+          EVENT: ${{ github.event_name }}
+          SCHED: ${{ github.event.schedule }}
+        run: echo "event=$EVENT schedule=$SCHED started=$(date -u +%FT%TZ)"
