@@ -19,7 +19,8 @@ TARGETS = [
     ("P1a", "p1.click_to_results_ms", "<=", 1000, "ms"),
     ("P1b", "p1.click_immediately_ms", "<=", 3000, "ms"),
     ("P1c", "p1.total_downloaded_kb", "<=", 2048, "KB"),
-    ("P3 picker", "p3.to_picker_ms", "<=", 3000, "ms"),
+    ("P3 picker", "p3.to_picker_ms", "<=", 5000, "ms"),   # owner, 02.12.2026: 5 s for the 147-item list (was 3 s; ~2.6 s is the
+                                                          # whole catalog on Fast 4G + ~2.1 s matching); normal lists: P1 / P4
     ("P3 after picker", "p3.results_after_picker_ms", "<=", 200, "ms"),
     ("P3 radius shrink", "p3.radius_change_ms", "<=", 300, "ms"),   # owner: shrink <= 0.3 s, expand <= 1.0 s
     ("P4 time", "p4.results_ms", "<=", 3000, "ms"),
