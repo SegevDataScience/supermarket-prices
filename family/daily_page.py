@@ -442,7 +442,7 @@ SEARCH_JS = r'''<script>
   // manifest.json (the only file without a content hash) -> region tiles (branches) -> chain base price lists +
   // one small file per branch -> product shards. Hashed files never change, so the browser keeps them for good.
   let MAN = null;
-  const getH = async (u) => { const r = await fetch("d/" + u, { cache: "force-cache" }); if (!r.ok) throw new Error("d/" + u + " " + r.status); return r.json(); };
+  const getH = async (u, priority = "auto") => { const r = await fetch("d/" + u, { cache: "force-cache", priority }); if (!r.ok) throw new Error("d/" + u + " " + r.status); return r.json(); };
   // background loads: at most 4 at a time, so what the user is waiting for (the street list) is never stuck behind them
   let bgActive = 0; const bgQueue = [];
   const bgNext = () => { while (bgActive < 4 && bgQueue.length) { const [u, ok, fail] = bgQueue.shift(); bgActive++;
@@ -503,7 +503,7 @@ SEARCH_JS = r'''<script>
     await ensureCatalog();
     const want = [...new Set([...keys].filter((k) => k && k.length >= 2).map((k) => crc32(k) % MAN.buckets))];
     await Promise.all(want.map((b) => {
-      if (!bucketsDone.has(b)) bucketsDone.set(b, getH(MAN.keys[b]).then((f) => {
+      if (!bucketsDone.has(b)) bucketsDone.set(b, getH(MAN.keys[b], "high").then((f) => {
         for (const [k, a] of Object.entries(f)) {
           const ids = new Int32Array(a.length - 2); let id = -1;
           for (let j = 2; j < a.length; j++) { id += a[j]; ids[j - 2] = id; }
@@ -516,10 +516,10 @@ SEARCH_JS = r'''<script>
   // product rows (names stored once): shard s holds ids s*shard_n .. s*shard_n+shard_n-1
   const rowsDone = new Map();
   let LOADGEN = 0;
-  async function ensureRows(ids) {
+  async function ensureRows(ids, priority) {
     const n = MAN.shard_n, want = [...new Set([...ids].map((i) => Math.floor(i / n)))].filter((s) => s >= 0 && s < MAN.shards.length);
     await Promise.all(want.map((s) => {
-      if (!rowsDone.has(s)) rowsDone.set(s, getH(MAN.shards[s]).then((rows) => {
+      if (!rowsDone.has(s)) rowsDone.set(s, getH(MAN.shards[s], priority).then((rows) => {
         rows.forEach((row, j) => { PRODUCTS[s * n + j] = row; });
         LOADGEN++;
       }));
@@ -1247,7 +1247,7 @@ SEARCH_JS = r'''<script>
     const home = { ...(GEO ? { xy: GEO.xy, label: "המיקום הנוכחי שלך" } : await homePoint(p)), radius };
     ph("home");
     // a long list ends up reading nearly every product shard: start them now, alongside the key files
-    if (lines.length > 40) ensureCatalog().then(() => ensureRows(MAN.shards.map((_, s) => s * MAN.shard_n))).catch(() => {});
+    if (lines.length > 40) ensureCatalog().then(() => ensureRows(MAN.shards.map((_, s) => s * MAN.shard_n), "low")).catch(() => {});  // low: the key files first
     await Promise.all([loadStores(home, radius, p ? L(p.n) : null).then(() => ph("stores")), ensureKeys(listKeys(lines.join(" "))).then(() => ph("keys"))]);
     vocab(); ph("vocab");
     NEED_BOTH.clear();
