@@ -1059,7 +1059,7 @@ SEARCH_JS = r'''<script>
 
     $("out").innerHTML = `
       ${notes.map((t) => `<div class=notice>${t}</div>`).join("")}
-      <p class=meta>${ic("pin")} ${esc(home.label)} · ${P.store.length} סניפים מ-${nChains} רשתות עד ${R} ק"מ · ${nItems} מוצרים · ${modeName} · מחירים מעודכנים ל-${esc(dates.length > 1 ? `${dateHe(dates[0])}-${dateHe(dates[dates.length - 1])}` : dateHe(dates[0]))}</p>
+      <p class=meta>${ic("pin")} ${esc(home.label)} · ${P.store.length} סניפים מ-${nChains} רשתות עד ${R} ק"מ · ${nItems} מוצרים · ${modeName} · ${dates.length > 1 ? `מחירים מ-${esc(dateHe(dates[0]))} עד ${esc(dateHe(dates[dates.length - 1]))}` : `מחירים מעודכנים ל-${esc(dateHe(dates[0]))}`}</p>
       <section class="cards${md === "both" ? " pair" : ""}" aria-label="${md === "both" ? "החנות הכי טובה מול המשלוח הכי טוב" : "סיכום האפשרויות המובילות"}">${cards.map(card).join("")}</section>
       <p class=fine style="margin:4px 0 0">${ic("tag")} מחירי מדף בלבד - בלי מבצעים ומחירי מועדון.</p>
       ${trade ? `<div class=tradeoff>${trade}</div>` : ""}
