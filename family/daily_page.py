@@ -106,6 +106,7 @@ header p{margin:2px 0 0;color:var(--muted);font-size:.92rem}
 .list-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .list-head h2{margin:0;font-size:1.2rem;font-weight:700}
 .pill{font-size:.8rem;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:3px 11px;background:var(--card2)}
+@media (max-width:600px){#datapill{min-height:3.2em;display:inline-flex;align-items:center}}  /* two lines once loaded: room kept, nothing moves */
 .step{display:flex;align-items:center;gap:10px;margin:22px 0 10px;font-weight:700;font-size:1.02rem}
 .step .num{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:.9rem;background:var(--accent);color:var(--accent-ink)}
 .hint{margin:8px 0 10px;color:var(--muted);font-size:.9rem}
@@ -1399,6 +1400,11 @@ def render(jobs, titles, stamp):
         credit = integrity.kaggle_credit(json.loads((SITE / "data" / "stores.json").read_text(encoding="utf-8")).get("stores"))
     except (OSError, ValueError, ImportError):
         credit = ""
+    try:  # the freshness notice is in the page from the start (the script shows the same lines): nothing moves
+        lines = json.loads((SITE / "data" / "health.json").read_text(encoding="utf-8")).get("notice") or []
+    except (OSError, ValueError):
+        lines = []
+    notice = f'<div class=notice role=status>{"<br>".join(e(str(x)) for x in lines)}</div>' if lines else ""
     stores_all = (jobs[0]["result"].get("stores") or []) if jobs else []
     medal = {n: f"<span class=medal>{n}</span>" for n in (1, 2, 3)}
     trophy = '<svg class=ic aria-hidden=true focusable=false><use href="#i-trophy"/></svg>'
@@ -1480,7 +1486,7 @@ def render(jobs, titles, stamp):
 </div></header>
 <main id=main>
 <p class=intro>עודכן {e(stamp)} · מחירי מדף (בלי מבצעים ומחירי מועדון)</p>
-<div id=databanner></div><div id=freshness></div><div id=offline></div>
+<div id=databanner></div><div id=freshness>{notice}</div><div id=offline></div>
 <section id=where class=panel aria-labelledby=where-title>
   <h2 id=where-title><svg class=ic aria-hidden=true focusable=false><use href="#i-pin"/></svg>איפה קונים?</h2>
   <div class=addr>
