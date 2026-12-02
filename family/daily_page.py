@@ -1224,9 +1224,11 @@ SEARCH_JS = r'''<script>
     if (!lines.length) { $("out").innerHTML = `<div class=notice>כתבו לפחות מוצר אחד.</div>`; return; }
     const radius = +$("rad").value;
     $("out").innerHTML = `<div class=notice role=status>${catalog ? "מחפש…" : "טוען את קטלוג המוצרים (רק בפעם הראשונה)…"}</div>`;
+    const t0 = performance.now(), PH = {}, ph = (k) => { PH[k] = Math.round(performance.now() - t0); if (/[?&]qa\b/.test(location.search)) window.__ph = PH; };
     const home = { ...(GEO ? { xy: GEO.xy, label: "המיקום הנוכחי שלך" } : await homePoint(p)), radius };
-    await Promise.all([loadStores(home, radius, p ? L(p.n) : null), ensureKeys(listKeys(lines.join(" ")))]);
-    vocab();
+    ph("home");
+    await Promise.all([loadStores(home, radius, p ? L(p.n) : null).then(() => ph("stores")), ensureKeys(listKeys(lines.join(" "))).then(() => ph("keys"))]);
+    vocab(); ph("vocab");
     NEED_BOTH.clear();
     let parsed = lines.map(parseLine);
     if (NEED_BOTH.size) { await ensureRows([...NEED_BOTH].flatMap((k) => [...KMAP.get(k).ids])); NEED_BOTH.clear(); parsed = lines.map(parseLine); }
@@ -1237,6 +1239,7 @@ SEARCH_JS = r'''<script>
       const k = [it.q.join(" "), it.pct, it.amt, it.qty, it.kg].join("|"), m = seenLine.get(k);
       if (m) m.mult = (m.mult || 1) + 1; else { seenLine.set(k, it); good.push(it); }
     });
+    ph("parse");
     const dups = good.filter((it) => it.mult > 1);
     dups.forEach((it) => { it.text = `${it.text} (×${it.mult})`; });
     const latin = wrong.some((it) => /[a-z]/i.test(it.text));
@@ -1250,15 +1253,16 @@ SEARCH_JS = r'''<script>
     good.forEach((it) => { [...it.q, ...(it.alt || [])].forEach((w) => { if (w.length >= 2) more.add(w.slice(0, 3)); });
       try { const c = (localStorage.getItem(choiceKey(it)) || "").split("	")[1]; if (c) more.add(c); } catch {}
       const r = REFS.get(it.q.join(" ") + "|" + (it.pct ?? "")); if (r !== undefined && REFKEYS.has(r)) more.add(REFKEYS.get(r)); });
-    await ensureKeys(more);
-    await ensureRows(needRows(good));  // head-first: the products whose name starts with each item's first word
+    await ensureKeys(more); ph("keys2");
+    await ensureRows(needRows(good)); ph("rows");  // head-first: the products whose name starts with each item's first word
     try { localStorage.setItem("lastxy", JSON.stringify(home.xy)); } catch {}
     const solveIt = (it) => { const c = loadChoice(it); return { ...it, r: solve(it, c), chosen: c !== undefined }; };
-    let solved = good.map(solveIt);
+    let solved = good.map(solveIt); ph("solve");
     const full = solved.filter((it) => !it.chosen && needFull(it));  // no head product fits: all its candidates
     if (full.length) {
       await ensureRows(full.flatMap((it) => [...seedIds(it.q), ...seedIds(it.alt)]));
       solved = solved.map((it) => (full.includes(it) ? solveIt(it) : it));
+      ph("full:" + full.length);
     }
     // several different products for a line (and no earlier choice): ask, don't guess
     const ask = solved.filter((it) => !it.chosen && !it.r.known && it.r.ref != null && !it.r.weighted && it.r.cands.length > 1);
@@ -1272,6 +1276,7 @@ SEARCH_JS = r'''<script>
     });
     const real = ask.filter((it) => it.meaningful).sort((x, y) => y.spread - x.spread), auto = ask.filter((it) => !it.meaningful);
     let picked = new Map(auto.map((it) => [it, it.r.ref]));
+    ph("ask:" + real.length + "/" + auto.length);
     if (real.length) {
       picked = await askPicker(real, auto);
       if (!picked) { $("out").innerHTML = `<div class=notice>הבחירה בוטלה. אפשר לשנות את הרשימה וללחוץ שוב על "השווה".</div>`; return; }
