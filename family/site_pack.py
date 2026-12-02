@@ -14,8 +14,12 @@ a daily update changes only the files whose content changed):
   d/p/<hash>.json                 one branch: ["<base64 bitmap: which base products it sells>", [base index delta,
                                   price in agorot, ...] where its price differs from the base] - a few KB
   d/vocab.<hash>.json             every distinct word of the product names (the page's spelling help)
-  d/ns/<s>.<hash>.json            product rows, each product ONCE: [key, name, weighted, chains, brand, odd, exact
-                                  words?]; ids follow (first word's key, name), shard s = ids s*1024 .. s*1024+1023
+  d/ns/<s>.<hash>.json            product rows, each product ONCE: [code kind, name, weighted, chains, brand, odd,
+                                  exact words?]; ids follow (first word's key, name), shard s = ids s*1024 .. s*1024+1023.
+                                  code kind (all the matching needs of the barcode): 0 barcode, 1 a chain's internal
+                                  code ("chain:code"), 2 a general produce / deli code (7290000...)
+  d/bc/<s>.<hash>.json            the barcodes / codes of shard s, same order - loaded only to show or save them
+                                  (product detail, Excel, saved choices): ~30% of the row bytes a big list would read
   d/k/<bucket>.<hash>.json        search keys (first 3 letters of a word; bucket = crc32(key) % 64), ids only:
                                   {key: [head start, head count, id deltas...]} - "head" = the products whose name starts
                                   with the key (one block of ids). The page loads an item's head block first and the rest
@@ -43,6 +47,12 @@ BUCKETS = 64                    # key files (ids only), filed by crc32(search ke
 KIND = {"store": 0, "convenience": 1, "delivery": 2}
 
 
+def code_kind(key):
+    """What the page's matching needs to know about a product's barcode (see d/ns above)."""
+    k = str(key)
+    return 1 if ":" in k else 2 if k.startswith("7290000") else 0
+
+
 def h(b):
     return hashlib.sha256(b).hexdigest()[:12]
 
@@ -67,7 +77,7 @@ def pack(src, dst):
     src, dst = Path(src), Path(dst)
     tmp = dst.with_name(dst.name + ".build")
     shutil.rmtree(tmp, ignore_errors=True)
-    for sub in ("t", "p", "ns", "k", "c", "streets"):
+    for sub in ("t", "p", "ns", "bc", "k", "c", "streets"):
         (tmp / sub).mkdir(parents=True)
     rd = lambda n: json.loads((src / n).read_text(encoding="utf-8"))  # noqa: E731
     meta, products, places = rd("stores.json"), rd("products.json"), rd("places.json")
@@ -94,12 +104,14 @@ def pack(src, dst):
     # row = [key, name, weighted, chains, brand, odd flag, exact words or 0]; shard s = ids s*SHARD_N .. +SHARD_N-1
     rows_of = {}
     for pi, row in enumerate(products):
-        rows_of[pi] = (list(row) + [0, 0])[:5] + [row[5] if len(row) > 5 else 0] + ([exact[pi]] if pi in exact else [])
+        rows_of[pi] = [code_kind(row[0])] + (list(row) + [0, 0])[1:5] + [row[5] if len(row) > 5 else 0] + ([exact[pi]] if pi in exact else [])
     first_key = {pi: wd["first"][pi] for pi in range(len(products))}  # the first word as the page sees it (WORDS[0])
     order = sorted(range(len(products)), key=lambda pi: (first_key[pi], str(products[pi][1]), str(products[pi][0])))
     new_id = {pi: i for i, pi in enumerate(order)}
     shard_files = [put(f"ns/{s}.{{h}}.json", [rows_of[pi] for pi in order[s * SHARD_N:(s + 1) * SHARD_N]])
                    for s in range((len(order) + SHARD_N - 1) // SHARD_N)]
+    code_files = [put(f"bc/{s}.{{h}}.json", [str(products[pi][0]) for pi in order[s * SHARD_N:(s + 1) * SHARD_N]])
+                  for s in range((len(order) + SHARD_N - 1) // SHARD_N)]
     # key files (ids only): {search key: [head start, head count, id deltas...]} - "head" = the products whose first
     # search key is this key (one block of ids); the deltas list every product that has the key anywhere
     head = {}
@@ -189,7 +201,7 @@ def pack(src, dst):
 
     manifest = {"v": 3, "date": meta["date"], "tile": TILE, "shard_n": SHARD_N, "buckets": BUCKETS, "keys": key_files,
                 "totals": {"places": len(places), "branches": n_branches}, "chains": chains_newest,
-                "files": files, "tiles": tile_files, "shards": shard_files, "bases": base_files}
+                "files": files, "tiles": tile_files, "shards": shard_files, "codes": code_files, "bases": base_files}
     (tmp / "manifest.json").write_bytes(dump(manifest))
     old = dst.with_name(dst.name + ".old")
     shutil.rmtree(old, ignore_errors=True)

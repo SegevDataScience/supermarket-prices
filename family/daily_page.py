@@ -526,6 +526,16 @@ SEARCH_JS = r'''<script>
       return rowsDone.get(s);
     }));
   }
+  // barcodes / codes (d/bc/, same shards as the rows): only to show or save them, never for matching
+  const CODES = [], codesDone = new Map();
+  let CODEGEN = 0;
+  async function ensureCodes(ids) {
+    const n = MAN.shard_n, want = [...new Set([...ids].filter((i) => i != null).map((i) => Math.floor(i / n)))].filter((s) => s >= 0 && s < (MAN.codes || []).length);
+    await Promise.all(want.map((s) => {
+      if (!codesDone.has(s)) codesDone.set(s, getH(MAN.codes[s]).then((ks) => { ks.forEach((k, j) => { CODES[s * n + j] = String(k); }); CODEGEN++; }));
+      return codesDone.get(s);
+    }));
+  }
   // ids of a key whose rows are loaded (the matcher only ever sees loaded products)
   const loadedCache = new Map();
   const loadedIds = (k) => {
@@ -723,9 +733,9 @@ SEARCH_JS = r'''<script>
   const CH = (pi) => PRODUCTS[pi][3] || 1;  // in how many chains the product is sold (from the build)
   // a product of one chain (private label / internal code) is never the cross-chain reference (fruit and vegetables:
   // every chain has its own internal codes, they are compared by name and weight)
-  const generic = (pi) => { const k = String(PRODUCTS[pi][0]); return k.includes(":") || k.startsWith("7290000"); };  // produce / deli codes
-  const exclusive = (pi) => !(PRODUCTS[pi][2] === 1 && generic(pi)) && (CH(pi) < 2 || String(PRODUCTS[pi][0]).includes(":"));
-  const codeLabel = (pi) => { const k = String(PRODUCTS[pi][0]); return k.includes(":") ? "קוד פנימי של הרשת" : "ברקוד " + esc(k.split("~")[0]) + (k.endsWith("~u") ? " (ליחידה / לאריזה)" : ""); };
+  const generic = (pi) => PRODUCTS[pi][0] === 1 || PRODUCTS[pi][0] === 2;  // chain-internal or produce / deli codes (row[0] = code kind)
+  const exclusive = (pi) => !(PRODUCTS[pi][2] === 1 && generic(pi)) && (CH(pi) < 2 || PRODUCTS[pi][0] === 1);
+  const codeLabel = (pi) => { const k = CODES[pi] ?? ""; return PRODUCTS[pi][0] === 1 ? "קוד פנימי של הרשת" : !k ? "ברקוד" : "ברקוד " + esc(k.split("~")[0]) + (k.endsWith("~u") ? " (ליחידה / לאריזה)" : ""); };
   // the build flags products whose chain medians differ > 3x and by > 5 NIS: shown, never compared
   const odd = (x) => !!x && PRODUCTS[x.pi].length > 5 && PRODUCTS[x.pi][5] === 1;
   // price-controlled products (official maximum, proportional for other package sizes): a price above it is flagged,
@@ -737,7 +747,7 @@ SEARCH_JS = r'''<script>
   let KEYIDX = null, WIDX = null;
   // barcode -> product: built on first use (only saved choices need it), over the rows loaded by then
   function keyIndex() { const m = new Map(); let gen = -1;
-    const sync = () => { if (gen === LOADGEN) return; m.clear(); PRODUCTS.forEach((row, pi) => { if (row) m.set(String(row[0]), pi); }); gen = LOADGEN; };
+    const sync = () => { if (gen === CODEGEN) return; m.clear(); CODES.forEach((k, pi) => { if (k != null) m.set(k, pi); }); gen = CODEGEN; };
     return { has: (k) => { sync(); return m.has(k); }, get: (k) => { sync(); return m.get(k); } }; }
   const withWord = (w) => WIDX.get(w.slice(0, 3)) || [];
   const NEED_BOTH = new Set();  // "written together / apart" checks that need rows not loaded yet (search() loads, re-parses)
@@ -745,7 +755,7 @@ SEARCH_JS = r'''<script>
     return withWord(a).some((pi) => WORDS[pi].includes(a) && WORDS[pi].includes(b)); };
   const choiceKey = (it) => "choice:" + it.q.join(" ") + "|" + (it.pct ?? "") + "|" + (it.amt ?? "");
   const loadChoice = (it) => { try { const k = (localStorage.getItem(choiceKey(it)) || "").split("	")[0]; return k && KEYIDX.has(k) ? KEYIDX.get(k) : undefined; } catch { return undefined; } };
-  const saveChoice = (it, pi) => { try { localStorage.setItem(choiceKey(it), PRODUCTS[pi][0] + "	" + (WORDS[pi][0] || "").slice(0, 3)); } catch {} };  // + its head key (first word)
+  const saveChoice = (it, pi) => { ensureCodes([pi]).then(() => { try { if (CODES[pi] != null) localStorage.setItem(choiceKey(it), CODES[pi] + "	" + (WORDS[pi][0] || "").slice(0, 3)); } catch {} }).catch(() => {}); };  // + its head key (first word)
 
   // "האורז" -> "אורז", "ולחם" -> "לחם", "אורזז" -> "אורז"; null when nothing like it is sold anywhere
   function fixWord(w) {
@@ -826,7 +836,7 @@ SEARCH_JS = r'''<script>
       const weighed = p[pi][2] === 1;
       // the name starts with the word - and it's not a rarity sold in one shop (fruit and vegetables with a shared produce
       // code come in many varieties: exempt; a chain's own by-weight item - "חלבה במשקל" in 2 of 69 shops - is not)
-      const head = (ws[0] && wordOk(first, ws[0]) && ((weighed && !String(p[pi][0]).includes(":")) || cov >= maxCov * 0.3)) ? 1 : 0;
+      const head = (ws[0] && wordOk(first, ws[0]) && ((weighed && p[pi][0] !== 1) || cov >= maxCov * 0.3)) ? 1 : 0;
       const extra = ws.filter((w) => w.length > 1 && !/^\d/.test(w) && !UNITW.test(w) && !item.q.some((q) => wordOk(q, w))).length;
       const sameAmt = item.amt && amount(p[pi][1]) === item.amt ? 1 : 0;  // "מים 1.5 ליטר" -> the 1.5 litre bottle
       // order: the right version (not Zero/Diet unless asked), the item itself (produce by weight first), a plain produce
@@ -1084,7 +1094,8 @@ SEARCH_JS = r'''<script>
       <div class=downloads><button type=button class="btn small" id=xls>${ic("download")} הורדה לאקסל</button></div>
 `;
     const sheet = () => csvText(optList, cards, items, home, md);
-    $("xls").addEventListener("click", () => download(sheet()));
+    $("xls").addEventListener("click", () => ensureCodes(items.flatMap((it) => Object.values(it.r.picks || {}).filter(Boolean).map((x) => x.pi)))
+      .then(() => download(sheet()), () => download(sheet())));
     const mapStores = ST.ranked.filter((o) => o.via === "store");
     if (md !== "delivery" && P.store.length) drawMap(home, mapStores, w.via === "store" ? w : ST.cards[0]);
     QA({ md, R, shared: shared.length, showShared, vsNext, itemsGap, feeGap, gaps: gaps.map((g) => g.gap),
@@ -1100,7 +1111,9 @@ SEARCH_JS = r'''<script>
     list.addEventListener("toggle", (e) => {
       const d = e.target; if (!d.classList || !d.classList.contains("it") || !d.open) return;
       const body = d.querySelector(".it-body"); if (body.dataset.done) return;
-      const ii = +d.closest(".prod").dataset.i; body.innerHTML = itemBody(items[ii], ii); body.dataset.done = "1";
+      const ii = +d.closest(".prod").dataset.i; body.dataset.done = "1";
+      const fill = () => { body.innerHTML = itemBody(items[ii], ii); };
+      fill(); if (CODES[items[ii].r.ref] == null) ensureCodes([items[ii].r.ref]).then(fill, () => {});
       const sel = body.querySelector("select[data-i]");
       if (sel) sel.addEventListener("change", () => {
         saveChoice(items[ii], +sel.value);
@@ -1136,7 +1149,7 @@ SEARCH_JS = r'''<script>
     out.push([], ["מוצר מבוקש", "חנות", "המוצר בחנות", "ברקוד / קוד", "כמות", "מחיר ליחידה (₪)", "סה\"כ (₪)", "תחליף?", "תאריך המחיר"]);
     const seen = new Set(), sis = rank.map((o) => o.si).filter((si) => (seen.has(si) ? false : seen.add(si)));
     items.forEach((it) => sis.forEach((si) => { const st = S[si], x = it.r.picks[si];
-      out.push(x ? [it.text, st.name, PRODUCTS[x.pi][1], String(PRODUCTS[x.pi][0]), it.r.units, x.price.toFixed(2), x.total.toFixed(2), x.sub ? "כן" : "", st.date]
+      out.push(x ? [it.text, st.name, dn(PRODUCTS[x.pi][1]), CODES[x.pi] ?? "", it.r.units, x.price.toFixed(2), x.total.toFixed(2), x.sub ? "כן" : "", st.date]
                  : [it.text, st.name, "חסר בחנות", "", "", "", "", "", st.date]); }));
     return out.map((r) => r.map(q).join(",")).join("\r\n");
   }
@@ -1233,6 +1246,8 @@ SEARCH_JS = r'''<script>
     const t0 = performance.now(), PH = {}, ph = (k) => { PH[k] = Math.round(performance.now() - t0); if (/[?&]qa\b/.test(location.search)) window.__ph = PH; };
     const home = { ...(GEO ? { xy: GEO.xy, label: "המיקום הנוכחי שלך" } : await homePoint(p)), radius };
     ph("home");
+    // a long list ends up reading nearly every product shard: start them now, alongside the key files
+    if (lines.length > 40) ensureCatalog().then(() => ensureRows(MAN.shards.map((_, s) => s * MAN.shard_n))).catch(() => {});
     await Promise.all([loadStores(home, radius, p ? L(p.n) : null).then(() => ph("stores")), ensureKeys(listKeys(lines.join(" "))).then(() => ph("keys"))]);
     vocab(); ph("vocab");
     NEED_BOTH.clear();
@@ -1262,6 +1277,9 @@ SEARCH_JS = r'''<script>
     await ensureKeys(more); ph("keys2");
     await ensureRows(needRows(good)); ph("rows");  // head-first: the products whose name starts with each item's first word
     try { localStorage.setItem("lastxy", JSON.stringify(home.xy)); } catch {}
+    // saved choices are stored by barcode: the code file of each one's head block (only when a choice exists)
+    const chosenIds = good.flatMap((it) => { const cw = choiceWord(it), ce = cw && KMAP.get(cw); return ce ? [ce.hs, ce.hs + ce.hn - 1] : []; });
+    if (chosenIds.length) { await ensureCodes(chosenIds); }
     const solveIt = (it) => { const c = loadChoice(it); return { ...it, r: solve(it, c), chosen: c !== undefined }; };
     let solved = good.map(solveIt); ph("solve");
     const full = solved.filter((it) => !it.chosen && needFull(it));  // no head product fits: all its candidates
