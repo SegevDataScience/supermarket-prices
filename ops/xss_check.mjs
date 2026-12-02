@@ -27,6 +27,7 @@ function rewrite(url, data) {
   else if (/\/(data\/health\.json|d\/health\.[^/]*\.json)$/.test(u)) { Object.values(data.chains || {}).forEach((c) => { c.name = P + (c.name || ""); }); data.notice = [...(Array.isArray(data.notice) ? data.notice : []), P]; }
   else if (/\/d\/t\/[^/]+\.json$/.test(u)) (Array.isArray(data) ? data : []).forEach((s) => { if (Array.isArray(s)) { s[1] = P + s[1]; s[3] = P + (s[3] || ""); } });
   else if (/\/d\/n\/[^/]+\.json$/.test(u)) Object.values(data.p || {}).forEach((r) => { r[1] = poisonName(r[1]); r[4] = P; });
+  else if (/\/d\/bc\/[^/]+\.json$/.test(u)) { if (Array.isArray(data)) data.forEach((k, i) => { data[i] = P + k; }); }
   else if (/\/d\/ns\/[^/]+\.json$/.test(u)) (Array.isArray(data) ? data : []).forEach((r) => { if (Array.isArray(r)) { r[1] = poisonName(r[1]); r[4] = P; } });
   else return null;
   rewritten++;

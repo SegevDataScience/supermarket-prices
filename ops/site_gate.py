@@ -19,7 +19,8 @@ TARGETS = [
     ("P1a", "p1.click_to_results_ms", "<=", 1000, "ms"),
     ("P1b", "p1.click_immediately_ms", "<=", 3000, "ms"),
     ("P1c", "p1.total_downloaded_kb", "<=", 2048, "KB"),
-    ("P3 picker", "p3.to_picker_ms", "<=", 3000, "ms"),
+    ("P3 picker", "p3.to_picker_ms", "<=", 5000, "ms"),   # owner, 02.12.2026: 5 s for the 147-item list (was 3 s; ~2.6 s is the
+                                                          # whole catalog on Fast 4G + ~2.1 s matching); normal lists: P1 / P4
     ("P3 after picker", "p3.results_after_picker_ms", "<=", 200, "ms"),
     ("P3 radius shrink", "p3.radius_change_ms", "<=", 300, "ms"),   # owner: shrink <= 0.3 s, expand <= 1.0 s
     ("P4 time", "p4.results_ms", "<=", 3000, "ms"),
@@ -69,6 +70,26 @@ def lighthouse_score(path, category="performance"):
         return None
 
 
+LH_METRICS = (("first-contentful-paint", "FCP"), ("largest-contentful-paint", "LCP"), ("total-blocking-time", "TBT"),
+              ("speed-index", "Speed Index"), ("cumulative-layout-shift", "CLS"))
+
+
+def lighthouse_metrics(paths):
+    """The Lighthouse performance metrics behind the score: median value and median score (0-100) of each."""
+    out = []
+    for audit, name in LH_METRICS:
+        vals, scores = [], []
+        for p in paths:
+            try:
+                a = json.load(open(p, encoding="utf-8"))["audits"][audit]
+                vals.append(a["numericValue"]); scores.append(round(a["score"] * 100))
+            except (OSError, KeyError, TypeError, ValueError):
+                pass
+        if vals:
+            out.append((name, statistics.median(vals), statistics.median(scores)))
+    return out
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("runs", nargs="+")
@@ -94,6 +115,11 @@ def main(argv=None):
         f"| {i} | {m if m is not None else 'missing'} {unit} | {op} {t} | {'PASS' if k else 'FAIL'} |" for i, m, op, t, unit, k in rows)
     json.dump({"ok": ok, "rows": [dict(zip(("id", "median", "op", "target", "unit", "ok"), r)) for r in rows]},
               open(a.out, "w", encoding="utf-8"), indent=1)
+    lm = lighthouse_metrics(a.lighthouse)
+    if lm:
+        md += "\n\nLighthouse metrics (median): " + " · ".join(
+            f"{n} {v:.3f}" if n == "CLS" else f"{n} {v / 1000:.1f} s (score {sc})" if n != "TBT" else f"{n} {round(v)} ms (score {sc})"
+            for n, v, sc in lm)
     print(md)
     return 0 if ok else 1
 

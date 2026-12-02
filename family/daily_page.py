@@ -20,6 +20,8 @@ os.environ.setdefault("IL_SUPERMARKET_PLUGIN_DIR", str(ROOT / "vendor" / "il-sup
 os.environ.setdefault("PYTHONIOENCODING", "utf-8")
 sys.path.insert(0, str(ROOT))
 import app  # noqa: E402  the same pipeline as the local app
+sys.path.insert(0, str(ROOT / "family"))
+import display_name  # noqa: E402  readable product names (display only)
 
 SITE = ROOT / "site"
 DATA = ROOT / "family" / "data"  # product decisions made on the PC (search patterns, reference products)
@@ -94,19 +96,21 @@ def km(v):
 
 
 PAGE_CSS = r'''
-:root{--bg:#f5f6f2;--card:#ffffff;--card2:#f3f5f1;--line:#dfe4dd;--text:#18201d;--muted:#55605b;
+:root{--fs-xs:.8125rem;--fs-s:.875rem;--fs-m:1rem;--fs-l:1.125rem;--fs-xl:1.375rem;--fs-2xl:1.75rem;
+  --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;--tap:44px;--bar:72px;
+  --bg:#f5f6f2;--card:#ffffff;--card2:#f3f5f1;--line:#dfe4dd;--text:#18201d;--muted:#55605b;
   --accent:#0d7a5c;--accent-ink:#ffffff;--accent-soft:#e3f2ec;--warn:#9a5200;--warn-soft:#fff4e2;--good:#0d7a5c;
-  --price:#0b5e47;--focus:#1b6fe0;--shadow:0 1px 2px rgb(16 24 20/.05),0 6px 20px rgb(16 24 20/.06);--radius:18px}
+  --price:#0b5e47;--focus:#1557b8;--shadow:0 1px 2px rgb(16 24 20/.05),0 6px 20px rgb(16 24 20/.06);--radius:18px}
 @media (prefers-color-scheme:dark){:root{--bg:#0e1311;--card:#161d1a;--card2:#1d2622;--line:#2b3631;--text:#ebf1ee;--muted:#a6b3ad;
   --accent:#4cc9a0;--accent-ink:#06261b;--accent-soft:#183329;--warn:#f2b45a;--warn-soft:#2e2414;--good:#5fd6ad;
-  --price:#7fe3c0;--focus:#7fb4ff;--shadow:0 1px 2px rgb(0 0 0/.3),0 8px 24px rgb(0 0 0/.25)}}
+  --price:#7fe3c0;--focus:#8fbfff;--shadow:0 1px 2px rgb(0 0 0/.3),0 8px 24px rgb(0 0 0/.25)}}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 system-ui,"Segoe UI",Arial,sans-serif}
-main{max-width:760px;margin:0 auto;padding:24px 16px 48px}
+main{max-width:760px;margin:0 auto;padding:var(--s4) var(--s4) calc(var(--bar) + var(--s6) + env(safe-area-inset-bottom))}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:8px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.skip{position:absolute;inset-inline-start:12px;top:-60px;background:var(--accent);color:var(--accent-ink);padding:8px 14px;border-radius:10px;z-index:50}
+.skip{position:absolute;inset-inline-start:12px;top:-80px;min-height:var(--tap);display:inline-flex;align-items:center;background:var(--accent);color:var(--accent-ink);padding:8px 14px;border-radius:10px;z-index:50}
 .skip:focus{top:12px}
 header{display:flex;align-items:center;gap:14px;margin:4px 0 20px}
 .logo{flex:none;width:52px;height:52px;border-radius:16px;display:grid;place-items:center;font-size:28px;background:var(--accent-soft)}
@@ -119,9 +123,10 @@ header p{margin:2px 0 0;color:var(--muted);font-size:.92rem}
 .list-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .list-head h2{margin:0;font-size:1.2rem;font-weight:700}
 .pill{font-size:.8rem;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:3px 11px;background:var(--card2)}
+@media (max-width:600px){#datapill{min-height:3.2em;display:inline-flex;align-items:center}}  /* two lines once loaded: room kept, nothing moves */
 .step{display:flex;align-items:center;gap:10px;margin:22px 0 10px;font-weight:700;font-size:1.02rem}
 .step .num{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:.9rem;background:var(--accent);color:var(--accent-ink)}
-.hint{margin:-4px 0 10px;color:var(--muted);font-size:.9rem}
+.hint{margin:8px 0 10px;color:var(--muted);font-size:.9rem}
 .addr{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .addr label{font-size:.88rem;font-weight:600;color:var(--muted);display:grid;gap:6px}
 input,select,textarea{font:inherit;font-size:16px;color:var(--text);background:var(--card);border:1.5px solid var(--line);border-radius:12px;width:100%}
@@ -130,7 +135,7 @@ textarea{padding:12px 14px;resize:vertical;min-height:150px;line-height:1.6}
 input:hover,select:hover,textarea:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 25%,transparent)}
 input:disabled{background:var(--card2);color:var(--muted);cursor:not-allowed}
-::placeholder{color:color-mix(in srgb,var(--muted) 80%,transparent)}
+::placeholder{color:var(--muted);opacity:1}
 .ac{position:relative}
 .ac-list{position:absolute;top:calc(100% + 4px);inset-inline:0;z-index:20;max-height:280px;overflow:auto;background:var(--card);
   border:1.5px solid var(--accent);border-radius:12px;box-shadow:var(--shadow);padding:4px}
@@ -145,7 +150,7 @@ input:disabled{background:var(--card2);color:var(--muted);cursor:not-allowed}
 .btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);flex:1 1 220px;font-size:1.05rem;font-weight:700}
 .btn.primary:hover{filter:brightness(1.07)}
 .btn:disabled{opacity:.65;cursor:progress}
-.btn.small{min-height:40px;padding:8px 14px;font-size:.92rem}
+.btn.small{min-height:var(--tap);padding:8px 14px;font-size:var(--fs-s)}
 #out{margin-top:8px}
 #out:empty{display:none}
 .meta{color:var(--muted);font-size:.9rem;margin:18px 0 0}
@@ -167,7 +172,7 @@ h3{font-size:1.02rem;margin:22px 0 10px;font-weight:700}
 .price{text-align:end;white-space:nowrap} .price b{font-size:1.1rem;font-variant-numeric:tabular-nums}
 .price small.ok{color:var(--good)} .price small.partial{color:var(--warn)}
 details.more{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
-details.more summary{cursor:pointer;font-weight:700;list-style:none;min-height:40px;display:flex;align-items:center;gap:8px}
+details.more summary{cursor:pointer;font-weight:700;list-style:none;min-height:var(--tap);display:flex;align-items:center;gap:8px}
 details.more summary::-webkit-details-marker{display:none}
 details.more summary::before{content:"";width:8px;height:8px;border-inline-start:2px solid var(--accent);border-bottom:2px solid var(--accent);transform:rotate(45deg);transition:transform .15s;margin-inline-end:4px}
 details.more[open] summary::before{transform:rotate(-45deg)}
@@ -177,10 +182,10 @@ details.more[open] summary::before{transform:rotate(-45deg)}
 .pline b{font-variant-numeric:tabular-nums;white-space:nowrap}
 .pline i{font-style:normal;font-size:.75rem;color:var(--warn);border:1px solid color-mix(in srgb,var(--warn) 45%,transparent);border-radius:6px;padding:0 6px;margin-inline-start:4px}
 .pline.cheap b{color:var(--good)}
-details.all summary{cursor:pointer;color:var(--accent);font-size:.88rem;font-weight:600;margin-top:6px;min-height:32px;display:flex;align-items:center}
+details.all summary{cursor:pointer;color:var(--accent);font-size:.88rem;font-weight:600;margin-top:6px;min-height:var(--tap);display:flex;align-items:center}
 .pcheap{color:var(--muted);font-size:.85rem;margin-top:2px} .muted{color:var(--muted)}
 .refsel{display:block;font-size:.85rem;color:var(--muted);margin:6px 0}
-.refsel select{min-height:40px;padding:6px 10px;font-size:15px;margin-top:4px}
+.refsel select{min-height:var(--tap);padding:6px 10px;font-size:15px;margin-top:4px}
 .notes{color:var(--muted);font-size:.9rem;padding-inline-start:18px}
 .fine{color:var(--muted);font-size:.85rem;margin-top:14px}
 .tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 4px}
@@ -194,7 +199,7 @@ footer a{color:var(--accent)}
   border:2px solid #fff;box-shadow:0 1px 4px rgb(0 0 0/.35)}
 .pin span{transform:rotate(45deg);color:#fff;font:700 12px/1 system-ui,sans-serif}
 .pin.best{background:#0d7a5c;width:34px;height:34px} .pin.approx{opacity:.6;border-style:dashed}
-.home-pin{font-size:26px;line-height:1;filter:drop-shadow(0 1px 2px rgb(0 0 0/.4))}
+.home-pin{font-size:28px;line-height:1;color:#c2410c;filter:drop-shadow(0 1px 2px rgb(0 0 0/.4))} .home-pin .ic{stroke-width:2.6;fill:#fff}
 .leaflet-popup-content{font:14px/1.45 system-ui,sans-serif;direction:rtl;text-align:right}
 .tradeoff{background:var(--card);border:1px dashed var(--accent);border-radius:12px;padding:10px 12px;margin-top:10px;font-size:.9rem}
 .row{cursor:pointer}
@@ -217,7 +222,7 @@ details.it summary{display:grid;grid-template-columns:1fr auto;gap:2px 10px;curs
 details.it summary::-webkit-details-marker{display:none}
 .it-name{font-weight:650} .it-mine{font-weight:700;font-variant-numeric:tabular-nums} .it-meta{grid-column:1/-1;color:var(--muted);font-size:.8rem}
 details.it[open] summary{margin-bottom:6px} .it-body:empty{display:none}
-.pk-count{margin:0;color:var(--muted);font-size:.9rem} .pk-auto summary{cursor:pointer;font-weight:600;padding:6px 0}
+.pk-count{margin:0;color:var(--muted);font-size:.9rem} .pk-auto summary{cursor:pointer;font-weight:600;padding:6px 0;min-height:var(--tap);display:flex;align-items:center}
 .pk-auto .pk-item{margin-top:8px} .pk-item legend small{color:var(--warn);font-weight:600}
 .cards.pair .card.best{grid-column:auto} .hero-tag.muted{color:var(--muted)}
 @media (min-width:640px){.cards.pair{grid-template-columns:1fr 1fr}}
@@ -231,7 +236,7 @@ fieldset.mode legend{font-size:.88rem;font-weight:600;color:var(--muted);padding
 .nav{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 a.navb{display:inline-flex;align-items:center;min-height:44px;padding:6px 14px;border-radius:999px;border:1.5px solid var(--accent);color:var(--accent);font-weight:600;text-decoration:none;font-size:.9rem;background:var(--card)}
 a.navb:hover{background:var(--accent-soft)}
-.leaflet-popup-content .nav{gap:6px;margin-top:6px} .leaflet-popup-content a.navb{min-height:32px;padding:2px 10px;font-size:.82rem;background:#fff;color:#0b6b50;border-color:#0b6b50}
+.leaflet-popup-content .nav{gap:6px;margin-top:6px} .leaflet-popup-content a.navb{min-height:var(--tap);padding:2px 10px;font-size:.82rem;background:#fff;color:#0b6b50;border-color:#0b6b50}
 details.all>summary{min-height:44px;display:flex;align-items:center;cursor:pointer}
 .addr label.conv{display:flex;flex-direction:row;align-items:center;gap:10px;min-height:44px;color:var(--text);font-weight:500;font-size:.95rem}
 .addr label.conv input{width:22px;height:22px;min-height:0;margin:0;accent-color:var(--accent)}
@@ -250,21 +255,69 @@ dialog#picker h2{margin:0 0 6px;font-size:1.2rem}
 dialog#picker .actions{margin-top:10px;flex:none}
 .pk-item{border:1px solid var(--line);border-radius:14px;padding:8px 12px;margin:0}
 .pk-item legend{font-weight:700;padding:0 6px}
-.pk-opt{display:flex;gap:10px;align-items:flex-start;padding:8px 4px;border-bottom:1px solid var(--line);cursor:pointer}
-.pk-opt:last-child{border-bottom:0} .pk-opt input{margin-top:5px;width:18px;height:18px;flex:none;min-height:0}
+.pk-opt{display:flex;gap:10px;align-items:flex-start;padding:10px 4px;min-height:var(--tap);border-bottom:1px solid var(--line);cursor:pointer}
+.pk-opt:last-child{border-bottom:0} .pk-opt input{margin:2px 0 0;width:24px;height:24px;flex:none;min-height:0;accent-color:var(--accent);cursor:pointer}
+.pk-opt input:focus-visible{outline:3px solid var(--focus);outline-offset:3px} .pk-opt:has(input:checked){background:var(--accent-soft, rgba(13,122,92,.08));border-radius:10px}
 .pk-opt b{display:block;font-weight:600} .pk-opt small{display:block;color:var(--muted);font-size:.82rem}
-.pk-opt i{font-style:normal;color:var(--warn)} .pk-save{display:flex;gap:8px;align-items:center;font-size:.9rem}
+.pk-opt i{font-style:normal;color:var(--warn)} .pk-save{display:flex;gap:8px;align-items:center;font-size:.9rem;min-height:var(--tap)}
 .pk-save input{width:18px;height:18px;min-height:0}
 details.how ul{margin:10px 0 0;padding-inline-start:20px;color:var(--text);font-size:.92rem;line-height:1.7}
-details.how summary{cursor:pointer;font-weight:700}
+details.how summary{cursor:pointer;font-weight:700;min-height:var(--tap);display:flex;align-items:center;gap:var(--s2)}
 a.web{color:var(--accent);font-weight:600;text-decoration:none;white-space:nowrap;margin-inline-start:6px;display:inline-block;padding:2px 0}
 a.web:hover{text-decoration:underline}
 @media (max-width:560px){.addr{grid-template-columns:1fr 1fr}.addr .wide{grid-column:1/-1}
   .row{grid-template-columns:28px 1fr auto;gap:8px;padding:12px;align-items:start}
   .price{max-width:6.5rem} .price small{white-space:normal;line-height:1.35}}
-@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+/* ---- app shell (site-v2 UI) ---- */
+.ic{width:1.25em;height:1.25em;flex:none;vertical-align:-.25em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.topbar{position:sticky;top:0;z-index:30;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);
+  border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
+.topbar .bar{max-width:760px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:var(--s3);padding:var(--s2) var(--s4);min-height:56px}
+.brand{display:flex;align-items:center;gap:var(--s2);min-width:0;flex:1 1 auto}
+.brand .logo{width:36px;height:36px;border-radius:10px;font-size:0;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center}
+.brand .logo .ic{width:22px;height:22px}
+.brand h1{margin:0;font-size:clamp(.95rem,4.2vw,var(--fs-l));font-weight:800;line-height:1.2;min-width:0;overflow-wrap:anywhere}
+.locchip{display:inline-flex;align-items:center;gap:6px;min-height:var(--tap);max-width:52%;min-width:0;flex:0 1 auto;padding:6px 14px;border-radius:999px;
+  border:1.5px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:var(--fs-s);font-weight:600;cursor:pointer}
+.locchip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.locchip[aria-expanded=true]{border-color:var(--accent);background:var(--accent-soft)}
+.intro{color:var(--muted);font-size:var(--fs-s);margin:var(--s2) 4px 0}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:var(--s5);margin:var(--s4) 0;box-shadow:var(--shadow)}
+@media (max-width:560px){.panel{padding:var(--s4)}}
+.panel h2{margin:0 0 var(--s3);font-size:var(--fs-l);font-weight:700;display:flex;align-items:center;gap:var(--s2)}
+.panel[hidden]{display:none}
+#search textarea{min-height:190px;font-size:var(--fs-l)}
+.segmented{border:0;margin:var(--s4) 0 0;padding:4px;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--card2);
+  border-radius:14px;border:1px solid var(--line);min-width:0}
+.segmented legend{font-size:var(--fs-s);font-weight:600;color:var(--muted);padding:0 4px}
+.segmented label{display:flex;align-items:center;justify-content:center;gap:6px;min-height:var(--tap);padding:6px 8px;border-radius:10px;
+  cursor:pointer;font-size:var(--fs-s);font-weight:600;color:var(--text);text-align:center;line-height:1.25}
+.segmented input{position:absolute;opacity:0;width:1px;height:1px;margin:0;min-height:0}
+.segmented label:has(input:checked){background:var(--card);color:var(--accent);box-shadow:0 1px 3px rgb(0 0 0/.12);border:1.5px solid var(--accent)}
+.segmented label:has(input:focus-visible){outline:3px solid var(--focus);outline-offset:1px}
+.actionbar{position:fixed;inset-inline:0;bottom:0;z-index:40;background:color-mix(in srgb,var(--card) 94%,transparent);backdrop-filter:blur(8px);
+  border-top:1px solid var(--line);padding:var(--s3) var(--s4) calc(var(--s3) + env(safe-area-inset-bottom))}
+.actionbar .in{max-width:760px;margin:0 auto;display:flex;gap:var(--s3)}
+.actionbar .btn{min-height:52px;margin:0}
+.actionbar .btn.primary{flex:1 1 auto;font-size:var(--fs-l)}
+#map .leaflet-bar a,#map.leaflet-touch .leaflet-bar a{width:44px;height:44px;line-height:44px;font-size:22px}  /* beats leaflet.css (loaded later) */
+.mapbtn{display:inline-flex;align-items:center;gap:4px;min-height:var(--tap);padding:4px 12px;margin-top:var(--s2);border-radius:999px;font:inherit;
+  font-size:var(--fs-s);font-weight:600;color:var(--accent);background:var(--card);border:1.5px solid var(--accent);cursor:pointer}
+.row .mapbtn{margin-top:4px}
+.card,.row,.panel,details.more{transition:box-shadow .15s,border-color .15s,background .15s}
+details.more>*:not(summary){animation:open .18s ease-out}
+@keyframes open{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.offline{background:var(--accent-soft);border:1px solid var(--accent);border-radius:14px;padding:12px 14px;margin:14px 0;font-size:.95rem}
+.rank .medal{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-size:var(--fs-s)}
+.hero-tag{display:inline-flex;align-items:center;gap:6px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 '''
 
+ICON_SPRITE = '<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true"><symbol id="i-cart" viewBox="0 0 24 24"><path d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h8.9a1 1 0 0 0 1-.8L20 8H6.2"/><circle cx="9" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/></symbol><symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></symbol><symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></symbol><symbol id="i-car" viewBox="0 0 24 24"><path d="M5 16V11l2-5h10l2 5v5"/><path d="M3 16h18v3H3z"/><circle cx="7.5" cy="13.5" r=".8"/><circle cx="16.5" cy="13.5" r=".8"/></symbol><symbol id="i-truck" viewBox="0 0 24 24"><path d="M2 6h11v10H2zM13 10h4l4 3v3h-8z"/><circle cx="6" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></symbol><symbol id="i-scale" viewBox="0 0 24 24"><path d="M12 4v16M7 20h10M4 8h16M6 8l-3 6a3 3 0 0 0 6 0zM18 8l-3 6a3 3 0 0 0 6 0z"/></symbol><symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8"/></symbol><symbol id="i-coins" viewBox="0 0 24 24"><ellipse cx="9" cy="7" rx="6" ry="3"/><path d="M3 7v5c0 1.7 2.7 3 6 3s6-1.3 6-3V7"/><path d="M9 15v2c0 1.7 2.7 3 6 3s6-1.3 6-3v-5c0-1.6-2.4-2.9-5.5-3"/></symbol><symbol id="i-store" viewBox="0 0 24 24"><path d="M4 9l1.5-5h13L20 9M4 9h16v2a3 3 0 0 1-5.3 2 3 3 0 0 1-5.4 0A3 3 0 0 1 4 11zM5 13v7h14v-7M10 20v-4h4v4"/></symbol><symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></symbol><symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14"/></symbol><symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol><symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></symbol><symbol id="i-tag" viewBox="0 0 24 24"><path d="M3 12V4h8l9 9-8 8z"/><circle cx="7.5" cy="8" r="1.2"/></symbol><symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.5v.5"/></symbol><symbol id="i-locate" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></symbol></svg>'  # inline SVG icons (one sprite, no files, CSP-safe)
+
+
+# product-name normalization: one copy (family/norm.js), also run by the site packer with Node
+NORM_JS = (Path(__file__).resolve().parent / "norm.js").read_text(encoding="utf-8").replace("\r\n", "\n").split("// ---- page ----\n", 1)[1]
 SEARCH_JS = r'''<script>
 (() => {
   // Free search: pick a locality + street (closed lists), a radius and a shopping list. Runs in the
@@ -272,9 +325,10 @@ SEARCH_JS = r'''<script>
   const $ = (id) => document.getElementById(id);
   const money = (v) => "₪" + v.toLocaleString("he-IL", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   // every chain / Kaggle / map value is untrusted text: it reaches HTML only through esc() (tested: ops/xss_check.mjs)
+  const ic = (n) => `<svg class=ic aria-hidden=true focusable=false><use href="#i-${n}"/></svg>`;
   const esc = (s) => String(s ?? "").replace(/[&<>"'`]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;", "`": "&#96;" }[c]));
-  const N = (s) => String(s || "").toLowerCase().replace(/["'״׳`.,()\-*\/+%!?:;]/g, " ")
-    .replace(/ך/g, "כ").replace(/ם/g, "מ").replace(/ן/g, "נ").replace(/ף/g, "פ").replace(/ץ/g, "צ").replace(/\s+/g, " ").trim();
+  /*NORM_JS*/
+  /*DISPLAY_JS*/
   // special versions: chosen only when asked for ("קולה" is the regular one, "קולה זירו" the zero)
   const VARIANT = /מוגז|סודה|זירו|zero|דיאט|diet|לייט|light|ללא סוכר|ללא תוספת סוכר|נטול|מופחת|\bmax\b|מקס(?![א-ת])/i;
   const OTHER = /אדמה|קינדר|הפתעה|שוקולד|בונבון|בון בון|חתול|כלב|לחיות|פנסי ?פיסט|פריסקיז|ויסקס|פדיגרי|בטעמ|ממרח|צ ?יפס|פופקו|פריכ|ספרינג|משקה|מגבונ|לילד|לתינוק|תינוק|במלח|בחומצ|כבוש|חמוצ|שימור|קפוא|מיובש|מוחמצ|שבבי|מטוגנ|במילוי|ממולא|רביעי|שישי|שלישי|מארז|זוג(?![א-ת])/;
@@ -380,7 +434,7 @@ SEARCH_JS = r'''<script>
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(MAP);
     const pts = [home.xy];
-    L.marker(home.xy, { icon: L.divIcon({ className: "", html: '<div class=home-pin aria-hidden=true>🏠</div>', iconSize: [28, 28], iconAnchor: [14, 26] }),
+    L.marker(home.xy, { icon: L.divIcon({ className: "", html: `<div class=home-pin aria-hidden=true>${ic("pin")}</div>`, iconSize: [28, 28], iconAnchor: [14, 26] }),
       title: "הבית", keyboard: false }).addTo(MAP).bindPopup(`<b>הכתובת שלך</b><br>${esc(home.label)}`);
     const markers = new Map();
     ranked.forEach((a, i) => {
@@ -393,7 +447,7 @@ SEARCH_JS = r'''<script>
     });
     MAP.fitBounds(pts, { padding: [28, 28], maxZoom: 15 });
     $("out").querySelectorAll("[data-si]").forEach((row) => row.addEventListener("click", (e) => {
-      if (e.target.closest("a")) return;
+      if (e.target.closest("a") || (row.tagName !== "BUTTON" && e.target.closest("button"))) return;
       const m = markers.get(+row.dataset.si); if (!m) return;
       box.scrollIntoView({ behavior: "smooth", block: "center" }); MAP.setView(m.getLatLng(), Math.max(MAP.getZoom(), 14)); m.openPopup();
     }));
@@ -401,6 +455,166 @@ SEARCH_JS = r'''<script>
   let STALE = new Set(), HEALTH = null;
   let PLACES = [], STORES = null, PRODUCTS = null, WORDS = null, REFS = new Map(), STREETS = [];
   const fileCache = new Map();
+  // ---------- the published data (d/, made by family/site_pack.py) ----------
+  // manifest.json (the only file without a content hash) -> region tiles (branches) -> chain base price lists +
+  // one small file per branch -> product shards. Hashed files never change, so the browser keeps them for good.
+  let MAN = null;
+  const getH = async (u, priority = "auto") => { const r = await fetch("d/" + u, { cache: "force-cache", priority }); if (!r.ok) throw new Error("d/" + u + " " + r.status); return r.json(); };
+  // background loads: at most 4 at a time, so what the user is waiting for (the street list) is never stuck behind them
+  let bgActive = 0; const bgQueue = [];
+  const bgNext = () => { while (bgActive < 4 && bgQueue.length) { const [u, ok, fail] = bgQueue.shift(); bgActive++;
+    getH(u).then(ok, fail).finally(() => { bgActive--; bgNext(); }); } };
+  const getBg = (u) => new Promise((ok, fail) => { bgQueue.push([u, ok, fail]); bgNext(); });
+  const tilesDone = new Map(), baseCache = new Map(), shardsDone = new Set(), REFKEY = new Map();
+  const tileKeys = (xy, radius) => {  // the tiles a circle touches (+ delivery services)
+    const t = MAN.tile, dLa = radius / 111, dLo = radius / (111 * Math.cos(xy[0] * Math.PI / 180)), out = ["dl"];
+    for (let a = Math.floor((xy[0] - dLa) / t); a <= Math.floor((xy[0] + dLa) / t); a++)
+      for (let b = Math.floor((xy[1] - dLo) / t); b <= Math.floor((xy[1] + dLo) / t); b++) out.push(`${a}_${b}`);
+    return out.filter((k) => MAN.tiles[k]);
+  };
+  const KINDS = ["store", "convenience", "delivery"];
+  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c; } return t; })();
+  const crc32 = (str) => { const b = new TextEncoder().encode(str); let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  async function ensureTiles(xy, radius) {
+    await Promise.all(tileKeys(xy, radius).map((k) => {
+      if (!tilesDone.has(k)) tilesDone.set(k, getH(MAN.tiles[k]).then((rows) => rows.forEach((r) => {
+        if (REFKEY.has(r[0])) return;
+        REFKEY.set(r[0], STORES.length);
+        STORES.push({ ref: r[0], name: r[1], kind: KINDS[r[2]], addr: r[3], la: r[4], lo: r[5], approx: !!r[6], date: r[7],
+                      ...(r[8] ? { fallback: true } : {}), p: r[9] });
+      })));
+      return tilesDone.get(k);
+    }));
+  }
+  const base = (chain) => { if (!baseCache.has(chain)) baseCache.set(chain, getH(MAN.bases[chain]).then((a) => {
+    const n = a[0], ids = new Int32Array(n), pr = new Int32Array(n); let id = -1;
+    for (let j = 0; j < n; j++) { id += a[1 + j]; ids[j] = id; pr[j] = a[1 + n + j]; }
+    return { ids, pr };
+  })); return baseCache.get(chain); };
+  // one branch: the base products it sells (bitmap) at the base price, except where its price differs
+  async function branchPrices(st) {
+    const [b, f] = await Promise.all([base(st.ref.split(":")[0]), getH(`p/${st.p}.json`)]);
+    const bits = atob(f[0]), d = f[1], over = new Map();
+    for (let k = 0, j = -1; k < d.length; k += 2) { j += d[k]; over.set(j, d[k + 1]); }
+    const ids = [], pr = [];
+    for (let j = 0; j < b.ids.length; j++) if (bits.charCodeAt(j >> 3) & (1 << (j & 7))) { ids.push(b.ids[j]); pr.push(over.has(j) ? over.get(j) : b.pr[j]); }
+    return { ids: Int32Array.from(ids), pr: Int32Array.from(pr) };
+  }
+  // products: key files (ids per search key) + name shards (each product's row once); a search loads only what it needs
+  let catalog = null;
+  const KMAP = new Map(), bucketsDone = new Map();
+  const ensureCatalog = () => catalog || (catalog = (async () => {  // the small files every search needs
+    PRODUCTS = []; KEYIDX = keyIndex();
+    WIDX = { get: (k) => loadedIds(k) };
+    const [voc, ctrl, refs] = await Promise.all([getH(MAN.files.vocab), MAN.files.ctrl ? getH(MAN.files.ctrl).catch(() => ({})) : {},
+      MAN.files.refs ? getH(MAN.files.refs).catch(() => ({})) : {}]);
+    VOCAB = new Set(voc); PREF4 = new Set(voc.filter((w) => w.length >= 4).map((w) => w.slice(0, 4)));
+    CTRL = ctrl;
+    Object.entries(refs).forEach(([k, v]) => {
+      const pk = pct(k), ws = N(prep(k).replace(/\d+(?:\.\d+)?%/g, " ")).split(" ").filter((w) => w.length > 1 && !/^\d+$/.test(w) && !UNITW.test(w));
+      REFS.set(ws.join(" ") + "|" + (pk ?? ""), v[0]); REFKEYS.set(v[0], v[1]);
+    });
+  })());
+  const REFKEYS = new Map();
+  async function ensureKeys(keys) {  // key files: ids only - {key: [head start, head count, id deltas...]}
+    await ensureCatalog();
+    const want = [...new Set([...keys].filter((k) => k && k.length >= 2).map((k) => crc32(k) % MAN.buckets))];
+    await Promise.all(want.map((b) => {
+      if (!bucketsDone.has(b)) bucketsDone.set(b, getH(MAN.keys[b], "high").then((f) => {
+        for (const [k, a] of Object.entries(f)) {
+          const ids = new Int32Array(a.length - 2); let id = -1;
+          for (let j = 2; j < a.length; j++) { id += a[j]; ids[j - 2] = id; }
+          KMAP.set(k, { hs: a[0], hn: a[1], ids });
+        }
+      }));
+      return bucketsDone.get(b);
+    }));
+  }
+  // product rows (names stored once): shard s holds ids s*shard_n .. s*shard_n+shard_n-1
+  const rowsDone = new Map();
+  let LOADGEN = 0;
+  async function ensureRows(ids, priority) {
+    const n = MAN.shard_n, want = [...new Set([...ids].map((i) => Math.floor(i / n)))].filter((s) => s >= 0 && s < MAN.shards.length);
+    await Promise.all(want.map((s) => {
+      if (!rowsDone.has(s)) rowsDone.set(s, getH(MAN.shards[s], priority).then((rows) => {
+        rows.forEach((row, j) => { PRODUCTS[s * n + j] = row; });
+        LOADGEN++;
+      }));
+      return rowsDone.get(s);
+    }));
+  }
+  // barcodes / codes (d/bc/, same shards as the rows): only to show or save them, never for matching
+  const CODES = [], codesDone = new Map();
+  let CODEGEN = 0;
+  async function ensureCodes(ids) {
+    const n = MAN.shard_n, want = [...new Set([...ids].filter((i) => i != null).map((i) => Math.floor(i / n)))].filter((s) => s >= 0 && s < (MAN.codes || []).length);
+    await Promise.all(want.map((s) => {
+      if (!codesDone.has(s)) codesDone.set(s, getH(MAN.codes[s]).then((ks) => { ks.forEach((k, j) => { CODES[s * n + j] = String(k); }); CODEGEN++; }));
+      return codesDone.get(s);
+    }));
+  }
+  // ids of a key whose rows are loaded (the matcher only ever sees loaded products)
+  const loadedCache = new Map();
+  const loadedIds = (k) => {
+    const e = KMAP.get(k); if (!e) return [];
+    const c = loadedCache.get(k); if (c && c.gen === LOADGEN) return c.ids;
+    const ids = []; for (const pi of e.ids) if (PRODUCTS[pi]) ids.push(pi);
+    loadedCache.set(k, { gen: LOADGEN, ids }); return ids;
+  };
+  // head-first: the products whose name starts with the item's first word (one block of ids) - ranked first by
+  // solve() anyway; the rest is loaded only when no head product fits (needFull)
+  const headIds = (q) => {  // the whole head block of the first word (the matcher checks the other words itself)
+    if (!q || !q.length) return [];
+    const e = KMAP.get(q[0].slice(0, 3)); if (!e) return [];
+    const out = []; for (let pi = e.hs; pi < e.hs + e.hn; pi++) out.push(pi);
+    return out;
+  };
+  // all candidates of an item, as solve() seeds them: the smallest id list among its words
+  const seedIds = (q) => (q || []).map((w) => (KMAP.get(w.slice(0, 3)) || { ids: [] }).ids).sort((a, b) => a.length - b.length)[0] || [];
+  const choiceWord = (it) => { try { return (localStorage.getItem(choiceKey(it)) || "").split("\t")[1] || ""; } catch { return ""; } };
+  // rows a parsed list needs first: head candidates, known reference products, a saved choice's head block
+  function needRows(items) {
+    const ids = new Set();
+    for (const it of items) {
+      [it.q, it.alt].forEach((q) => headIds(q).forEach((pi) => ids.add(pi)));
+      const r = REFS.get(it.q.join(" ") + "|" + (it.pct ?? "")); if (r !== undefined) ids.add(r);
+      // a saved choice: the product sits in the head block of its own first word (saved with the choice)
+      const cw = choiceWord(it), ce = cw && KMAP.get(cw); if (ce) for (let pi = ce.hs; pi < ce.hs + ce.hn; pi++) ids.add(pi);
+    }
+    return ids;
+  }
+  // an item whose result came from the head block alone must fall back to all its candidates when no head product
+  // fits: nothing found, or the best one is a single-shop product / the wrong version (zero, diet...)
+  const needFull = (it) => { const ref = it.r && it.r.ref;
+    return ref == null || exclusive(ref) || VARIANT.test(PRODUCTS[ref][1]) !== VARIANT.test(it.text); };
+  // the buckets a list needs: every word's first 3 letters, also without 1-2 leading prefix letters (והחלב -> חלב)
+  const listKeys = (text) => { const out = new Set();
+    toks(N(prep(text))).forEach((t) => { [t, t.slice(1), t.slice(2)].forEach((w) => { if (w.length >= 2) out.add(w.slice(0, 3)); }); });
+    return out; };
+  // a product's exact words / percentage: computed when the search first looks at it (cached)
+  WORDS = new Proxy([], { get: (t, k) => { if (typeof k !== "string" || !/^\d+$/.test(k)) return t[k];
+    let v = t[k]; if (v === undefined) { const row = PRODUCTS[k]; v = t[k] = row[6] ? row[6].split(" ") : words(row[1]); } return v; } });
+  const PCTS = new Proxy([], { get: (t, k) => { if (typeof k !== "string" || !/^\d+$/.test(k)) return t[k];
+    let v = t[k]; if (v === undefined) v = t[k] = pct(PRODUCTS[k][1]); return v; } });
+  // load what a search around a point needs, in the background as soon as the place is known
+  let prefetching = null;
+  let keyTimer = null;
+  // while the list is typed: its key files, then the head rows of the lines understood so far
+  const prefetchList = () => { clearTimeout(keyTimer); keyTimer = setTimeout(() => { if (!MAN || !$("q").value.trim()) return;
+    const text = $("q").value;
+    ensureKeys(listKeys(text)).then(() => { NEED_BOTH.clear();
+      const items = text.split(/\n|,(?!\d)|(?<!\d),/).map((l) => l.trim()).filter(Boolean).map(parseLine).filter((it) => !it.bad);
+      NEED_BOTH.clear(); return ensureRows(needRows(items)); }).catch(() => {}); }, 400); };
+  $("q").addEventListener("input", prefetchList);
+  function prefetch(xy, radius) {
+    prefetchList();
+    prefetching = (async () => { await ensureTiles(xy, radius); ensureCatalog();
+      const near = STORES.filter((st) => st.kind !== "delivery" && st.la != null && km(xy, [st.la, st.lo]) <= radius)
+        .sort((a, b) => km(xy, [a.la, a.lo]) - km(xy, [b.la, b.lo])).slice(0, MAX_BRANCHES);
+      await Promise.all(near.map((st) => { const i = REFKEY.get(st.ref); if (!fileCache.has(i)) fileCache.set(i, branchPrices(st)); return fileCache.get(i); }));
+      await ensureCatalog(); })().catch(() => {});
+    return prefetching;
+  }
   let DATA = null;
 
   // ---------- address: our own type-to-search lists (the browser's <datalist> doesn't work on most phones) ----------
@@ -438,14 +652,17 @@ SEARCH_JS = r'''<script>
   }
   async function init() {
     try {
-      PLACES = await get("data/places.json");
+      MAN = await get("d/manifest.json");
+      STORES = [];
+      PLACES = (await getH(MAN.files.places)).map((r) => ({ n: r[0], c: r[1], la: r[2], lo: r[3], sh: r[4] }));
       autocomplete($("city"), $("city-list"), () => PLACES.map((p) => p.n), () => cityPicked());
       autocomplete($("street"), $("street-list"), () => STREETS, () => {});
-      const meta = await get("data/stores.json");
-      STORES = meta.stores;
-      dataAge(meta.date);
-      get("data/health.json").then((h) => { HEALTH = h; healthTable(); freshness(); }).catch(() => {});
-      $("datapill").textContent = `${PLACES.length} יישובים · ${STORES.filter((s) => s.kind !== "delivery").length} סניפים · מחירים מעודכנים ל-${meta.date.split("-").reverse().join(".")}`;
+      dataAge(MAN.date);
+      if (MAN.files.health) getH(MAN.files.health).then((h) => { HEALTH = h; healthTable(); freshness(); }).catch(() => {});
+      // the product catalogue is the same for every place: start loading it soon after the page is up
+      setTimeout(() => ensureCatalog().catch(() => { catalog = null; }), 1500);
+      try { const xy = JSON.parse(localStorage.getItem("lastxy") || "null"); if (Array.isArray(xy) && xy.length === 2) prefetch(xy, +$("rad").value); } catch {}
+      $("datapill").textContent = `${MAN.totals.places} יישובים · ${MAN.totals.branches} סניפים · מחירים מעודכנים ל-${MAN.date.split("-").reverse().join(".")}`;
     } catch (e) {
       $("datapill").textContent = "לא נטענו נתוני המחירים";
       $("out").innerHTML = `<div class=notice role=alert>לא הצלחנו לטעון את נתוני המחירים. בדקו את החיבור לאינטרנט ורעננו את העמוד.</div>`;
@@ -455,8 +672,7 @@ SEARCH_JS = r'''<script>
   // the newest one is "stale" - shown, never recommended
   function dataAge(date) {
     const days = Math.floor((Date.now() - new Date(date + "T00:00:00")) / 864e5);
-    const newest = {};
-    STORES.forEach((st) => { const c = String(st.ref).split(":")[0]; if (!newest[c] || st.date > newest[c]) newest[c] = st.date; });
+    const newest = MAN.chains;
     const top = Object.values(newest).sort().pop();
     STALE = new Set(Object.keys(newest).filter((c) => (new Date(top) - new Date(newest[c])) / 864e5 > STALE_DAYS));
     if (days > 3) $("databanner").innerHTML = `<div class="notice${days > 7 ? " bad" : ""}" role=alert>${days > 7
@@ -472,13 +688,7 @@ SEARCH_JS = r'''<script>
     lines.forEach((l, i) => { if (i) d.append(document.createElement("br")); d.append(String(l)); });
     box.append(d);
   }
-  function notPublishing() {  // "אין נתונים עדכניים – הרשת לא מפרסמת כרגע" for chains with no current prices
-    const np = (HEALTH && HEALTH.not_publishing) || [];
-    const box = $("notpub"); if (!box) return;
-    box.innerHTML = np.length ? `<p class=fine>${np.map((c) => esc((HEALTH.chains[c] || {}).name || c)).join(", ")}: אין נתונים עדכניים – הרשת לא מפרסמת כרגע.</p>` : "";
-  }
   function healthTable() {
-    notPublishing();
     const box = $("health-table"); if (!box || !HEALTH || !HEALTH.chains) return;
     const d = (x) => (x ? `${x.slice(6, 8)}.${x.slice(4, 6)}` : "-");
     box.innerHTML = `<p class=fine>מצב הנתונים לפי רשת (עדכון ${esc(String(HEALTH.generated || "").replace("T", " "))}):</p><div class=htable role=table>`
@@ -491,8 +701,11 @@ SEARCH_JS = r'''<script>
     const p = place();
     $("street").value = ""; STREETS = [];
     $("street").disabled = !p || !p.c; $("street").placeholder = !p ? "בחרו יישוב קודם" : (p.c ? "התחילו להקליד ובחרו" : "אזור - בלי רחוב");
-    if (!p || !p.c) return;
-    try { STREETS = await get(`data/streets/${p.c}.json`); } catch {}
+    // the street list first (the user is waiting for it), then the area's prices in the background
+    if (p && p.c && p.sh) { try { STREETS = await getH(`streets/${p.c}.${p.sh}.json`); } catch {}
+      // typed before the list arrived: show the suggestions now
+      if (document.activeElement === $("street") && $("street").value) $("street").dispatchEvent(new Event("input")); }
+    if (p) prefetch([p.la, p.lo], +$("rad").value);
   }
   $("city").addEventListener("change", cityPicked);
   async function homePoint(p) {
@@ -511,7 +724,8 @@ SEARCH_JS = r'''<script>
   // and never a different word that only starts the same (קורנפלקס / קורנפלור, סוכר / סוכריות)
   const END = /(ימ|ות|יה|ה|י|ת)$/;
   // a short word keeps its ה (חלבה is not חלבי / חלב); plural endings still go (ביצים = ביצי)
-  const stem1 = (w) => { const r = w.replace(END, ""); return r.length >= 4 || (r.length === 3 && /(ימ|ות|י)$/.test(w)) ? r : w; };
+  const stem1_ = (w) => { const r = w.replace(END, ""); return r.length >= 4 || (r.length === 3 && /(ימ|ות|י)$/.test(w)) ? r : w; };
+  const STEMS = new Map(), stem1 = (w) => { let r = STEMS.get(w); if (r === undefined) STEMS.set(w, (r = stem1_(w))); return r; };  // cached: called for the same words again and again
   const stem2 = (w) => { const r = stem1(stem1(w)); return r.length >= 4 ? r : null; };  // a second ending only on a long word
   // a feminine plural is the singular (בננות = בננה, short words included)
   const pluralOf = (a, b) => a.endsWith("ות") && b.endsWith("ה") && a.slice(0, -2) === b.slice(0, -1) && b.length >= 3;
@@ -525,36 +739,20 @@ SEARCH_JS = r'''<script>
     return /^ק/.test(u) || /^(ליטר|ל)$/.test(u) ? v * 1000 : /^(גרמ|גר|ג|מ"?ל|מל)$/.test(u) ? v : null; };
   // ---------- understanding messy text ----------
   let VOCAB = null, PREF4 = null;
-  function vocab() {
-    if (VOCAB) return;
-    VOCAB = new Set(); PREF4 = new Set();
-    WORDS.forEach((ws) => ws.forEach((w) => { if (w.length > 1) { VOCAB.add(w); if (w.length >= 4) PREF4.add(w.slice(0, 4)); } }));
-  }
+  function vocab() {}  // VOCAB / PREF4: the build's list of every word in the product names (ensureCatalog)
   const known = (w) => (w.length <= 3 ? VOCAB.has(w) || VOCAB.has(w + "ימ") || VOCAB.has(w + "ות") : PREF4.has(w.slice(0, 4)));
   const STOP = new Set(["של", "עם", "בלי", "גם", "את", "או", "וגם", "קצת", "הרבה", "כמה", "יחידה", "יחידות", "חבילה", "חבילות", "אריזה", "בקבוק", "בקבוקי", "בקבוקים", "פחית", "פחיות", "קופסה", "קופסת", "קופסאות", "שקית", "שקיות", "חבילת"]);
   // ---------- one spelling for the same thing ----------
   // "5 אחוז" = "5 אחוזים" = "5אחוז" = "5 %" = "5%"; "1,5" = "1.5"; "חצי ליטר" = "0.5 ליטר"; ׳ = '
-  const PCT_RE = /(\d+(?:\.\d+)?)%/;
-  function prep(text) {
-    return String(text || "")
-      .replace(/[׳`’‘]/g, "'").replace(/[״“”]/g, '"')
-      .replace(/([גזצ])'(?=[א-ת])/g, "$1")  // צ'יפס = ציפס (the geresh inside a word would split it in two)
-      .replace(/([א-ת])(\d)/g, "$1 $2").replace(/(\d)([א-ת])/g, "$1 $2")  // "קוטג5" -> "קוטג 5"
-      .replace(/(\d),(\d)/g, "$1.$2")
-      .replace(/(\d)\s*(?:%|אחוזים|אחוזי|אחוז)(?![א-ת])/g, "$1%")
-      .replace(/(?<!\d\s*)ליטר\s+וחצי/g, "1.5 ליטר").replace(/חצי\s+ליטר/g, "0.5 ליטר")
-      .replace(/(?<!\d\s*)(?:קילו|ק"?ג)\s+וחצי/g, '1.5 ק"ג').replace(/חצי\s+(?:קילו|ק"?ג)/g, '0.5 ק"ג')
-      .replace(/תפוחי\s+אדמה|תפו"?א(?![א-ת])/g, "תפוח אדמה");  // potatoes: one spelling (the חלב/חלבי rule keeps תפוחי apart)
-  }
-  const pct = (text) => { const m = prep(text).match(PCT_RE); return m ? parseFloat(m[1]) : null; };
-  let PCT = null;  // the percentage in each product name ("חלב 3% ..." -> 3), null when none
+  // the percentage in each product name ("חלב 3% ..." -> 3), null when none - computed when first needed
+  const PCT = new Proxy([], { get: (t, k) => (typeof k === "string" && /^\d+$/.test(k) ? PCTS[k] : t[k]) });
   // ---------- fair matching: barcodes, products of one chain only, the user's choices ----------
   const CH = (pi) => PRODUCTS[pi][3] || 1;  // in how many chains the product is sold (from the build)
   // a product of one chain (private label / internal code) is never the cross-chain reference (fruit and vegetables:
   // every chain has its own internal codes, they are compared by name and weight)
-  const generic = (pi) => { const k = String(PRODUCTS[pi][0]); return k.includes(":") || k.startsWith("7290000"); };  // produce / deli codes
-  const exclusive = (pi) => !(PRODUCTS[pi][2] === 1 && generic(pi)) && (CH(pi) < 2 || String(PRODUCTS[pi][0]).includes(":"));
-  const codeLabel = (pi) => { const k = String(PRODUCTS[pi][0]); return k.includes(":") ? "קוד פנימי של הרשת" : "ברקוד " + esc(k.split("~")[0]) + (k.endsWith("~u") ? " (ליחידה / לאריזה)" : ""); };
+  const generic = (pi) => PRODUCTS[pi][0] === 1 || PRODUCTS[pi][0] === 2;  // chain-internal or produce / deli codes (row[0] = code kind)
+  const exclusive = (pi) => !(PRODUCTS[pi][2] === 1 && generic(pi)) && (CH(pi) < 2 || PRODUCTS[pi][0] === 1);
+  const codeLabel = (pi) => { const k = CODES[pi] ?? ""; return PRODUCTS[pi][0] === 1 ? "קוד פנימי של הרשת" : !k ? "ברקוד" : "ברקוד " + esc(k.split("~")[0]) + (k.endsWith("~u") ? " (ליחידה / לאריזה)" : ""); };
   // the build flags products whose chain medians differ > 3x and by > 5 NIS: shown, never compared
   const odd = (x) => !!x && PRODUCTS[x.pi].length > 5 && PRODUCTS[x.pi][5] === 1;
   // price-controlled products (official maximum, proportional for other package sizes): a price above it is flagged,
@@ -564,11 +762,17 @@ SEARCH_JS = r'''<script>
     const lim = String(st.addr || "").split(",").pop().trim() === "אילת" && c[1] ? c[1] : c[0];
     return x.price > lim + (c[2] ? 0.005 : Math.max(0.10, 0.01 * lim)) ? lim : null; };
   let KEYIDX = null, WIDX = null;
+  // barcode -> product: built on first use (only saved choices need it), over the rows loaded by then
+  function keyIndex() { const m = new Map(); let gen = -1;
+    const sync = () => { if (gen === CODEGEN) return; m.clear(); CODES.forEach((k, pi) => { if (k != null) m.set(k, pi); }); gen = CODEGEN; };
+    return { has: (k) => { sync(); return m.has(k); }, get: (k) => { sync(); return m.get(k); } }; }
   const withWord = (w) => WIDX.get(w.slice(0, 3)) || [];
-  const hasBoth = (a, b) => withWord(a).some((pi) => WORDS[pi].includes(a) && WORDS[pi].includes(b));
+  const NEED_BOTH = new Set();  // "written together / apart" checks that need rows not loaded yet (search() loads, re-parses)
+  const hasBoth = (a, b) => { const e = KMAP.get(a.slice(0, 3)); if (e && e.ids.some((pi) => !PRODUCTS[pi])) NEED_BOTH.add(a.slice(0, 3));
+    return withWord(a).some((pi) => WORDS[pi].includes(a) && WORDS[pi].includes(b)); };
   const choiceKey = (it) => "choice:" + it.q.join(" ") + "|" + (it.pct ?? "") + "|" + (it.amt ?? "");
-  const loadChoice = (it) => { try { const k = localStorage.getItem(choiceKey(it)); return k && KEYIDX.has(k) ? KEYIDX.get(k) : undefined; } catch { return undefined; } };
-  const saveChoice = (it, pi) => { try { localStorage.setItem(choiceKey(it), PRODUCTS[pi][0]); } catch {} };
+  const loadChoice = (it) => { try { const k = (localStorage.getItem(choiceKey(it)) || "").split("	")[0]; return k && KEYIDX.has(k) ? KEYIDX.get(k) : undefined; } catch { return undefined; } };
+  const saveChoice = (it, pi) => { ensureCodes([pi]).then(() => { try { if (CODES[pi] != null) localStorage.setItem(choiceKey(it), CODES[pi] + "	" + (WORDS[pi][0] || "").slice(0, 3)); } catch {} }).catch(() => {}); };  // + its head key (first word)
 
   // "האורז" -> "אורז", "ולחם" -> "לחם", "אורזז" -> "אורז"; null when nothing like it is sold anywhere
   function fixWord(w) {
@@ -624,7 +828,7 @@ SEARCH_JS = r'''<script>
   function solve(item, refOverride) {
     const p = PRODUCTS, s = DATA.s;
     const multi = /\d\s*[*xX×]\s*\d/;
-    const otherOk = (pi) => (!OTHER.test(N(prep(p[pi][1]))) || item.q.some((q) => OTHER.test(q))) && (!multi.test(p[pi][1]) || multi.test(item.text));
+    const otherOk = (pi) => (!OTHER.test(WORDS[pi].join(" ")) || item.q.some((q) => OTHER.test(q))) && (!multi.test(p[pi][1]) || multi.test(item.text));
     const where = new Map();
     const wantV = VARIANT.test(item.text), varOk = (pi) => VARIANT.test(p[pi][1]) === wantV;
     const pctOk = (pi) => item.pct === null || item.pct === undefined || PCT[pi] === null || PCT[pi] === item.pct;  // "חלב 3%" is never 1% milk
@@ -643,12 +847,13 @@ SEARCH_JS = r'''<script>
       return { cands: [], ref: null, picks: [] };
     }
     const first = item.q[0], maxCov = Math.max(...pool.map((pi) => where.get(pi).length));
-    const score = (pi) => {
+    const scored = new Map(), score = (pi) => { let v = scored.get(pi); if (!v) scored.set(pi, (v = score_(pi))); return v; };  // once per product
+    const score_ = (pi) => {
       const ws = WORDS[pi], cov = where.get(pi).length, prices = where.get(pi).map((x) => x[1]).sort((a, b) => a - b);
       const weighed = p[pi][2] === 1;
       // the name starts with the word - and it's not a rarity sold in one shop (fruit and vegetables with a shared produce
       // code come in many varieties: exempt; a chain's own by-weight item - "חלבה במשקל" in 2 of 69 shops - is not)
-      const head = (ws[0] && wordOk(first, ws[0]) && ((weighed && !String(p[pi][0]).includes(":")) || cov >= maxCov * 0.3)) ? 1 : 0;
+      const head = (ws[0] && wordOk(first, ws[0]) && ((weighed && p[pi][0] !== 1) || cov >= maxCov * 0.3)) ? 1 : 0;
       const extra = ws.filter((w) => w.length > 1 && !/^\d/.test(w) && !UNITW.test(w) && !item.q.some((q) => wordOk(q, w))).length;
       const sameAmt = item.amt && amount(p[pi][1]) === item.amt ? 1 : 0;  // "מים 1.5 ליטר" -> the 1.5 litre bottle
       // order: the right version (not Zero/Diet unless asked), the item itself (produce by weight first), a plain produce
@@ -763,21 +968,22 @@ SEARCH_JS = r'''<script>
         ? `אין אפשרות משלוח לסל הזה: אין עד ${R} ק"מ סניף של רשת שמוכרת באינטרנט, ושירותי המשלוחים הארציים לא מוכרים את המוצרים. נסו מרחק גדול יותר או "אני נוסע לחנות".`
         : `לא נמצאו המוצרים האלה בחנויות עד ${R} ק"מ. נסו מרחק מקסימלי גדול יותר או מילים אחרות.`}</div>`;
       QA({ md, cards: [] });
+      announce("לא נמצאו תוצאות.");
       return;
     }
     const w = cards[0], next = cards[1] || null;
     const vsNext = next ? +(next.final - w.final).toFixed(2) : 0;
     const showShared = cards.some((o) => o.found !== shared.length);
-    const medal = ["🥇", "🥈", "🥉"];
+    const medal = [1, 2, 3].map((n) => `<span class=medal>${n}</span>`);
     const where = (o) => {
       const st = o.st;
-      if (o.via === "delivery") return o.own ? `🚚 אתר המשלוחים של הרשת · המחירים מקובץ אתר ההזמנות (יש לוודא שמגיעים לכתובת)`
-        : `🚚 משלוח מהרשת · לפי המחירים בסניף ${esc(st.addr)} (${st.km.toFixed(1)} ק"מ). באתר ההזמנות המחיר עשוי להיות שונה`;
-      if (st.unknown) return `❓ מיקום לא ידוע · ${esc(st.addr)}`;
-      return st.approx ? `📍 מיקום משוער: ≈ ${st.km.toFixed(1)} ק"מ (לפי מרכז היישוב - הכתובת לא אותרה במפה) · ${esc(st.addr)}`
-        : `📍 ${st.km.toFixed(1)} ק"מ · 🚗 כ-${driveMin(st.km)} דק' נסיעה (הערכה) · ${esc(st.addr)}`;
+      if (o.via === "delivery") return o.own ? `${ic("truck")} אתר המשלוחים של הרשת · המחירים מקובץ אתר ההזמנות (יש לוודא שמגיעים לכתובת)`
+        : `${ic("truck")} משלוח מהרשת · לפי המחירים בסניף ${esc(st.addr)} (${st.km.toFixed(1)} ק"מ). באתר ההזמנות המחיר עשוי להיות שונה`;
+      if (st.unknown) return `${ic("help")} מיקום לא ידוע · ${esc(st.addr)}`;
+      return st.approx ? `${ic("pin")} מיקום משוער: ≈ ${st.km.toFixed(1)} ק"מ (לפי מרכז היישוב - הכתובת לא אותרה במפה) · ${esc(st.addr)}`
+        : `${ic("pin")} ${st.km.toFixed(1)} ק"מ · ${ic("car")} כ-${driveMin(st.km)} דק' נסיעה משוערת · ${esc(st.addr)}`;
     };
-    const kindTag = (o) => (o.via === "delivery" ? "🚚 משלוח" : "🚗 בחנות");
+    const kindTag = (o) => (o.via === "delivery" ? `${ic("truck")} משלוח` : `${ic("car")} בחנות`);
     const missLine = (o) => o.missing.length ? `<small class=miss>חסר: ${esc(o.missing.slice(0, 3).join(", "))}${o.missing.length > 3 ? ` ועוד ${o.missing.length - 3}` : ""}</small>` : "";
     const nameOf = (o) => `${o.st.name}${md === "both" || (md === "store" && o.via === "delivery") ? ` (${o.via === "delivery" ? "משלוח" : "בחנות"})` : ""}`;
 
@@ -785,7 +991,7 @@ SEARCH_JS = r'''<script>
     const card = (o, i) => {
       const vs = o === w ? vsNext : +(o.final - w.final).toFixed(2);
       return `<article class="card${o === w ? " best" : ""}"${o.via === "store" ? ` data-si="${o.si}" title="הצג במפה"` : ""}>
-        <div class=card-top>${o === w ? `<span class=hero-tag>🏆 מומלץ - הכי זול${md === "both" ? ` · ${kindTag(o)}` : ""}</span>`
+        <div class=card-top>${o === w ? `<span class=hero-tag>${ic("trophy")} מומלץ - הכי זול${md === "both" ? ` · ${kindTag(o)}` : ""}</span>`
           : md === "both" ? `<span class="hero-tag muted">${kindTag(o)}</span>` : `<span class=card-rank aria-label="מקום ${i + 1}">${medal[i] || i + 1}</span>`}</div>
         <div class=card-name>${esc(o.st.name)}</div>
         <div class=card-where>${where(o)}${site(o.st)}</div>
@@ -793,9 +999,9 @@ SEARCH_JS = r'''<script>
         <div class=card-sub>${o.fee ? `${money(o.cmp)} מוצרים + ${money(o.fee)} דמי משלוח (משוער) · ` : ""}${showShared ? `על הסל המשותף (${shared.length} מוצרים) · סה"כ מלא ${money(o.total)}${o.fee ? " + משלוח" : ""}` : `סה"כ לסל`}</div>
         <div class=chips><span class="chip ${o.found === nItems ? "ok" : "warnc"}">${o.found === nItems ? "✔" : "⚠"} ${o.found} מתוך ${nItems} מוצרים</span>
           ${o.subs ? `<span class=chip>↺ ${o.subs} תחליפים</span>` : ""}
-          ${o === w && next ? (vs >= 0.005 ? `<span class="chip good">זול ב-${money(vs)} מהאפשרות הבאה (${esc(nameOf(next))})</span>` : `<span class=chip>אותו מחיר כמו ${esc(nameOf(next))}</span>`) : ""}
+          ${o === w && next ? (vs >= 0.005 ? `<span class="chip good">זול ב-${money(vs)} מהאפשרות הבאה: ${esc(nameOf(next))}</span>` : `<span class=chip>אותו מחיר כמו ${esc(nameOf(next))}</span>`) : ""}
           ${o !== w && vs >= 0.005 ? `<span class=chip>יקר ב-${money(vs)} מהמומלץ</span>` : ""}</div>
-        ${o.via === "store" ? nav(o.st) : ""}${missLine(o)}</article>`;
+        ${o.via === "store" ? nav(o.st) : ""}${missLine(o)}${o.via === "store" && md !== "delivery" ? `<button type=button class=mapbtn data-si="${o.si}">${ic("map")} הצג במפה</button>` : ""}</article>`;
     };
 
     // ---------- one plain trade-off line ----------
@@ -803,14 +1009,14 @@ SEARCH_JS = r'''<script>
     if (md === "store") {
       const nearest = cards.reduce((m, o) => (!m || o.st.km < m.st.km ? o : m), null);
       if (nearest && nearest !== w && !nearest.st.approx && !w.st.approx && nearest.final - w.final >= 0.005 && driveMin(w.st.km) > driveMin(nearest.st.km))
-        trade = `⚖️ <b>${esc(w.st.name)}</b> זולה ב-${money(nearest.final - w.final)} מ-${esc(nearest.st.name)}, אבל רחוקה ב-${minsHe(driveMin(w.st.km) - driveMin(nearest.st.km))} נסיעה יותר (${w.st.km.toFixed(1)} לעומת ${nearest.st.km.toFixed(1)} ק"מ, הערכה). ההחלטה שלכם.`;
+        trade = `${ic("scale")} <b>${esc(w.st.name)}</b> זולה ב-${money(nearest.final - w.final)} מ-${esc(nearest.st.name)}, אבל רחוקה ב-${minsHe(driveMin(w.st.km) - driveMin(nearest.st.km))} נסיעה יותר (${w.st.km.toFixed(1)} לעומת ${nearest.st.km.toFixed(1)} ק"מ, הערכה). ההחלטה שלכם.`;
     } else if (md === "both" && next) {
       const s = cards.find((o) => o.via === "store"), d = cards.find((o) => o.via === "delivery");
       const diff = +(d.final - s.final).toFixed(2), mins = driveMin(s.st.km);
-      if (s.st.approx) trade = `⚖️ ${diff >= 0.005 ? `משלוח יקר ב-${money(diff)}` : diff <= -0.005 ? `משלוח זול ב-${money(-diff)}` : "אותו מחיר"}. זמן הנסיעה ל-${esc(s.st.name)} לא ידוע (מיקום משוער).`;
-      else trade = diff >= 0.005 ? `⚖️ משלוח יקר ב-${money(diff)}, אבל חוסך נסיעה של ${mins === 1 ? "כדקה" : `כ-${mins} דקות`} לכל כיוון (הערכה) ל-${esc(s.st.name)}. ההחלטה שלכם.`
-        : diff <= -0.005 ? `⚖️ משלוח זול ב-${money(-diff)} וגם חוסך נסיעה של ${mins === 1 ? "כדקה" : `כ-${mins} דקות`} לכל כיוון (הערכה).`
-        : `⚖️ אותו מחיר - והמשלוח חוסך נסיעה של ${mins === 1 ? "כדקה" : `כ-${mins} דקות`} לכל כיוון (הערכה).`;
+      if (s.st.approx) trade = `${ic("scale")} ${diff >= 0.005 ? `משלוח יקר ב-${money(diff)}` : diff <= -0.005 ? `משלוח זול ב-${money(-diff)}` : "אותו מחיר"}. זמן הנסיעה אל ${esc(s.st.name)} לא ידוע (מיקום משוער).`;
+      else trade = diff >= 0.005 ? `${ic("scale")} משלוח יקר ב-${money(diff)}, אבל חוסך נסיעה של ${mins === 1 ? "כדקה" : `כ-${mins} דקות`} לכל כיוון אל ${esc(s.st.name)}. ההחלטה שלכם.`
+        : diff <= -0.005 ? `${ic("scale")} משלוח זול ב-${money(-diff)} וגם חוסך נסיעה של ${mins === 1 ? "כדקה" : `כ-${mins} דקות`} לכל כיוון.`
+        : `${ic("scale")} אותו מחיר - והמשלוח חוסך נסיעה של ${mins === 1 ? "כדקה" : `כ-${mins} דקות`} לכל כיוון.`;
     }
     const notes = [];
     if (md !== "delivery" && noStore) notes.push(`אין חנויות עם המוצרים האלה עד ${R} ק"מ - אפשר להגדיל את המרחק המקסימלי.`);
@@ -831,25 +1037,25 @@ SEARCH_JS = r'''<script>
     const topGaps = gaps.slice(0, Math.min(10, Math.max(5, gaps.filter((g) => Math.abs(g.gap) >= 1).length)));
     const itemsGap = next ? +(next.cmp - w.cmp).toFixed(2) : 0, feeGap = next ? +(next.fee - w.fee).toFixed(2) : 0;
     const topSum = +topGaps.reduce((t, g) => t + g.gap, 0).toFixed(2);
-    const savings = topGaps.length ? `<section class=savings aria-labelledby=sv-title><h3 id=sv-title>💰 מאיפה החיסכון</h3>
+    const savings = topGaps.length ? `<details class="more savings" id=savings><summary>${ic("coins")} מאיפה החיסכון (${topGaps.length} מוצרים)</summary>
       <p class=fine style="margin-top:-6px">המוצרים שעושים את ההבדל בין ${esc(nameOf(w))} לבין ${esc(nameOf(next))}, על ${shared.length} המוצרים שיש בשתיהן${gaps.length > topGaps.length ? ` · ${topGaps.length} המשמעותיים מתוך ${gaps.length}` : ""}:</p>
       <ol class=gaps>${topGaps.map((g) => `<li class="${g.gap > 0 ? "plus" : "minus"}"><span class=g-name>${esc(g.it.text)}</span>
         <span class=g-gap>${g.gap > 0 ? `זול יותר ב-${money(g.gap)}` : `יקר יותר ב-${money(-g.gap)}`}</span>
         <small>כאן ${money(g.mine)} · ב-${esc(next.st.name)} ${money(g.other)}</small></li>`).join("")}</ol>
-      <p class=fine>${topGaps.length < gaps.length ? `המוצרים האלה אחראים ל-${money(topSum)} מתוך הפרש של ${money(itemsGap)} במחירי המוצרים` : `סה"כ הפרש במחירי המוצרים: ${money(itemsGap)}`}${feeGap ? `, ועוד ${money(Math.abs(feeGap))} דמי משלוח ${feeGap > 0 ? `ב-${esc(nameOf(next))}` : `ב-${esc(nameOf(w))}`} = הפרש של ${money(vsNext)}` : ""}.</p></section>` : "";
+      <p class=fine>${topGaps.length < gaps.length ? `המוצרים האלה אחראים ל-${money(topSum)} מתוך הפרש של ${money(itemsGap)} במחירי המוצרים` : `סה"כ הפרש במחירי המוצרים: ${money(itemsGap)}`}${feeGap ? `, ועוד ${money(Math.abs(feeGap))} דמי משלוח ${feeGap > 0 ? `ב-${esc(nameOf(next))}` : `ב-${esc(nameOf(w))}`} = הפרש של ${money(vsNext)}` : ""}.</p></details>` : "";
 
     // ---------- 3. rankings (collapsed) ----------
-    const rowOf = (o, i) => `<li class="row${o === w ? " best" : ""}"${o.via === "store" ? ` data-si="${o.si}" title="הצג במפה"` : ""}><span class=rank aria-label="מקום ${i + 1}">${o.st.unknown ? "❓" : medal[i] || i + 1}</span>
-      <span class=who><b>${esc(o.st.name)}${o.st.kind === "convenience" ? " <small class=muted>(חנות נוחות)</small>" : ""}</b><small>${where(o)}${site(o.st)}</small>${missLine(o)}</span>
+    const rowOf = (o, i) => `<li class="row${o === w ? " best" : ""}"${o.via === "store" ? ` data-si="${o.si}" title="הצג במפה"` : ""}><span class=rank aria-label="מקום ${i + 1}">${o.st.unknown ? ic("help") : medal[i] || i + 1}</span>
+      <span class=who><b>${esc(o.st.name)}${o.st.kind === "convenience" ? " <small class=muted>(חנות נוחות)</small>" : ""}</b><small>${where(o)}${site(o.st)}</small>${missLine(o)}${o.via === "store" && o.st.la != null ? `<button type=button class=mapbtn data-si="${o.si}">${ic("map")} במפה</button>` : ""}</span>
       <span class=price><b>${money(o.total + o.fee)}</b><small class="${o.found === nItems ? "ok" : "partial"}">${o.found} מתוך ${nItems} מוצרים${o.subs ? ` · ${o.subs} תחליפים` : ""}${o.fee ? ` · כולל ${money(o.fee)} משלוח (משוער)` : ""}</small></span></li>`;
     const nChains = new Set(P.store.map((o) => chainOf(o.st))).size;
-    const storeList = md !== "delivery" ? `<details class=more><summary>🏪 דירוג כל החנויות (${ST.ranked.length})</summary>
+    const storeList = md !== "delivery" ? `<details class=more><summary>${ic("store")} דירוג כל החנויות (${ST.ranked.length})</summary>
         <p class=fine>${P.store.length} סניפים מ-${nChains} רשתות עד ${R} ק"מ. מדורג לפי מספר המוצרים שנמצאו ואז לפי הסכום המלא - המרחק לא משנה את הדירוג. לחיצה על חנות מראה אותה במפה.</p>
         <ol class=ranking>${ST.ranked.map(rowOf).join("")}</ol></details>` : "";
-    const delivList = md !== "store" && DL.ranked.length ? `<details class=more><summary>🚚 אפשרויות משלוח (${DL.ranked.length})</summary>
+    const delivList = md !== "store" && DL.ranked.length ? `<details class=more><summary>${ic("truck")} אפשרויות משלוח (${DL.ranked.length})</summary>
         <p class=fine>רשתות שמוכרות באינטרנט, עם ${money(DELIVERY.fee)} דמי משלוח משוערים. מדורג לפי מספר המוצרים ואז לפי הסכום כולל משלוח.</p>
         <ol class=ranking>${DL.ranked.map(rowOf).join("")}</ol></details>` : "";
-    const unknownList = P.unknown.length ? `<details class=more><summary>❓ מיקום לא ידוע (${P.unknown.length})</summary>
+    const unknownList = P.unknown.length ? `<details class=more><summary>${ic("help")} מיקום לא ידוע (${P.unknown.length})</summary>
         <p class=fine>סניפים ביישוב שבחרתם שהכתובת שלהם לא אותרה במפה. הם לא נכללים בסינון לפי מרחק ובדירוג - רק לידיעה.</p>
         <ol class=ranking>${P.unknown.map(rowOf).join("")}</ol></details>` : "";
 
@@ -870,9 +1076,9 @@ SEARCH_JS = r'''<script>
       <small class=it-meta>${f.mine && odd(f.mine) ? `<span class=oddp>⚠ מחיר חריג – כדאי לוודא</span> · לא נכלל בהשוואה · ` : ""}${f.it.r.ref == null || !f.n ? "לא נמצא בחנויות במרחק שנבחר" : `${f.low ? `הכי זול ${money(f.low.total)} (${esc(f.low.o.st.name)})` : ""} · ב-${f.n} מתוך ${nAll} ${md === "delivery" ? "אפשרויות" : "חנויות"}`}</small></summary><div class=it-body></div></details></li>`;
     const itemBody = (it, ii) => {
       if (it.r.ref === null || it.r.ref === undefined) return `<div class=pcheap>לא נמצא בחנויות במרחק שנבחר</div>`;
-      const opts = it.r.cands.map((pi) => `<option value="${pi}"${pi === it.r.ref ? " selected" : ""}>${esc(PRODUCTS[pi][1])}</option>`).join("");
+      const opts = it.r.cands.map((pi) => `<option value="${pi}"${pi === it.r.ref ? " selected" : ""}>${esc(dn(PRODUCTS[pi][1]))}</option>`).join("");
       const lines = lineOpts.map((o) => (it.r.picks[o.si] ? { ...it.r.picks[o.si], o } : null)).filter(Boolean).sort((a, b) => a.total - b.total)
-        .map((x, j) => `<div class="pline${j === 0 ? " cheap" : ""}"><span>${esc(x.o.st.name)}${x.o.via === "delivery" && x.o.own ? " (משלוח)" : ""} · ${esc(PRODUCTS[x.pi][1])}${x.sub ? " <i>תחליף</i>" : ""}${odd(x) ? ` <span class=oddp>⚠ מחיר חריג – כדאי לוודא</span>` : ""}${overMax(x, x.o.st) ? ` <span class=oddp>⚠ מעל המחיר המפוקח (${money(overMax(x, x.o.st))})</span>` : ""}<small class=code>${codeLabel(x.pi)}</small></span><b>${money(x.total)}</b></div>`);
+        .map((x, j) => `<div class="pline${j === 0 ? " cheap" : ""}"><span>${esc(x.o.st.name)}${x.o.via === "delivery" && x.o.own ? " (משלוח)" : ""} · ${esc(dn(PRODUCTS[x.pi][1]))}${x.sub ? " <i>תחליף</i>" : ""}${odd(x) ? ` <span class=oddp>⚠ מחיר חריג – כדאי לוודא</span>` : ""}${overMax(x, x.o.st) ? ` <span class=oddp>⚠ מעל המחיר המפוקח (${money(overMax(x, x.o.st))})</span>` : ""}<small class=code>${codeLabel(x.pi)}</small></span><b>${money(x.total)}</b></div>`);
       const miss = cards.filter((o) => !it.r.picks[o.si]).map((o) => o.st.name);
       return `<label class=refsel>מוצר להשוואה: <select data-i="${ii}">${opts}</select></label>
         <small class=code>${codeLabel(it.r.ref)} · נמכר ב-${CH(it.r.ref)} ${CH(it.r.ref) === 1 ? "רשת" : "רשתות"}</small>${lines.slice(0, 4).join("")}
@@ -881,13 +1087,13 @@ SEARCH_JS = r'''<script>
     };
     const autoN = items.filter((it) => it.auto).length;
     const dates = [...new Set(lineOpts.map((o) => o.st.date))].sort();
-    const modeName = { both: "⚖️ גם וגם", store: "🚗 נסיעה לחנות", delivery: "🚚 משלוח" }[md];
+    const modeName = { both: "גם וגם", store: "נסיעה לחנות", delivery: "משלוח" }[md];
 
     $("out").innerHTML = `
       ${notes.map((t) => `<div class=notice>${t}</div>`).join("")}
-      <p class=meta>📍 ${esc(home.label)} · ${P.store.length} סניפים מ-${nChains} רשתות עד ${R} ק"מ · ${nItems} מוצרים · ${modeName} · מחירים מעודכנים ל-${esc(dates.length > 1 ? `${dateHe(dates[0])}-${dateHe(dates[dates.length - 1])}` : dateHe(dates[0]))}</p>
+      <p class=meta>${ic("pin")} ${esc(home.label)} · ${P.store.length} סניפים מ-${nChains} רשתות עד ${R} ק"מ · ${nItems} מוצרים · ${modeName} · ${dates.length > 1 ? `מחירים מ-${esc(dateHe(dates[0]))} עד ${esc(dateHe(dates[dates.length - 1]))}` : `מחירים מעודכנים ל-${esc(dateHe(dates[0]))}`}</p>
       <section class="cards${md === "both" ? " pair" : ""}" aria-label="${md === "both" ? "החנות הכי טובה מול המשלוח הכי טוב" : "סיכום האפשרויות המובילות"}">${cards.map(card).join("")}</section>
-      <p class=fine style="margin:4px 0 0">🏷️ מחירי מדף בלבד - בלי מבצעים ומחירי מועדון.</p>
+      <p class=fine style="margin:4px 0 0">${ic("tag")} מחירי מדף בלבד - בלי מבצעים ומחירי מועדון.</p>
       ${trade ? `<div class=tradeoff>${trade}</div>` : ""}
       ${md === "both" && next && next.si === w.si ? `<p class=fine>אותו סניף – ההבדל הוא דמי המשלוח.</p>` : ""}
       ${oddItems.length ? `<p class=fine>⚠ ${oddItems.length === 1 ? "מוצר אחד" : `${oddItems.length} מוצרים`} עם מחיר חריג (פער של יותר מפי 3 בין הרשתות) לא ${oddItems.length === 1 ? "נכלל" : "נכללו"} בהשוואה: ${esc(oddItems.slice(0, 5).map((it) => it.text).join(", "))}${oddItems.length > 5 ? " ועוד" : ""}. כדאי לוודא את המחיר בחנות.</p>` : ""}
@@ -895,17 +1101,18 @@ SEARCH_JS = r'''<script>
       ${savings}
       ${md !== "delivery" && P.store.length ? `<div id=map role=region aria-label="מפת החנויות: הבית והחנויות לפי המקום בדירוג"></div>` : ""}
       ${storeList}${delivList}${unknownList}
-      <details class=more id=allitems><summary>📋 הצג את כל המוצרים (${nItems})</summary>
+      <details class=more id=allitems><summary>${ic("list")} הצג את כל המוצרים (${nItems})</summary>
         ${autoN ? `<p class=fine>${autoN} מוצרים נבחרו אוטומטית (האפשרויות היו כמעט זהות במחיר ובגודל) - אפשר לשנות בפירוט של כל מוצר.</p>` : ""}
         <div class=it-tools><label class=sr-only for=it-search>חיפוש מוצר</label><input id=it-search type=search placeholder="חיפוש מוצר ברשימה">
           <label class=sr-only for=it-sort>מיון</label><select id=it-sort><option value=list>לפי הסדר ברשימה</option><option value=gap>לפי ההשפעה על החיסכון</option>
           <option value=name>לפי שם</option><option value=price>לפי המחיר באפשרות המומלצת</option><option value=missing>חסרים קודם</option></select></div>
-        <p class=fine style="margin:6px 0">המחיר בכל שורה: ב-${esc(nameOf(w))}. פתחו שורה כדי לראות כל חנות, ברקוד, ולהחליף את המוצר להשוואה.</p>
+        <p class=fine style="margin:6px 0">המחיר בכל שורה: ב-${esc(nameOf(w))}. פתחו שורה כדי לראות את המחיר בכל חנות ולהחליף מוצר.</p>
         <ul class=products id=itlist>${itemInfo.map(itemRow).join("")}</ul></details>
-      <div class=downloads><button type=button class="btn small" id=xls>⬇ הורדה לאקסל</button></div>
-      <p class=fine>ההתאמה לפי ברקוד; "תחליף" = החנות לא מוכרת את אותו מוצר. ירקות בלי ק"ג נספרים כ-150 גרם ליחידה. מרחקים בקו אוויר; זמן נסיעה = הערכה (קו אוויר × ${ROAD_FACTOR}, ${AVG_KMH} קמ"ש). דמי משלוח = הערכה (${money(DELIVERY.fee)}).</p>`;
+      <div class=downloads><button type=button class="btn small" id=xls>${ic("download")} הורדה לאקסל</button></div>
+`;
     const sheet = () => csvText(optList, cards, items, home, md);
-    $("xls").addEventListener("click", () => download(sheet()));
+    $("xls").addEventListener("click", () => ensureCodes(items.flatMap((it) => Object.values(it.r.picks || {}).filter(Boolean).map((x) => x.pi)))
+      .then(() => download(sheet()), () => download(sheet())));
     const mapStores = ST.ranked.filter((o) => o.via === "store");
     if (md !== "delivery" && P.store.length) drawMap(home, mapStores, w.via === "store" ? w : ST.cards[0]);
     QA({ md, R, shared: shared.length, showShared, vsNext, itemsGap, feeGap, gaps: gaps.map((g) => g.gap),
@@ -914,12 +1121,16 @@ SEARCH_JS = r'''<script>
       sharedIdx: shared, storeKm: P.store.map((o) => o.st.km), nStore: P.store.length, nDeliv: P.delivery.length,
       deliveryChains: P.delivery.map((o) => chainOf(o.st)), deliveryFees: P.delivery.map((o) => o.fee), storeFees: P.store.map((o) => o.fee),
       refsOk: items.every((it) => it.r.weighted || it.r.picks.every((x) => !x || x.sub || x.pi === it.r.ref)), csv: sheet });
+    announce(`נמצאו תוצאות: המומלץ ${nameOf(w)}, ${money(w.final)}, ${w.found} מתוך ${nItems} מוצרים.`);
+    saveLast();
     // the per-store detail of an item: built on first open (a 100-item list stays light)
     const list = $("itlist");
     list.addEventListener("toggle", (e) => {
       const d = e.target; if (!d.classList || !d.classList.contains("it") || !d.open) return;
       const body = d.querySelector(".it-body"); if (body.dataset.done) return;
-      const ii = +d.closest(".prod").dataset.i; body.innerHTML = itemBody(items[ii], ii); body.dataset.done = "1";
+      const ii = +d.closest(".prod").dataset.i; body.dataset.done = "1";
+      const fill = () => { body.innerHTML = itemBody(items[ii], ii); };
+      fill(); if (CODES[items[ii].r.ref] == null) ensureCodes([items[ii].r.ref]).then(fill, () => {});
       const sel = body.querySelector("select[data-i]");
       if (sel) sel.addEventListener("change", () => {
         saveChoice(items[ii], +sel.value);
@@ -939,6 +1150,7 @@ SEARCH_JS = r'''<script>
     });
   }
   // automated checks only (?qa in the address): the numbers behind the screen, nothing else
+  if (/[?&]qa\b/.test(location.search) && performance.setResourceTimingBufferSize) performance.setResourceTimingBufferSize(5000);
   const QA = (o) => { if (/[?&]qa\b/.test(location.search)) window.__qa = o; };
 
   // Excel: a CSV file (UTF-8 with BOM, so Excel shows Hebrew) - the options and every product line
@@ -954,7 +1166,7 @@ SEARCH_JS = r'''<script>
     out.push([], ["מוצר מבוקש", "חנות", "המוצר בחנות", "ברקוד / קוד", "כמות", "מחיר ליחידה (₪)", "סה\"כ (₪)", "תחליף?", "תאריך המחיר"]);
     const seen = new Set(), sis = rank.map((o) => o.si).filter((si) => (seen.has(si) ? false : seen.add(si)));
     items.forEach((it) => sis.forEach((si) => { const st = S[si], x = it.r.picks[si];
-      out.push(x ? [it.text, st.name, PRODUCTS[x.pi][1], String(PRODUCTS[x.pi][0]), it.r.units, x.price.toFixed(2), x.total.toFixed(2), x.sub ? "כן" : "", st.date]
+      out.push(x ? [it.text, st.name, dn(PRODUCTS[x.pi][1]), CODES[x.pi] ?? "", it.r.units, x.price.toFixed(2), x.total.toFixed(2), x.sub ? "כן" : "", st.date]
                  : [it.text, st.name, "חסר בחנות", "", "", "", "", "", st.date]); }));
     return out.map((r) => r.map(q).join(",")).join("\r\n");
   }
@@ -970,13 +1182,16 @@ SEARCH_JS = r'''<script>
       const sz = (pi) => { const v = amount(PRODUCTS[pi][1]); return v ? (v >= 1000 ? `${v / 1000} ${/ליטר|ל'|מ"?ל|מל/.test(PRODUCTS[pi][1]) ? "ליטר" : 'ק"ג'}` : `${v} גרם/מ"ל`) : ""; };
       const group = (it, li) => `<fieldset class=pk-item><legend>${esc(it.text)}${it.spread > 0.15 ? ` <small>· הפרש מחיר עד ${Math.round(it.spread * 100)}%</small>` : ""}</legend>
         ${it.r.cands.slice(0, many ? 4 : 6).map((pi, j) => `<label class=pk-opt><input type=radio name=pk${li} value=${pi}${j === 0 ? " checked" : ""} data-default="${j === 0 ? 1 : 0}">
-          <span><b>${esc(PRODUCTS[pi][1])}</b><small>${[PRODUCTS[pi][4], sz(pi)].filter(Boolean).map(esc).join(" · ")}${PRODUCTS[pi][4] || sz(pi) ? " · " : ""}${it.r.med.get(pi) ? `בערך ${money(it.r.med.get(pi))} · ` : ""}נמכר ב-${CH(pi)} ${CH(pi) === 1 ? "רשת" : "רשתות"} · ב-${it.r.avail.get(pi) || 0} סניפים באזור${exclusive(pi) ? " · <i>מוצר של רשת אחת</i>" : ""}</small></span></label>`).join("")}</fieldset>`;
+          <span><b>${esc(dn(PRODUCTS[pi][1]))}</b><small>${[PRODUCTS[pi][4], sz(pi)].filter(Boolean).map(esc).join(" · ")}${PRODUCTS[pi][4] || sz(pi) ? " · " : ""}${it.r.med.get(pi) ? `בערך ${money(it.r.med.get(pi))} · ` : ""}נמכר ב-${CH(pi)} ${CH(pi) === 1 ? "רשת" : "רשתות"} · ב-${it.r.avail.get(pi) || 0} סניפים באזור${exclusive(pi) ? " · <i>מוצר של רשת אחת</i>" : ""}</small></span></label>`).join("")}</fieldset>`;
       const all = [...real, ...auto];
       dlg.querySelector(".pk-count").textContent = `${real.length} ${real.length === 1 ? "שורה" : "שורות"} לבחירה${auto.length ? ` · ${auto.length} נבחרו אוטומטית` : ""}`;
       dlg.querySelector(".pk-body").innerHTML = real.map((it, li) => group(it, li)).join("")
         + (auto.length ? `<details class=pk-auto><summary>נבחרו אוטומטית (${auto.length}) - האפשרויות כמעט זהות במחיר ובגודל. לבדיקה</summary>${auto.map((it, j) => group(it, real.length + j)).join("")}</details>` : "");
+      const opener = document.activeElement && document.activeElement !== document.body ? document.activeElement : $("go");
       const finish = (ok, defaults) => {
         if (dlg.open) dlg.close();
+        // focus back where it was (the button is enabled again by then), or to the results
+        setTimeout(() => { const t = ok ? $("out") : opener; if (t && t.focus) t.focus({ preventScroll: !ok }); }, 60);
         if (!ok) return done(null);
         const m = new Map(), keep = $("pk-save").checked;
         all.forEach((it, li) => {
@@ -989,6 +1204,13 @@ SEARCH_JS = r'''<script>
       $("pk-all").onclick = () => finish(true, true);
       $("pk-cancel").onclick = () => finish(false);
       dlg.oncancel = (e) => { e.preventDefault(); finish(false); };
+      dlg.onkeydown = (e) => {  // a real modal: Tab / Shift+Tab stay inside the dialog
+        if (e.key !== "Tab") return;
+        const f = [...dlg.querySelectorAll("button,input,select,textarea,summary,a[href],[tabindex='0']")].filter((x) => !x.disabled && x.offsetParent !== null);
+        if (!f.length) return;
+        const i = f.indexOf(document.activeElement), n = e.shiftKey ? (i <= 0 ? f.length - 1 : i - 1) : (i === f.length - 1 || i < 0 ? 0 : i + 1);
+        e.preventDefault(); f[n].focus();
+      };
       dlg.showModal();
       const first = dlg.querySelector("input:checked"); if (first) first.focus();
     });
@@ -997,8 +1219,9 @@ SEARCH_JS = r'''<script>
   // every branch in the price data within the distance (all chains, no cap), the delivery services, and branches with no
   // location in the chosen locality (listed apart). Kept loaded: a smaller distance later is only a filter.
   async function loadStores(home, radius, town) {
+    await ensureTiles(home.xy, radius);
     const conv = showConv();
-    let chosen = STORES.map((st, i) => ({ ...st, i, km: st.kind === "delivery" ? 0 : st.la == null ? null : km(home.xy, [st.la, st.lo]) }))
+    let chosen = STORES.map((st) => ({ ...st, i: REFKEY.get(st.ref), km: st.kind === "delivery" ? 0 : st.la == null ? null : km(home.xy, [st.la, st.lo]) }))
       .filter((st) => !/ליקוט|\bBE\d*\b/i.test(st.name))  // picking centres, beauty branches: not shops
       .filter((st) => conv || st.kind !== "convenience")
       .filter((st) => st.kind === "delivery" || (st.km != null ? st.km <= radius : !!town && L(st.addr || "").includes(town)))
@@ -1010,10 +1233,15 @@ SEARCH_JS = r'''<script>
     if (capped) { const keep = new Set(located.slice(0, MAX_BRANCHES)); chosen = chosen.filter((st) => st.kind === "delivery" || st.unknown || keep.has(st)); }
     const toLoad = chosen.filter((st) => !fileCache.has(st.i)).length;
     if (toLoad > 40) $("out").innerHTML = `<div class=notice role=status>טוען מחירים מ-${toLoad} סניפים…${toLoad > 200 ? " (מרחק גדול באזור צפוף - זה עלול לקחת כמה שניות)" : ""}</div>`;
-    const rows = await Promise.all(chosen.map(async (st) => { if (!fileCache.has(st.i)) fileCache.set(st.i, await get(`data/s/${st.i}.json`)); return fileCache.get(st.i); }));
-    // product -> stores and prices, once (a long list in a dense area no longer rescans every store per line)
-    const byProduct = new Map();
-    rows.forEach((r, si) => r.forEach(([pi, price]) => { let a = byProduct.get(pi); if (!a) byProduct.set(pi, (a = [])); a.push(si, price); }));  // flat: si, price, si, price…
+    const rows = await Promise.all(chosen.map((st) => { if (!fileCache.has(st.i)) fileCache.set(st.i, branchPrices(st)); return fileCache.get(st.i); }));
+    await ensureCatalog();
+    // product -> [store, price, store, price...]: looked up when the search asks for a product (binary search in each
+    // branch's sorted list), cached - no up-front pass over every price of every branch
+    const memo = new Map();
+    const byProduct = { get: (pi) => { let a = memo.get(pi); if (a) return a; a = [];
+      for (let si = 0; si < rows.length; si++) { const ids = rows[si].ids; let lo = 0, hi = ids.length - 1;
+        while (lo <= hi) { const m = (lo + hi) >> 1, v = ids[m]; if (v === pi) { a.push(si, rows[si].pr[m] / 100); break; } if (v < pi) lo = m + 1; else hi = m - 1; } }
+      memo.set(pi, a); return a; } };
     DATA = { stores: chosen, s: rows, byProduct, radius, town, conv, capped };
   }
   // a failure the user can act on, in Hebrew
@@ -1024,38 +1252,32 @@ SEARCH_JS = r'''<script>
   }
 
   async function search() {
-    if (!STORES) { $("out").innerHTML = `<div class=notice role=alert>נתוני המחירים עדיין לא נטענו. רעננו את העמוד ונסו שוב.</div>`; return; }
+    if (!MAN) { $("out").innerHTML = `<div class=notice role=alert>נתוני המחירים עדיין לא נטענו. רעננו את העמוד ונסו שוב.</div>`; return; }
     const p = GEO ? null : place();
     if (!p && !GEO) { $("out").innerHTML = `<div class=notice>בחרו יישוב מהרשימה (או "השתמשו במיקום הנוכחי שלי").</div>`; $("city").focus(); return; }
     if (p && $("street").value.trim() && !STREETS.some((x) => L(x) === L($("street").value))) { $("out").innerHTML = `<div class=notice>בחרו רחוב מהרשימה (או השאירו ריק).</div>`; return; }
     const lines = $("q").value.split(/\n|,(?!\d)|(?<!\d),/).map((l) => l.trim()).filter(Boolean);
     if (!lines.length) { $("out").innerHTML = `<div class=notice>כתבו לפחות מוצר אחד.</div>`; return; }
     const radius = +$("rad").value;
-    $("out").innerHTML = `<div class=notice role=status>${PRODUCTS ? "מחפש…" : "טוען את קטלוג המוצרים (רק בפעם הראשונה)…"}</div>`;
+    $("out").innerHTML = `<div class=notice role=status>${catalog ? "מחפש…" : "טוען את קטלוג המוצרים (רק בפעם הראשונה)…"}</div>`;
+    const t0 = performance.now(), PH = {}, ph = (k) => { PH[k] = Math.round(performance.now() - t0); if (/[?&]qa\b/.test(location.search)) window.__ph = PH; };
     const home = { ...(GEO ? { xy: GEO.xy, label: "המיקום הנוכחי שלך" } : await homePoint(p)), radius };
-    if (!PRODUCTS) {
-      PRODUCTS = await get("data/products.json");
-      WORDS = PRODUCTS.map((x) => N(prep(x[1]).replace(/\d+(?:\.\d+)?%/g, " ")).split(" "));
-      PCT = PRODUCTS.map((x) => pct(x[1]));
-      KEYIDX = new Map(PRODUCTS.map((x, i) => [x[0], i]));
-      // word index: the first 3 letters of each product word -> products (a 150-line list no longer scans 130k products per line)
-      WIDX = new Map();
-      WORDS.forEach((ws, pi) => ws.forEach((w) => { if (w.length < 2) return; const k = w.slice(0, 3); let a = WIDX.get(k); if (!a) WIDX.set(k, (a = [])); if (a[a.length - 1] !== pi) a.push(pi); }));
-      try { CTRL = await get("data/controlled.json"); } catch { CTRL = {}; }  // optional: the page works without it
-      Object.entries(await get("data/refs.json")).forEach(([k, v]) => {
-        const pk = pct(k), words = N(prep(k).replace(/\d+(?:\.\d+)?%/g, " ")).split(" ").filter((w) => w.length > 1 && !/^\d+$/.test(w) && !UNITW.test(w));
-        REFS.set(words.join(" ") + "|" + (pk ?? ""), v);
-      });
-    }
-    await loadStores(home, radius, p ? L(p.n) : null);
-    vocab();
-    const parsed = lines.map(parseLine), wrong = parsed.filter((it) => it.bad);
+    ph("home");
+    // a long list ends up reading nearly every product shard: start them now, alongside the key files
+    if (lines.length > 40) ensureCatalog().then(() => ensureRows(MAN.shards.map((_, s) => s * MAN.shard_n), "low")).catch(() => {});  // low: the key files first
+    await Promise.all([loadStores(home, radius, p ? L(p.n) : null).then(() => ph("stores")), ensureKeys(listKeys(lines.join(" "))).then(() => ph("keys"))]);
+    vocab(); ph("vocab");
+    NEED_BOTH.clear();
+    let parsed = lines.map(parseLine);
+    if (NEED_BOTH.size) { await ensureRows([...NEED_BOTH].flatMap((k) => [...KMAP.get(k).ids])); NEED_BOTH.clear(); parsed = lines.map(parseLine); }
+    const wrong = parsed.filter((it) => it.bad);
     // the same line twice: one line, twice the amount
     const seenLine = new Map(), good = [];
     parsed.filter((it) => !it.bad).forEach((it) => {
       const k = [it.q.join(" "), it.pct, it.amt, it.qty, it.kg].join("|"), m = seenLine.get(k);
       if (m) m.mult = (m.mult || 1) + 1; else { seenLine.set(k, it); good.push(it); }
     });
+    ph("parse");
     const dups = good.filter((it) => it.mult > 1);
     dups.forEach((it) => { it.text = `${it.text} (×${it.mult})`; });
     const latin = wrong.some((it) => /[a-z]/i.test(it.text));
@@ -1064,7 +1286,25 @@ SEARCH_JS = r'''<script>
       + (dups.length ? `<div class=notice>שורות כפולות אוחדו: ${dups.map((it) => esc(it.text)).join(", ")}.</div>` : "")
       + (english.length ? `<div class=notice>שורות באנגלית: ${english.map((it) => `"${esc(it.text)}"`).join(", ")} - שמות המוצרים בקבצי הרשתות כתובים בעברית, ולכן ייתכן שנמצא מוצר אחר. מומלץ לכתוב בעברית.</div>` : "");
     if (!good.length) { $("out").innerHTML = wrongBox; return; }
-    let solved = good.map((it) => { const c = loadChoice(it); return { ...it, r: solve(it, c), chosen: c !== undefined }; });
+    // the buckets of the parsed words, of earlier choices and of known reference products
+    const more = new Set();
+    good.forEach((it) => { [...it.q, ...(it.alt || [])].forEach((w) => { if (w.length >= 2) more.add(w.slice(0, 3)); });
+      try { const c = (localStorage.getItem(choiceKey(it)) || "").split("	")[1]; if (c) more.add(c); } catch {}
+      const r = REFS.get(it.q.join(" ") + "|" + (it.pct ?? "")); if (r !== undefined && REFKEYS.has(r)) more.add(REFKEYS.get(r)); });
+    await ensureKeys(more); ph("keys2");
+    await ensureRows(needRows(good)); ph("rows");  // head-first: the products whose name starts with each item's first word
+    try { localStorage.setItem("lastxy", JSON.stringify(home.xy)); } catch {}
+    // saved choices are stored by barcode: the code file of each one's head block (only when a choice exists)
+    const chosenIds = good.flatMap((it) => { const cw = choiceWord(it), ce = cw && KMAP.get(cw); return ce ? [ce.hs, ce.hs + ce.hn - 1] : []; });
+    if (chosenIds.length) { await ensureCodes(chosenIds); }
+    const solveIt = (it) => { const c = loadChoice(it); return { ...it, r: solve(it, c), chosen: c !== undefined }; };
+    let solved = good.map(solveIt); ph("solve");
+    const full = solved.filter((it) => !it.chosen && needFull(it));  // no head product fits: all its candidates
+    if (full.length) {
+      await ensureRows(full.flatMap((it) => [...seedIds(it.q), ...seedIds(it.alt)]));
+      solved = solved.map((it) => (full.includes(it) ? solveIt(it) : it));
+      ph("full:" + full.length);
+    }
     // several different products for a line (and no earlier choice): ask, don't guess
     const ask = solved.filter((it) => !it.chosen && !it.r.known && it.r.ref != null && !it.r.weighted && it.r.cands.length > 1);
     // rows whose options really differ (price spread > 15% or different sizes) are asked, the biggest difference first;
@@ -1077,9 +1317,19 @@ SEARCH_JS = r'''<script>
     });
     const real = ask.filter((it) => it.meaningful).sort((x, y) => y.spread - x.spread), auto = ask.filter((it) => !it.meaningful);
     let picked = new Map(auto.map((it) => [it, it.r.ref]));
+    ph("ask:" + real.length + "/" + auto.length);
+    if (/[?&]qa\b/.test(location.search)) {  // speed check: the files this search loaded, by kind
+      const T0 = performance.timeOrigin + t0, res = {};
+      performance.getEntriesByType("resource").filter((e) => performance.timeOrigin + e.startTime >= T0 - 5 && /\/d\//.test(e.name)).forEach((e) => {
+        const k = (e.name.match(/\/d\/([a-z]+)\//) || [, "top"])[1], r = res[k] || (res[k] = { n: 0, kb: 0, cached: 0, wait: 0, end: 0 });
+        r.n++; r.kb += e.transferSize / 1024; if (!e.transferSize) r.cached++; r.wait += Math.max(0, e.requestStart - e.startTime);
+        r.end = Math.max(r.end, Math.round(e.responseEnd - t0)); });
+      Object.values(res).forEach((r) => { r.kb = Math.round(r.kb); r.wait = Math.round(r.wait); });
+      PH.res = res; window.__ph = PH;
+    }
     if (real.length) {
       picked = await askPicker(real, auto);
-      if (!picked) { $("out").innerHTML = `<div class=notice>הבחירה בוטלה. אפשר לשנות את הרשימה וללחוץ שוב על "השוו מחירים".</div>`; return; }
+      if (!picked) { $("out").innerHTML = `<div class=notice>הבחירה בוטלה. אפשר לשנות את הרשימה וללחוץ שוב על "השווה".</div>`; return; }
     }
     solved = solved.map((it) => {
       if (!picked.has(it)) return it;
@@ -1090,14 +1340,63 @@ SEARCH_JS = r'''<script>
     if (wrongBox) $("out").insertAdjacentHTML("afterbegin", wrongBox);
   }
 
+  const goLabel = $("go").innerHTML;
   $("go").addEventListener("click", async () => {
     $("go").disabled = true; $("go").textContent = "מחפש…"; $("out").setAttribute("aria-busy", "true");
     try { await search(); } catch (e) { showError(e); }
-    $("go").disabled = false; $("go").textContent = "השוו מחירים"; $("out").removeAttribute("aria-busy");
+    $("go").disabled = false; $("go").innerHTML = goLabel; $("out").removeAttribute("aria-busy");
+    if (LAST && $("out").querySelector(".cards")) { whereOpen(false); $("results").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); }
   });
-  $("clear").addEventListener("click", () => { $("q").value = ""; $("out").innerHTML = ""; $("q").focus(); });
-  if (["127.0.0.1", "localhost"].includes(location.hostname)) $("local-tools").hidden = false;  // same page; on the PC also a link to the full tool
-  init();
+  $("clear").addEventListener("click", () => { $("q").value = ""; $("out").innerHTML = ""; LAST = null; try { localStorage.removeItem("lastsearch"); } catch {} $("q").focus(); });
+  // ---------- app shell: the location chip in the top bar opens / closes the location panel ----------
+  function announce(t) { const a = $("announce"); a.textContent = ""; setTimeout(() => { a.textContent = t; }, 50); }
+  function locLabel() {
+    const p = place(), r = $("rad").value;
+    $("loc-label").textContent = GEO ? `המיקום שלי · ${r} ק"מ` : p ? `${p.n} · ${r} ק"מ` : "בחרו מיקום";
+  }
+  function whereOpen(open) {
+    $("where").hidden = !open; $("loc-btn").setAttribute("aria-expanded", open ? "true" : "false");
+  }
+  $("loc-btn").addEventListener("click", () => {
+    const open = $("where").hidden; whereOpen(open);
+    if (open) { $("where").scrollIntoView({ block: "nearest" }); ($("city").disabled ? $("geo") : $("city")).focus(); }
+  });
+  ["change", "input"].forEach((ev) => { $("city").addEventListener(ev, locLabel); $("rad").addEventListener(ev, locLabel); });
+  $("geo").addEventListener("click", () => setTimeout(locLabel, 0));
+  // ---------- offline: the last search is kept on this phone only, and runs again on the saved data ----------
+  function saveLast() {
+    if (GEO) return;  // the browser's location is never saved
+    try { localStorage.setItem("lastsearch", JSON.stringify({ q: $("q").value, city: $("city").value, street: $("street").value,
+      num: $("num").value, at: new Date().toISOString().slice(0, 10), data: MAN && MAN.date })); } catch {}
+    try {  // the data files this search used: the service worker keeps them for offline use
+      const sw = navigator.serviceWorker && navigator.serviceWorker.controller;
+      if (sw) sw.postMessage({ keep: performance.getEntriesByType("resource").map((e) => e.name).filter((u) => u.includes("/d/")) });
+    } catch {}
+  }
+  function offlineBanner(last) {
+    const box = $("offline"); box.replaceChildren();
+    if (navigator.onLine) return;
+    const d = document.createElement("div"); d.className = "offline"; d.setAttribute("role", "status");
+    const dh = (x) => String(x || "").split("-").reverse().join(".");
+    d.textContent = last ? `אין חיבור לאינטרנט – מוצגות התוצאות האחרונות שנשמרו בטלפון (חיפוש מ-${dh(last.at)}, מחירים מ-${dh(last.data)}).`
+      : "אין חיבור לאינטרנט – אפשר להשוות רק על נתונים שכבר נשמרו בטלפון.";
+    box.append(d);
+  }
+  async function restoreOffline() {
+    let last = null;
+    try { last = JSON.parse(localStorage.getItem("lastsearch") || "null"); } catch {}
+    offlineBanner(last);
+    if (navigator.onLine || !last || !last.q) return;
+    $("q").value = last.q; $("city").value = last.city || ""; $("num").value = last.num || "";
+    await cityPicked(); $("street").value = last.street || ""; locLabel();
+    $("go").click();
+  }
+  window.addEventListener("online", () => offlineBanner(null));
+  window.addEventListener("offline", () => { let last = null; try { last = JSON.parse(localStorage.getItem("lastsearch") || "null"); } catch {} offlineBanner(last); });
+  // installable app + fast repeat visits: the service worker (sw.js) keeps the app and the hashed data files
+  if ("serviceWorker" in navigator && location.protocol !== "file:")
+    window.addEventListener("load", () => setTimeout(() => navigator.serviceWorker.register("sw.js").catch(() => {}), 4000));
+  init().then(() => { locLabel(); if (!navigator.onLine) restoreOffline(); });
 })();
 </script>
 '''
@@ -1105,32 +1404,45 @@ SEARCH_JS = r'''<script>
 
 def app_js():
     """The page's script (SEARCH_JS without its tags), served as site/app.js - CSP: no inline scripts."""
-    js = SEARCH_JS.strip()
+    js = SEARCH_JS.replace("/*NORM_JS*/", NORM_JS).replace("/*DISPLAY_JS*/", display_name.JS).strip()   # site-v2: the shared normalizer (family/norm.js) inlined
     assert js.startswith("<script>") and js.endswith("</script>")
     return js[len("<script>"):-len("</script>")].strip() + "\n"
 
 
 def write_assets():
-    """site/app.js + site/lib/leaflet/ (self-hosted, byte-identical to the cdnjs release)."""
+    """site/app.js + site/lib/leaflet/ (self-hosted, byte-identical to the cdnjs release) + the installable-app files:
+    manifest.webmanifest, icons/ (generated), sw.js (service worker)."""
     import shutil
+    import pwa
     (SITE / "app.js").write_text(app_js(), encoding="utf-8", newline="\n")
+    pwa.write(SITE, app_version())
     lib = SITE / "lib" / "leaflet"
     lib.mkdir(parents=True, exist_ok=True)
     for f in (ROOT / "family" / "static" / "leaflet").glob("*"):
         shutil.copyfile(f, lib / f.name)
 
 
+def app_version():
+    import hashlib
+    return hashlib.sha256(app_js().encode("utf-8")).hexdigest()[:10]
+
+
 def render(jobs, titles, stamp):
     e = html.escape
-    import hashlib
-    APP_VERSION = hashlib.sha256(app_js().encode("utf-8")).hexdigest()[:10]
+    APP_VERSION = app_version()
     try:  # the Kaggle credit appears only on days the published data contains Kaggle-sourced branches
         import integrity
         credit = integrity.kaggle_credit(json.loads((SITE / "data" / "stores.json").read_text(encoding="utf-8")).get("stores"))
     except (OSError, ValueError, ImportError):
         credit = ""
+    try:  # the freshness notice is in the page from the start (the script shows the same lines): nothing moves
+        lines = json.loads((SITE / "data" / "health.json").read_text(encoding="utf-8")).get("notice") or []
+    except (OSError, ValueError):
+        lines = []
+    notice = f'<div class=notice role=status>{"<br>".join(e(str(x)) for x in lines)}</div>' if lines else ""
     stores_all = (jobs[0]["result"].get("stores") or []) if jobs else []
-    medal = {1: "🥇", 2: "🥈", 3: "🥉"}
+    medal = {n: f"<span class=medal>{n}</span>" for n in (1, 2, 3)}
+    trophy = '<svg class=ic aria-hidden=true focusable=false><use href="#i-trophy"/></svg>'
     sections, tabs = [], []
     for n, (job, title) in enumerate(zip(jobs, titles), start=1):
         r = job["result"]
@@ -1164,7 +1476,7 @@ def render(jobs, titles, stamp):
                      and any(s["store"] == p["store"] for s in stores)]
             best = min(picks, key=lambda p: p["line_total_ils"]) if picks else None
             mine = next((p for p in it.get("picks") or [] if p["store"] == w.get("store")), None)
-            here = (f'<span>{e(mine["product"])}{" <i>תחליף</i>" if mine.get("substitute") else ""}</span>'
+            here = (f'<span>{e(display_name.clean(mine["product"]))}{" <i>תחליף</i>" if mine.get("substitute") else ""}</span>'
                     f'<b>{money(mine["line_total_ils"])}</b>') if mine and mine.get("product") else '<span class=muted>לא נמצא בחנות הזולה</span><b>—</b>'
             cheap = (f'הכי זול: {e(best["store"])} · {money(best["line_total_ils"])}' if best else "לא נמצא באף חנות")
             products.append(f'<li class=prod><div class=pname>{e(it["requested"])}</div><div class=pline>{here}</div>'
@@ -1177,7 +1489,7 @@ def render(jobs, titles, stamp):
 <section class=list id=list{n}>
   <div class=list-head><h2>{e(title)}</h2><span class=pill>מחירים מ-{e(date_txt)}</span></div>
   <div class=hero>
-    <div class=hero-tag>🏆 הסל הכי זול</div>
+    <div class=hero-tag>{trophy} הסל הכי זול</div>
     <div class=hero-store>{e(w.get("store") or "—")}</div>
     <div class=hero-where>{where_w}</div>
     <div class=hero-total>{money(w.get("total_ils"))}</div>
@@ -1197,33 +1509,44 @@ def render(jobs, titles, stamp):
 </section>""")
     return f"""<!doctype html><html lang=he dir=rtl><head><meta charset=utf-8>
 <meta name=viewport content="width=device-width,initial-scale=1"><meta name=robots content="noindex,nofollow">
-<meta name=theme-color content="#0d7a5c"><title>איפה הכי זול לקנות</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self' https://nominatim.openstreetmap.org; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
-<link rel=icon href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛒</text></svg>">
-<style>{PAGE_CSS}</style></head><body><a class=skip href="#q">דילוג לרשימת הקניות</a><main>
-<header><div class=logo aria-hidden=true>🛒</div><div><h1>איפה הכי זול לקנות?</h1>
-<p>עודכן {e(stamp)} · מחירי מדף מהקבצים הרשמיים של הרשתות (בלי מבצעים ומחירי מועדון)</p></div></header>
-<div id=databanner></div><div id=freshness></div>
-<section class=list id=search aria-labelledby=search-title>
-  <div class=list-head><h2 id=search-title>השוואת מחירים</h2><span class=pill id=datapill>טוען נתונים…</span></div>
-  <div class=step><span class=num aria-hidden=true>1</span>איפה קונים?</div>
+<meta name=theme-color content="#0d7a5c" media="(prefers-color-scheme: light)"><meta name=theme-color content="#0e1311" media="(prefers-color-scheme: dark)">
+<title>איפה הכי זול לקנות</title><link rel=manifest href="manifest.webmanifest"><link rel=apple-touch-icon href="icons/icon-192.png">
+<meta name=color-scheme content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self' https://nominatim.openstreetmap.org; font-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
+<link rel=icon href="icons/icon.svg" type="image/svg+xml">
+<style>{PAGE_CSS}</style></head><body>{ICON_SPRITE}<a class=skip href="#q">דילוג לרשימת הקניות</a>
+<header class=topbar><div class=bar>
+  <div class=brand><span class=logo aria-hidden=true><svg class=ic aria-hidden=true focusable=false><use href="#i-cart"/></svg></span><h1>איפה הכי זול לקנות?</h1></div>
+  <button type=button id=loc-btn class=locchip aria-expanded=true aria-controls=where><svg class=ic aria-hidden=true focusable=false><use href="#i-pin"/></svg><span id=loc-label>בחרו מיקום</span><span class=sr-only> – שינוי מיקום</span></button>
+</div></header>
+<main id=main>
+<p class=intro>עודכן {e(stamp)} · מחירי מדף (בלי מבצעים ומחירי מועדון)</p>
+<div id=databanner></div><div id=freshness>{notice}</div><div id=offline></div>
+<section id=where class=panel aria-labelledby=where-title>
+  <h2 id=where-title><svg class=ic aria-hidden=true focusable=false><use href="#i-pin"/></svg>איפה קונים?</h2>
   <div class=addr>
-    <div class="wide geo-row"><button type=button id=geo class="btn small" aria-pressed=false>📍 השתמשו במיקום הנוכחי שלי</button><span id=geo-status class=fine role=status></span></div>
+    <div class="wide geo-row"><button type=button id=geo class="btn small" aria-pressed=false><svg class=ic aria-hidden=true focusable=false><use href="#i-locate"/></svg>השתמשו במיקום הנוכחי שלי</button><span id=geo-status class=fine role=status></span></div>
     <label class="ac wide" for=city>עיר / יישוב / אזור<input id=city role=combobox aria-autocomplete=list aria-expanded=false aria-controls=city-list autocomplete=off autocorrect=off spellcheck=false placeholder="התחילו להקליד ובחרו מהרשימה"><div id=city-list class=ac-list role=listbox aria-label="יישובים" hidden></div></label>
     <label class="ac wide" for=street>רחוב (לא חובה)<input id=street role=combobox aria-autocomplete=list aria-expanded=false aria-controls=street-list autocomplete=off autocorrect=off spellcheck=false disabled placeholder="בחרו יישוב קודם"><div id=street-list class=ac-list role=listbox aria-label="רחובות" hidden></div></label>
     <label for=num>מספר בית<input id=num inputmode=numeric maxlength=5 placeholder="לא חובה"></label>
-    <label for=rad>מרחק מקסימלי מהבית<select id=rad><option value=2>2 ק"מ</option><option value=5 selected>5 ק"מ</option><option value=10>10 ק"מ</option><option value=20>20 ק"מ</option></select></label>
-    <fieldset class="wide mode"><legend>איך קונים?</legend>
-      <label class=seg><input type=radio name=mode value=both checked> ⚖️ גם וגם – האפשרות הכי טובה</label>
-      <label class=seg><input type=radio name=mode value=store> 🚗 אני נוסע לחנות</label>
-      <label class=seg><input type=radio name=mode value=delivery> 🚚 משלוח</label></fieldset>
+    <label for=rad>מרחק מקסימלי<select id=rad><option value=2>2 ק"מ</option><option value=5 selected>5 ק"מ</option><option value=10>10 ק"מ</option><option value=20>20 ק"מ</option></select></label>
     <label class="wide conv"><input type=checkbox id=conv> הצג גם חנויות נוחות (חנויות של תחנות דלק וכדומה)</label>
   </div>
-  <div class=step><span class=num aria-hidden=true>2</span><label for=q>מה קונים?</label></div>
+</section>
+<section id=search class=panel aria-labelledby=search-title>
+  <div class=list-head><h2 id=search-title><svg class=ic aria-hidden=true focusable=false><use href="#i-list"/></svg><label for=q>מה קונים?</label></h2><span class=pill id=datapill>טוען נתונים…</span></div>
   <p class=hint id=q-hint>מוצר בכל שורה, אפשר עם כמות: "10 מלפפונים", "חלב 2".</p>
-  <textarea id=q rows=6 aria-describedby=q-hint placeholder="חלב 3%&#10;10 מלפפונים&#10;במבה&#10;קפה טורקי"></textarea>
-  <div class=actions><button id=go class="btn primary" type=button>השוו מחירים</button><button id=clear class=btn type=button>ניקוי</button></div>
-  <div id=out aria-live=polite></div>
+  <textarea id=q rows=7 aria-describedby=q-hint placeholder="חלב 3%&#10;10 מלפפונים&#10;במבה&#10;קפה טורקי"></textarea>
+</section>
+<section id=results aria-labelledby=res-title>
+  <h2 id=res-title class=sr-only>תוצאות ההשוואה</h2>
+  <fieldset class=segmented><legend>איך קונים?</legend>
+    <label><input type=radio name=mode value=both checked><svg class=ic aria-hidden=true focusable=false><use href="#i-scale"/></svg>גם וגם</label>
+    <label><input type=radio name=mode value=store><svg class=ic aria-hidden=true focusable=false><use href="#i-car"/></svg>בחנות</label>
+    <label><input type=radio name=mode value=delivery><svg class=ic aria-hidden=true focusable=false><use href="#i-truck"/></svg>משלוח</label></fieldset>
+  <div id=out tabindex=-1></div>
+</section>
+<p id=announce class=sr-only aria-live=polite></p>
   <dialog id=picker aria-labelledby=pk-title>
     <h2 id=pk-title>התכוונת ל...?</h2>
     <p class=hint>לכמה שורות מתאימים כמה מוצרים שונים. בחרו את המוצר שהתכוונתם אליו (מסומן מראש: הנמכר בהכי הרבה רשתות).</p>
@@ -1233,29 +1556,30 @@ def render(jobs, titles, stamp):
     <div class=actions><button id=pk-all class="btn primary" type=button>קבל את כל ההצעות</button><button id=pk-ok class=btn type=button>השוו עם הבחירות שלי</button><button id=pk-cancel class=btn type=button>ביטול</button></div>
   </dialog>
 </section>
-<details class="list how"><summary>ℹ️ איך ההשוואה עובדת</summary><ul>
+<details class="panel how"><summary><svg class=ic aria-hidden=true focusable=false><use href="#i-info"/></svg>איך ההשוואה עובדת</summary><ul>
   <li><b>סוג המחיר:</b> מחיר מדף, בלי מבצעים ומחירי מועדון. תאריך המחירים מופיע בתוצאות.</li>
   <li><b>התאמה לפי ברקוד:</b> כל מוצר מושווה לפי הברקוד שלו בכל החנויות. מוצר שנמכר רק ברשת אחת (מותג פרטי או קוד פנימי של הרשת) לא משמש בסיס להשוואה, כדי שלא ייתן לרשת אחת יתרון לא הוגן.</li>
-  <li><b>תחליף:</b> כשבחנות אין את אותו ברקוד, נלקח מוצר מאותו סוג ובגודל דומה, ומסומן "תחליף". מותג פרטי של רשת לא משמש תחליף. פירות וירקות מושווים לפי שם ומשקל.</li>
+  <li><b>תחליף:</b> כשבחנות אין את אותו ברקוד, נלקח מוצר מאותו סוג ובגודל דומה, ומסומן "תחליף". מותג פרטי של רשת לא משמש תחליף. פירות וירקות מושווים לפי שם ומשקל; ירק שנמכר בלי משקל נספר כ-150 גרם ליחידה.</li>
   <li><b>מוצר חסר:</b> מסומן "חסר" ליד החנות. החנויות מדורגות קודם לפי מספר המוצרים שנמצאו, וההשוואה ביניהן נעשית רק על המוצרים שיש בכולן (הסל המשותף); הסכום המלא מוצג בנפרד.</li>
   <li><b>שלוש דרכים לקנות:</b> "🚗 אני נוסע לחנות" - רק חנויות, בלי דמי משלוח, עם מרחק, זמן נסיעה וניווט. "🚚 משלוח" - רק רשתות שמוכרות באינטרנט, עם דמי משלוח, בלי זמן נסיעה. "⚖️ גם וגם" (ברירת המחדל) - החנות הכי זולה מול המשלוח הכי זול, זה לצד זה, על המוצרים שיש בשניהם; המומלץ הוא המחיר הסופי הנמוך יותר (מוצרים + דמי משלוח). לזמן שלכם לא ניתן ערך כספי - מופיעה שורה אחת: בכמה המשלוח יקר או זול, וכמה נסיעה הוא חוסך.</li>
   <li><b>מרחק:</b> המרחק לא משנה את הדירוג - הוא רק מסנן. נכללים כל הסניפים בנתונים (מכל הרשתות, בלי הגבלת מספר) עד המרחק המקסימלי שבחרתם, בקו אוויר מהכתובת או מהמיקום הנוכחי. ההמלצה היא האפשרות הזולה ביותר על הסל המשותף. שינוי המרחק או הדרך לקנות מעדכן את התוצאות בלי חיפוש חדש.</li>
   <li><b>זמן נסיעה:</b> הערכה גסה בלבד: המרחק בקו אוויר × 1.4 (הכבישים לא ישרים), במהירות ממוצעת של 30 קמ"ש. לזמן אמיתי - כפתורי Waze / Google Maps. כשהחנות הזולה רחוקה יותר מחנות אחרת בכרטיסים, מופיעה שורה אחת: בכמה היא זולה ובכמה דקות היא רחוקה יותר. ההחלטה שלכם.</li>
-  <li><b>דמי משלוח:</b> ₪30 משוערים לכל רשת (המחיר האמיתי משתנה לפי הרשת, הסל והאזור). רשתות עם משלוח (רשימה שנבדקה ידנית, ייתכן שלא מלאה): שופרסל, רמי לוי, קרפור, ויקטורי, טיב טעם, חצי חינם, יוחננוף, קשת טעמים. לשופרסל ולטיב טעם יש קובץ מחירים של אתר המשלוחים עצמו; בשאר הרשתות מוצגים מחירי הסניף הקרוב של הרשת (עד המרחק שבחרתם) - באתר ההזמנות המחיר עשוי להיות שונה. יש לוודא באתר הרשת שמגיעים לכתובת.</li>
-  <li><b>מיקום החנויות:</b> הכתובת של כל סניף אותרה פעם אחת במפה של OpenStreetMap (בקצב של בקשה אחת לשנייה, ונשמרה במטמון). סניף שהרחוב שלו לא אותר מוצב במרכז היישוב ומסומן ≈. סניף בלי מיקום בכלל מופיע בנפרד תחת "מיקום לא ידוע", ולא נכלל בסינון לפי מרחק.</li>
+  <li><b>דמי משלוח:</b> ₪30 משוערים לכל רשת (המחיר האמיתי משתנה לפי הרשת, הסל והאזור). רשתות עם משלוח (רשימה שנבדקה ידנית, ייתכן שלא מלאה): שופרסל, רמי לוי, קרפור, ויקטורי, טיב טעם, חצי חינם, יוחננוף, קשת טעמים. בשופרסל ובטיב טעם מוצגים מחירי אתר המשלוחים עצמו; בשאר הרשתות מוצגים מחירי הסניף הקרוב של הרשת (עד המרחק שבחרתם) - באתר ההזמנות המחיר עשוי להיות שונה. יש לוודא באתר הרשת שמגיעים לכתובת.</li>
+  <li><b>מיקום החנויות:</b> הכתובת של כל סניף אותרה פעם אחת על המפה. סניף שהרחוב שלו לא אותר מוצב במרכז היישוב ומסומן ≈. סניף בלי מיקום בכלל מופיע בנפרד תחת "מיקום לא ידוע", ולא נכלל בסינון לפי מרחק.</li>
 {credit}  <li><b>מוצרים בפיקוח:</b> המחירים המרביים הרשמיים נבדקים כל יום. מחיר בחנות שגבוה מהמחיר המרבי (או מהמחיר היחסי לאריזה אחרת של ביצים, חלב, גבינות, אשל, גיל ושמנת) מסומן "⚠ מעל המחיר המפוקח" - זה יכול להיות טעות בקובץ או מחיר גבוה באמת.</li>
   <li><b>מחיר חריג:</b> מוצר שהמחיר החציוני שלו ברשת אחת גבוה פי 3 ויותר מברשת אחרת (ובפער של יותר מ-₪5) מסומן "⚠ מחיר חריג – כדאי לוודא", ולא נכלל בהשוואה ובחישוב החיסכון. קודי תוצרת כלליים (7290000…) מושווים רק כשגם אופן המכירה זהה (לפי ק"ג או ליחידה).</li>
   <li><b>חנויות נוחות</b> (בתחנות דלק וכדומה) מוסתרות כברירת מחדל - אפשר להציג אותן. באזור צפוף נטענים 150 הסניפים הקרובים.</li>
   <li><b>עדכניות:</b> כשהמחירים בני יותר מ-3 ימים מופיעה הודעה צהובה, ויותר מ-7 ימים - אדומה. רשת שהמחירים שלה ישנים ב-3 ימים ויותר מהרשת העדכנית ביותר לא נכללת בהמלצה. כשהחנויות בהשוואה מתאריכים שונים (פער של יותר מיומיים) זה כתוב בתוצאה.</li>
   <li><b>המיקום שלך:</b> "השתמשו במיקום הנוכחי שלי" משמש רק לחיפוש הזה, בתוך הדפדפן - לא נשמר ולא נשלח אלינו.</li>
+  <li><b>בלי אינטרנט:</b> אפשר להתקין את העמוד כאפליקציה. החיפוש האחרון (הרשימה והיישוב) נשמר רק בטלפון שלכם, כדי שאפשר יהיה לראות את התוצאות האחרונות גם בלי חיבור - עם תאריך המחירים. "ניקוי" מוחק אותו.</li>
   <li><b>בחירת מוצר:</b> כשמילה מתאימה לכמה מוצרים שונים נשאל "התכוונת ל...?". הבחירה נשמרת רק בטלפון שלכם, ואפשר לשנות אותה בפירוט לפי מוצר.</li>
   <li><b>פירוט:</b> בכל מוצר רואים איזה מוצר בדיוק נלקח בכל חנות, עם הברקוד שלו.</li>
 </ul><div id=health-table></div></details>
-{("<h2 class=section-title>📋 הרשימות השמורות</h2>" + (f'<nav class=tabs>{"".join(tabs)}</nav>' if len(tabs) > 1 else "") + "".join(sections)) if sections else ""}
-<div id=notpub></div>
-<footer>מתעדכן אוטומטית כל 3 ימים. הסל הכי זול = הסכום הנמוך ביותר לכל המוצרים יחד, מבין החנויות שיש בהן הכי הרבה מהמוצרים (כולל תחליפים).
-<span id=local-tools hidden><br><a href="/advanced">הכלי המלא במחשב (בדיקה חיה של המחירים)</a></span></footer>
+{("<h2 class=section-title><svg class=ic aria-hidden=true focusable=false><use href='#i-list'/></svg> הרשימות השמורות</h2>" + (f'<nav class=tabs>{"".join(tabs)}</nav>' if len(tabs) > 1 else "") + "".join(sections)) if sections else ""}
+<footer>הסל הכי זול = הסכום הנמוך ביותר לכל המוצרים יחד, מבין החנויות שיש בהן הכי הרבה מהמוצרים (כולל תחליפים).</footer>
 </main>
+<nav class=actionbar aria-label="פעולות"><div class=in><button id=clear class=btn type=button>ניקוי</button>
+  <button id=go class="btn primary" type=button><svg class=ic aria-hidden=true focusable=false><use href="#i-search"/></svg>השווה</button></div></nav>
 <script src="app.js?v={APP_VERSION}"></script>
 </body></html>"""
 
@@ -1332,6 +1656,16 @@ def main():
             _, data = app.export_job({**job, "plan": {**job["plan"], "address": "ליד הבית"}}, kind)
             (SITE / f"list{n}-{kind}.xlsx").write_bytes(data)
     stamp = data_stamp()
+    hp = SITE / "data" / "health.json"
+    if hp.exists():  # the notice by today's rules and today's (Israel) date - the data may have been built hours ago
+        import integrity
+        health = json.loads(hp.read_text(encoding="utf-8"))
+        health["notice"] = integrity.freshness_notice(health)
+        hp.write_text(json.dumps(health, ensure_ascii=False, indent=1), encoding="utf-8")
+    # the published data format (site/d): region tiles, chain base lists, small branch files, product shards
+    import site_pack
+    if (SITE / "data" / "stores.json").exists():
+        site_pack.pack(SITE / "data", SITE / "d")
     write_assets()
     (SITE / "index.html").write_bytes(render(jobs, titles, stamp).encode("utf-8"))  # LF, byte-identical to GitHub
     # Run diagnostics (no address): which chains failed and why, readable at <page>/status.txt
