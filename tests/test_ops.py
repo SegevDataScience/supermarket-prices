@@ -389,6 +389,11 @@ class History(unittest.TestCase):
             put("1", "20261130", [row("111", "5.00"), row("222", "7.90"), row("222", "7.90")])
             put("2", "20261130", [row("333", "3.00")])
             a = H.snapshot(c, ["shufersal:1", "shufersal:2"], "20261130", d / "a.parquet")
+            # written one branch at a time (the PC relay's memory): a row group per branch, branch table in the metadata
+            import pyarrow.parquet as pq
+            md = pq.read_metadata(d / "a.parquet")
+            self.assertEqual((md.num_row_groups, md.num_rows, a["rows"]), (2, 4, 4))
+            self.assertEqual(sorted(H._meta(d / "a.parquet")["branches"]), ["shufersal:1", "shufersal:2"])
             H.save_registry(a["registry"], d / "reg.parquet")
             put("1", "20261201", [row("111", "5.50"), row("222", "7.90"), row("444", "1.00")])  # changed, gone, new
             b = H.snapshot(c, ["shufersal:1", "shufersal:2"], "20261201", d / "b.parquet", registry=d / "reg.parquet")

@@ -4,8 +4,8 @@ A *snapshot* is every published branch's prices as of one day: for each branch, 
 to 7 days old (the same rule the build uses). It is two files:
 
   <name>.parquet        facts, one row per price: code, store ("chain:id"), dup (n-th time the code appears in that
-                        file), price and unit price as integer agorot, var (the product variant id); sorted by code
-                        then store, dictionary encoding on, zstd level 19
+                        file), price and unit price as integer agorot, var (the product variant id); one row group per
+                        branch (store order), sorted by code inside it; dictionary encoding on, zstd level 19
   <name>.items.parquet  the variant dimension: var -> name, quantity, unit, weighted flag, manufacturer - each distinct
                         description once, not repeated per row. Variant ids are stable: a registry carried from day to
                         day (the "state" snapshot holds every variant seen); a monthly full keeps only the ones it uses.
@@ -120,16 +120,17 @@ def snapshot(cache, refs, day, path, registry=None):
     Writes path (facts), items_path(path) (the variants this snapshot uses) and items_path(path)+registry update
     via the returned Registry. Returns stats."""
     cache, reg = Path(cache), Registry(registry)
-    parts, branches = [], {}  # one Arrow table per branch: Python objects exist for one branch at a time (PC relay: light)
-    for ref in sorted(set(refs)):
+
+    def branch_rows(ref):
+        """(columns, file info) of one branch, or None - Python objects for one branch at a time."""
         chain, sid = ref.split(":")
         found = I.find_tsv(cache, chain, sid, day)
         if not found:
-            continue
+            return None
         tsv, fday = found
         src = tsv.with_suffix(".src")
         fname, check = (src.read_text(encoding="utf-8").split("\t") + [""])[:2] if src.exists() else ("", "")
-        seen, n, cols = {}, 0, {c: [] for c in FACT.names}
+        seen, cols = {}, {c: [] for c in FACT.names}
         for line in tsv.read_text(encoding="utf-8").splitlines():
             if not line.strip():
                 continue
@@ -145,17 +146,31 @@ def snapshot(cache, refs, day, path, registry=None):
             cols["price"].append(price)
             cols["uprice"].append(agorot(p[6]))
             cols["var"].append(reg.id(tuple(norm(x) for x in (p[1], p[3], p[4], p[5], p[7]))))
-            n += 1
-        if n:
-            branches[ref] = {"day": I.file_day(tsv, fday), "file": fname.strip(), "check": check.strip(), "rows": n}
-            parts.append(pa.table(cols, schema=FACT))
-    t = pa.concat_tables(parts) if parts else FACT.empty_table()
-    del parts
-    t = t.sort_by([("code", "ascending"), ("store", "ascending"), ("dup", "ascending")])
-    _write(t, path, {"branches": branches, "day": day}, FACT)
-    used = set(pc.unique(t["var"]).to_pylist())
+        if not cols["code"]:
+            return None
+        return cols, {"day": I.file_day(tsv, fday), "file": fname.strip(), "check": check.strip(), "rows": len(cols["code"])}
+
+    # pass 1: the branches' file info (it goes into the file's metadata, written first) and the variant ids;
+    # pass 2: each branch parsed again, sorted, written as its own row group - memory: ONE branch, never the whole
+    # table (02.12.2026: the PC relay's concat + sort of 4 chains hit its 500 MB cap - ArrowMemoryError)
+    refs, branches, used, rows = sorted(set(refs)), {}, set(), 0
+    for ref in refs:
+        b = branch_rows(ref)
+        if b:
+            branches[ref] = b[1]
+            used.update(b[0]["var"])
+    schema = FACT.with_metadata({k: json.dumps(v) for k, v in {"branches": branches, "day": day}.items()})
+    with pq.ParquetWriter(path, schema, **{k: v for k, v in WRITE.items() if k != "row_group_size"}) as w:
+        for ref in refs:
+            if ref not in branches:
+                continue
+            cols, _ = branch_rows(ref)
+            t = pa.table(cols, schema=FACT).sort_by([("code", "ascending"), ("dup", "ascending")])
+            w.write_table(t.replace_schema_metadata(schema.metadata))
+            rows += t.num_rows
+            del cols, t
     pq.write_table(_items_table([r for r in reg.rows if r[0] in used]), items_path(path), **WRITE)
-    return {"branches": len(branches), "rows": t.num_rows, "new_vars": len(reg.new), "registry": reg}
+    return {"branches": len(branches), "rows": rows, "new_vars": len(reg.new), "registry": reg}
 
 
 def save_registry(reg, path):
