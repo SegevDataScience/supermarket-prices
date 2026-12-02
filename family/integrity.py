@@ -17,7 +17,7 @@ import re
 import shutil
 import statistics
 from collections import defaultdict
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 GENERIC = re.compile(r"^7290000\d{6}$")  # chain-agnostic produce / meat / deli codes
@@ -325,24 +325,39 @@ def kaggle_credit(stores):
     return KAGGLE_CREDIT if any((s or {}).get("src") == "kaggle" for s in stores or []) else ""
 
 
-def freshness_notice(health, max_days=FALLBACK_DAYS):
-    """The notice every visitor sees when some chains' prices are not from the data date (health["data_date"]):
-    line 1 - the chains whose newest prices are older, each with its last update; line 2 - the chains left out of
-    the comparison (no current prices, or older than max_days). [] when everything is fresh. Says nothing about where
-    or how the data was fetched."""
-    today = health.get("data_date")
-    if not today:
-        return []
+def israel_today():
+    """Today's date in Israel (YYYYMMDD) - the chains publish by the Israeli calendar."""
+    try:
+        from zoneinfo import ZoneInfo
+        tz = ZoneInfo("Asia/Jerusalem")
+    except Exception:  # noqa: BLE001 - no time-zone data (e.g. Windows without tzdata): Israel standard time
+        tz = timezone(timedelta(hours=2))
+    return datetime.now(tz).strftime("%Y%m%d")
+
+
+def freshness_notice(health, max_days=FALLBACK_DAYS, today=None):
+    """The notice every visitor sees - only when something is really out of date:
+    line 1 - chains whose newest prices are older than YESTERDAY (Israel date; yesterday's prices are normal, chains
+    publish once a day), each with its last date - and only when the chains are not all on the same date (then the
+    page's own date says it all); line 2 - chains left out of the comparison (no current prices, or older than
+    max_days). [] otherwise. Says nothing about where or how the data was fetched."""
+    today = today or israel_today()
     ref = datetime.strptime(today, "%Y%m%d")
-    stale, excluded = [], []
+    yesterday = (ref - timedelta(days=1)).strftime("%Y%m%d")
+    current, excluded = [], []
     for c in (health.get("chains") or {}).values():
         if not c.get("expected"):
             continue
         name, newest = c.get("name") or "", c.get("newest")
         if not c.get("stores") or not newest or (ref - datetime.strptime(newest, "%Y%m%d")).days > max_days:
             excluded.append(name)
-        elif newest < today:
-            stale.append(f"{name} ({'עודכן לאחרונה ' if not stale else ''}{newest[6:8]}.{newest[4:6]})")
+        else:
+            current.append((name, newest))
+    stale = []
+    if len({d for _, d in current}) > 1:
+        for name, newest in current:
+            if newest < yesterday:
+                stale.append(f"{name} ({'עודכן לאחרונה ' if not stale else ''}{newest[6:8]}.{newest[4:6]})")
     lines = []
     if stale:
         lines.append(f"מחירי חלק מהרשתות לא עודכנו היום: {', '.join(stale)}. ייתכן שההשוואה מולן אינה מדויקת.")
