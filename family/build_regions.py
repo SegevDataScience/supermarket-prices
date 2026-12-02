@@ -407,7 +407,7 @@ def finish(entries, fresh_ok, failed, today, n_places, network):
         ctl.add("canary_mismatches", canary_res["mismatch_count"] == 0, canary_res["mismatch_count"], 0, True,
                 f'{canary_res["checked"]} prices re-read independently')
 
-    health = {"generated": datetime.now().isoformat(timespec="minutes"), "data_date": newest_all,
+    health = {"generated": datetime.now().astimezone().isoformat(timespec="minutes"), "data_date": newest_all,  # with the UTC offset
               "mode": "network" if network else "offline rebuild from the cache",
               "branches": len(meta), "products": len(prods), "localities": n_places, "chains": chains_out,
               "outliers": {"flagged": len(flagged), "rule": f"chain medians > {I.OUTLIER_RATIO:g}x and > {I.OUTLIER_NIS:g} NIS apart",

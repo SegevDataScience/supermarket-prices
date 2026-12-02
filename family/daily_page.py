@@ -30,6 +30,23 @@ DATA = ROOT / "family" / "data"  # product decisions made on the PC (search patt
 QUIET = bool(os.environ.get("GITHUB_ACTIONS"))  # a public CI log: no basket names, totals or other personal output
 
 
+def data_stamp():
+    """"עודכן" on the page: when the price data was built (health.json "generated"), in Israel time - not when this
+    page was rendered, and never the runner's UTC clock. Falls back to now (Israel time)."""
+    try:
+        from zoneinfo import ZoneInfo
+        tz = ZoneInfo("Asia/Jerusalem")
+    except Exception:  # noqa: BLE001 - no time-zone data: Israel standard time
+        from datetime import timedelta, timezone
+        tz = timezone(timedelta(hours=2))
+    try:
+        g = datetime.fromisoformat(json.loads((SITE / "data" / "health.json").read_text(encoding="utf-8"))["generated"])
+        g = g if g.tzinfo else g.astimezone()   # an older health.json without the offset: the machine's own clock
+    except (OSError, ValueError, KeyError, TypeError):
+        g = datetime.now().astimezone()
+    return g.astimezone(tz).strftime("%d.%m.%Y %H:%M")
+
+
 def load_config():
     return json.loads((ROOT / "family" / "config.json").read_text(encoding="utf-8"))
 
@@ -1638,7 +1655,13 @@ def main():
         for kind in ("compare", "items"):
             _, data = app.export_job({**job, "plan": {**job["plan"], "address": "ליד הבית"}}, kind)
             (SITE / f"list{n}-{kind}.xlsx").write_bytes(data)
-    stamp = datetime.now().strftime("%d.%m.%Y %H:%M")
+    stamp = data_stamp()
+    hp = SITE / "data" / "health.json"
+    if hp.exists():  # the notice by today's rules and today's (Israel) date - the data may have been built hours ago
+        import integrity
+        health = json.loads(hp.read_text(encoding="utf-8"))
+        health["notice"] = integrity.freshness_notice(health)
+        hp.write_text(json.dumps(health, ensure_ascii=False, indent=1), encoding="utf-8")
     # the published data format (site/d): region tiles, chain base lists, small branch files, product shards
     import site_pack
     if (SITE / "data" / "stores.json").exists():

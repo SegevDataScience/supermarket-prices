@@ -253,6 +253,17 @@ class RelayLight(unittest.TestCase):
 
 
 class Schedule(unittest.TestCase):
+    def test_early_run_does_not_count_as_the_day(self):
+        # 02.12.2026: a scheduled event delivered at 00:12 UTC (before the chains publish) must not make the backups skip
+        with tempfile.TemporaryDirectory() as d:
+            s = P.LocalStore(d)
+            P.heartbeat(s, "actions", True, "20261202", scheduled=True, full_day=False)
+            self.assertFalse(P.done_today(s))
+            hb, _ = s.get_control("heartbeat.json")
+            self.assertEqual(list(hb["scheduled_days"].values()), [True])     # still a scheduled success for the cutover
+            P.heartbeat(s, "actions", True, "20261202", scheduled=True, full_day=True)
+            self.assertTrue(P.done_today(s))
+
     """Backup cron times skip once today succeeded; cutover counts consecutive days with a scheduled success."""
     def test_skip_and_cutover_days(self):
         with tempfile.TemporaryDirectory() as d:

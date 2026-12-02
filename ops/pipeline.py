@@ -285,9 +285,17 @@ def release(store, run_id):
                                         "runner": cur["runner"]}, sha)
 
 
-def heartbeat(store, runner, ok, data_date, extra=None, scheduled=False):
+# the chains publish the day's files around 05:00 Israel time: an unattended run that STARTED before this hour (UTC) has
+# only part of them - it still builds and publishes, but it does not count as the day's run, so the later cron times
+# still run. (02.12.2026: GitHub delivered a scheduled event at 00:12 UTC, ~13 h late; it counted as "done today" and the
+# 06:10 / 08:54 runs skipped - the site kept 01.12 prices for half the chains.)
+DAY_FILES_UTC_HOUR = 5
+
+
+def heartbeat(store, runner, ok, data_date, extra=None, scheduled=False, full_day=True):
     """control/heartbeat.json. scheduled=True (an unattended Actions run: cron or the relay's trigger): the UTC day's
-    result goes into scheduled_days {day: ok} (any success that day counts; last 14 days) - what the cutover counts."""
+    result goes into scheduled_days {day: ok} (any success that day counts; last 14 days) - what the cutover counts.
+    full_day=False (started before DAY_FILES_UTC_HOUR): not recorded in day_done, so backup times still run."""
     cur, sha = store.get_control("heartbeat.json")
     hb = dict(cur or {})
     hb[runner] = {"at": now().isoformat(timespec="seconds"), "ok": ok, "data_date": data_date, **(extra or {})}
@@ -299,6 +307,10 @@ def heartbeat(store, runner, ok, data_date, extra=None, scheduled=False):
         day = now().strftime("%Y%m%d")
         days[day] = bool(days.get(day)) or ok
         hb["scheduled_days"] = dict(sorted(days.items())[-14:])
+        if ok and full_day:
+            done = dict(hb.get("day_done") or {})
+            done[day] = True
+            hb["day_done"] = dict(sorted(done.items())[-14:])
     store.put_control("heartbeat.json", hb, sha)
 
 
@@ -309,10 +321,10 @@ def unattended():
 
 
 def done_today(store):
-    """True if a scheduled run already succeeded today (UTC) - backup cron times then skip. A manual run doesn't count,
-    so a manual rebuild never costs the day its place in the cutover count."""
+    """True if an unattended run that started after the chains published (DAY_FILES_UTC_HOUR) already succeeded today
+    (UTC) - backup cron times then skip. Manual runs and early (e.g. late-delivered overnight) runs don't count."""
     hb, _ = store.get_control("heartbeat.json")
-    return bool(((hb or {}).get("scheduled_days") or {}).get(now().strftime("%Y%m%d")))
+    return bool(((hb or {}).get("day_done") or {}).get(now().strftime("%Y%m%d")))
 
 
 def cutover_ready(hb, today):
@@ -372,6 +384,7 @@ def main(argv=None):
     if not acquire(store, a.runner, run_id, log):
         return 0
     t0, ok, data_date, problems = time.time(), False, None, []
+    full_day = now().hour >= DAY_FILES_UTC_HOUR
     try:
         data_date = steps(a, work, store, log, issues, problems)
         ok = True
@@ -390,7 +403,7 @@ def main(argv=None):
                    f"{now().isoformat(timespec='minutes')}: {'; '.join(problems)[:1500]}\nLog: release logs-{stamp[:6]}, "
                    f"{log.path.name}. The site keeps its last good data." if not ok else f"Recovered: run OK at {now().isoformat(timespec='minutes')}.")
         try:
-            heartbeat(store, a.runner, ok, data_date, {"seconds": took}, scheduled=unattended())
+            heartbeat(store, a.runner, ok, data_date, {"seconds": took}, scheduled=unattended(), full_day=full_day)
             if not a.store_dir:
                 daily_status(store, repo, token, a, ok, took, problems, log)
         except Exception as e:  # noqa: BLE001 - status reporting must not hide the run's result
