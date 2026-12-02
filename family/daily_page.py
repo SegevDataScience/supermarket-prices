@@ -1277,6 +1277,15 @@ SEARCH_JS = r'''<script>
     const real = ask.filter((it) => it.meaningful).sort((x, y) => y.spread - x.spread), auto = ask.filter((it) => !it.meaningful);
     let picked = new Map(auto.map((it) => [it, it.r.ref]));
     ph("ask:" + real.length + "/" + auto.length);
+    if (/[?&]qa\b/.test(location.search)) {  // speed check: the files this search loaded, by kind
+      const T0 = performance.timeOrigin + t0, res = {};
+      performance.getEntriesByType("resource").filter((e) => performance.timeOrigin + e.startTime >= T0 - 5 && /\/d\//.test(e.name)).forEach((e) => {
+        const k = (e.name.match(/\/d\/([a-z]+)\//) || [, "top"])[1], r = res[k] || (res[k] = { n: 0, kb: 0, cached: 0, wait: 0, end: 0 });
+        r.n++; r.kb += e.transferSize / 1024; if (!e.transferSize) r.cached++; r.wait += Math.max(0, e.requestStart - e.startTime);
+        r.end = Math.max(r.end, Math.round(e.responseEnd - t0)); });
+      Object.values(res).forEach((r) => { r.kb = Math.round(r.kb); r.wait = Math.round(r.wait); });
+      PH.res = res; window.__ph = PH;
+    }
     if (real.length) {
       picked = await askPicker(real, auto);
       if (!picked) { $("out").innerHTML = `<div class=notice>הבחירה בוטלה. אפשר לשנות את הרשימה וללחוץ שוב על "השווה".</div>`; return; }
