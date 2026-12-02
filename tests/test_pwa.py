@@ -34,6 +34,11 @@ class Pwa(unittest.TestCase):
         self.assertNotIn("http://", pwa.SW)
         self.assertNotIn("https://", pwa.SW)
 
+    def test_data_files_pass_through_online(self):
+        # online, data files never go through the worker's cache (a big search reads ~1,300 of them)
+        self.assertIn("if (!self.navigator.onLine) e.respondWith(fromData(r)); return;", pwa.SW)
+        self.assertNotIn("c.put(req", pwa.SW)
+
     def test_write(self):
         with tempfile.TemporaryDirectory() as d:
             orig = pwa.png

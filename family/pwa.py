@@ -2,10 +2,11 @@
 
     site/manifest.webmanifest   Hebrew name, RTL, standalone, theme colours, icons
     site/icons/                 icon.svg + PNG 192/512 + a maskable 512 - drawn here (no binary files in the repo)
-    site/sw.js                  service worker: keeps the app shell (page, app.js, manifest, icons) and every
-                                content-hashed data file (d/..., never changes under its name), so a repeat visit
-                                loads from the phone and the last search works offline. The page and d/manifest.json
-                                are network-first (always today's data when online), the saved copy only offline.
+    site/sw.js                  service worker: keeps the app shell (page, app.js, manifest, icons) and the
+                                content-hashed data files (d/..., never change under their name) of the last search,
+                                so it works offline. Online, data files pass straight to the browser's own cache (a
+                                search can read ~1,300 of them; going through the worker's cache made that ~25 s
+                                slower). The page and d/manifest.json are network-first, the saved copy only offline.
 Same origin only (CSP: worker-src / manifest-src 'self'); never caches map tiles or anything from another site.
 """
 import json
@@ -74,7 +75,7 @@ def manifest():
 
 
 SW = r"""// service worker of the family page (family/pwa.py) - version __V__
-const V = "__V__", SHELL = "shell-" + V, DATA = "data-v1", KEEP = 900;
+const V = "__V__", SHELL = "shell-" + V, DATA = "data-v1", KEEP = 2500;
 const SHELL_FILES = ["./", "app.js?v=" + V, "manifest.webmanifest", "icons/icon-192.png", "icons/icon.svg"];
 // content-hashed data files never change under their name: from the phone first
 const immutable = (p) => (p.includes("/d/") && !p.endsWith("/d/manifest.json")) || p.includes("/lib/") || p.includes("/icons/");
@@ -84,19 +85,17 @@ self.addEventListener("activate", (e) => {
     .then(() => self.clients.claim()));
 });
 async function trim(c) { const ks = await c.keys(); for (const k of ks.slice(0, Math.max(0, ks.length - KEEP))) await c.delete(k); }
+// offline only: the data files saved after the last search (online they never pass through here)
 async function fromData(req) {
-  const c = await caches.open(DATA), hit = await c.match(req);
-  if (hit) return hit;
-  const res = await fetch(req);
-  if (res.ok) { await c.put(req, res.clone()); trim(c); }
-  return res;
+  const hit = await (await caches.open(DATA)).match(req);
+  return hit || fetch(req);
 }
 self.addEventListener("fetch", (e) => {
   const r = e.request;
   if (r.method !== "GET") return;
   const u = new URL(r.url);
   if (u.origin !== location.origin) return;            // map tiles, other sites: the browser as usual
-  if (immutable(u.pathname)) { e.respondWith(fromData(r)); return; }
+  if (immutable(u.pathname)) { if (!self.navigator.onLine) e.respondWith(fromData(r)); return; }   // online: the browser's cache
   const nav = r.mode === "navigate";
   e.respondWith(fetch(r).then((res) => {               // the page, app.js, d/manifest.json: today's when online
     if (res.ok && (nav || u.pathname.endsWith("/app.js") || u.pathname.endsWith("/d/manifest.json"))) {
