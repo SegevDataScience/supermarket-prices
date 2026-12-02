@@ -486,7 +486,7 @@ SEARCH_JS = r'''<script>
   let catalog = null;
   const KMAP = new Map(), bucketsDone = new Map();
   const ensureCatalog = () => catalog || (catalog = (async () => {  // the small files every search needs
-    PRODUCTS = []; KEYIDX = new Map();
+    PRODUCTS = []; KEYIDX = keyIndex();
     WIDX = { get: (k) => loadedIds(k) };
     const [voc, ctrl, refs] = await Promise.all([getH(MAN.files.vocab), MAN.files.ctrl ? getH(MAN.files.ctrl).catch(() => ({})) : {},
       MAN.files.refs ? getH(MAN.files.refs).catch(() => ({})) : {}]);
@@ -519,7 +519,7 @@ SEARCH_JS = r'''<script>
     const n = MAN.shard_n, want = [...new Set([...ids].map((i) => Math.floor(i / n)))].filter((s) => s >= 0 && s < MAN.shards.length);
     await Promise.all(want.map((s) => {
       if (!rowsDone.has(s)) rowsDone.set(s, getH(MAN.shards[s]).then((rows) => {
-        rows.forEach((row, j) => { const pi = s * n + j; PRODUCTS[pi] = row; KEYIDX.set(String(row[0]), pi); });
+        rows.forEach((row, j) => { PRODUCTS[s * n + j] = row; });
         LOADGEN++;
       }));
       return rowsDone.get(s);
@@ -734,6 +734,10 @@ SEARCH_JS = r'''<script>
     const lim = String(st.addr || "").split(",").pop().trim() === "אילת" && c[1] ? c[1] : c[0];
     return x.price > lim + (c[2] ? 0.005 : Math.max(0.10, 0.01 * lim)) ? lim : null; };
   let KEYIDX = null, WIDX = null;
+  // barcode -> product: built on first use (only saved choices need it), over the rows loaded by then
+  function keyIndex() { const m = new Map(); let gen = -1;
+    const sync = () => { if (gen === LOADGEN) return; m.clear(); PRODUCTS.forEach((row, pi) => { if (row) m.set(String(row[0]), pi); }); gen = LOADGEN; };
+    return { has: (k) => { sync(); return m.has(k); }, get: (k) => { sync(); return m.get(k); } }; }
   const withWord = (w) => WIDX.get(w.slice(0, 3)) || [];
   const NEED_BOTH = new Set();  // "written together / apart" checks that need rows not loaded yet (search() loads, re-parses)
   const hasBoth = (a, b) => { const e = KMAP.get(a.slice(0, 3)); if (e && e.ids.some((pi) => !PRODUCTS[pi])) NEED_BOTH.add(a.slice(0, 3));

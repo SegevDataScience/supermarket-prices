@@ -69,6 +69,26 @@ def lighthouse_score(path, category="performance"):
         return None
 
 
+LH_METRICS = (("first-contentful-paint", "FCP"), ("largest-contentful-paint", "LCP"), ("total-blocking-time", "TBT"),
+              ("speed-index", "Speed Index"), ("cumulative-layout-shift", "CLS"))
+
+
+def lighthouse_metrics(paths):
+    """The Lighthouse performance metrics behind the score: median value and median score (0-100) of each."""
+    out = []
+    for audit, name in LH_METRICS:
+        vals, scores = [], []
+        for p in paths:
+            try:
+                a = json.load(open(p, encoding="utf-8"))["audits"][audit]
+                vals.append(a["numericValue"]); scores.append(round(a["score"] * 100))
+            except (OSError, KeyError, TypeError, ValueError):
+                pass
+        if vals:
+            out.append((name, statistics.median(vals), statistics.median(scores)))
+    return out
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("runs", nargs="+")
@@ -94,6 +114,13 @@ def main(argv=None):
         f"| {i} | {m if m is not None else 'missing'} {unit} | {op} {t} | {'PASS' if k else 'FAIL'} |" for i, m, op, t, unit, k in rows)
     json.dump({"ok": ok, "rows": [dict(zip(("id", "median", "op", "target", "unit", "ok"), r)) for r in rows]},
               open(a.out, "w", encoding="utf-8"), indent=1)
+    lm = lighthouse_metrics(a.lighthouse)
+    if lm:
+        md += "
+
+Lighthouse metrics (median): " + " · ".join(
+            f"{n} {v:.3f}" if n == "CLS" else f"{n} {v / 1000:.1f} s (score {sc})" if n != "TBT" else f"{n} {round(v)} ms (score {sc})"
+            for n, v, sc in lm)
     print(md)
     return 0 if ok else 1
 
