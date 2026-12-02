@@ -15,8 +15,8 @@ a daily update changes only the files whose content changed):
                                   price in agorot, ...] where its price differs from the base] - a few KB
   d/vocab.<hash>.json             every distinct word of the product names (the page's spelling help)
   d/ns/<s>.<hash>.json            product rows, each product ONCE: [key, name, weighted, chains, brand, odd, exact
-                                  words?]; ids follow (first word's key, name), shard s = ids s*128 .. s*128+127
-  d/k/<bucket>.<hash>.json        search keys (first 3 letters of a word; bucket = crc32(key) % 512), ids only:
+                                  words?]; ids follow (first word's key, name), shard s = ids s*1024 .. s*1024+1023
+  d/k/<bucket>.<hash>.json        search keys (first 3 letters of a word; bucket = crc32(key) % 64), ids only:
                                   {key: [head start, head count, id deltas...]} - "head" = the products whose name starts
                                   with the key (one block of ids). The page loads an item's head block first and the rest
                                   only when no head product fits ("head-first", same results as loading everything).
@@ -37,8 +37,9 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 TILE = 0.1
-SHARD_N = 128                   # products per name shard (ids in (first search key, name) order)
-BUCKETS = 512                   # key files (ids only), filed by crc32(search key): a search loads only its words' files
+SHARD_N = 1024                  # products per name shard (ids in (first search key, name) order); few, larger files:
+                                # a 147-item list read ~1,000 shards of 128 - ~13 s of request queueing on a phone
+BUCKETS = 64                    # key files (ids only), filed by crc32(search key): a search loads only its words' files
 KIND = {"store": 0, "convenience": 1, "delivery": 2}
 
 
