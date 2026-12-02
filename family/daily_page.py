@@ -20,6 +20,8 @@ os.environ.setdefault("IL_SUPERMARKET_PLUGIN_DIR", str(ROOT / "vendor" / "il-sup
 os.environ.setdefault("PYTHONIOENCODING", "utf-8")
 sys.path.insert(0, str(ROOT))
 import app  # noqa: E402  the same pipeline as the local app
+sys.path.insert(0, str(ROOT / "family"))
+import display_name  # noqa: E402  readable product names (display only)
 
 SITE = ROOT / "site"
 DATA = ROOT / "family" / "data"  # product decisions made on the PC (search patterns, reference products)
@@ -236,7 +238,8 @@ dialog#picker .actions{margin-top:10px;flex:none}
 .pk-item{border:1px solid var(--line);border-radius:14px;padding:8px 12px;margin:0}
 .pk-item legend{font-weight:700;padding:0 6px}
 .pk-opt{display:flex;gap:10px;align-items:flex-start;padding:10px 4px;min-height:var(--tap);border-bottom:1px solid var(--line);cursor:pointer}
-.pk-opt:last-child{border-bottom:0} .pk-opt input{margin-top:5px;width:18px;height:18px;flex:none;min-height:0}
+.pk-opt:last-child{border-bottom:0} .pk-opt input{margin:2px 0 0;width:24px;height:24px;flex:none;min-height:0;accent-color:var(--accent);cursor:pointer}
+.pk-opt input:focus-visible{outline:3px solid var(--focus);outline-offset:3px} .pk-opt:has(input:checked){background:var(--accent-soft, rgba(13,122,92,.08));border-radius:10px}
 .pk-opt b{display:block;font-weight:600} .pk-opt small{display:block;color:var(--muted);font-size:.82rem}
 .pk-opt i{font-style:normal;color:var(--warn)} .pk-save{display:flex;gap:8px;align-items:center;font-size:.9rem;min-height:var(--tap)}
 .pk-save input{width:18px;height:18px;min-height:0}
@@ -307,6 +310,7 @@ SEARCH_JS = r'''<script>
   const ic = (n) => `<svg class=ic aria-hidden=true focusable=false><use href="#i-${n}"/></svg>`;
   const esc = (s) => String(s ?? "").replace(/[&<>"'`]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;", "`": "&#96;" }[c]));
   /*NORM_JS*/
+  /*DISPLAY_JS*/
   // special versions: chosen only when asked for ("קולה" is the regular one, "קולה זירו" the zero)
   const VARIANT = /מוגז|סודה|זירו|zero|דיאט|diet|לייט|light|ללא סוכר|ללא תוספת סוכר|נטול|מופחת|\bmax\b|מקס(?![א-ת])/i;
   const OTHER = /אדמה|קינדר|הפתעה|שוקולד|בונבון|בון בון|חתול|כלב|לחיות|פנסי ?פיסט|פריסקיז|ויסקס|פדיגרי|בטעמ|ממרח|צ ?יפס|פופקו|פריכ|ספרינג|משקה|מגבונ|לילד|לתינוק|תינוק|במלח|בחומצ|כבוש|חמוצ|שימור|קפוא|מיובש|מוחמצ|שבבי|מטוגנ|במילוי|ממולא|רביעי|שישי|שלישי|מארז|זוג(?![א-ת])/;
@@ -656,13 +660,7 @@ SEARCH_JS = r'''<script>
     lines.forEach((l, i) => { if (i) d.append(document.createElement("br")); d.append(String(l)); });
     box.append(d);
   }
-  function notPublishing() {  // "אין נתונים עדכניים – הרשת לא מפרסמת כרגע" for chains with no current prices
-    const np = (HEALTH && HEALTH.not_publishing) || [];
-    const box = $("notpub"); if (!box) return;
-    box.innerHTML = np.length ? `<p class=fine>${np.map((c) => esc((HEALTH.chains[c] || {}).name || c)).join(", ")}: אין נתונים עדכניים – הרשת לא מפרסמת כרגע.</p>` : "";
-  }
   function healthTable() {
-    notPublishing();
     const box = $("health-table"); if (!box || !HEALTH || !HEALTH.chains) return;
     const d = (x) => (x ? `${x.slice(6, 8)}.${x.slice(4, 6)}` : "-");
     box.innerHTML = `<p class=fine>מצב הנתונים לפי רשת (עדכון ${esc(String(HEALTH.generated || "").replace("T", " "))}):</p><div class=htable role=table>`
@@ -951,7 +949,7 @@ SEARCH_JS = r'''<script>
         : `${ic("truck")} משלוח מהרשת · לפי המחירים בסניף ${esc(st.addr)} (${st.km.toFixed(1)} ק"מ). באתר ההזמנות המחיר עשוי להיות שונה`;
       if (st.unknown) return `${ic("help")} מיקום לא ידוע · ${esc(st.addr)}`;
       return st.approx ? `${ic("pin")} מיקום משוער: ≈ ${st.km.toFixed(1)} ק"מ (לפי מרכז היישוב - הכתובת לא אותרה במפה) · ${esc(st.addr)}`
-        : `${ic("pin")} ${st.km.toFixed(1)} ק"מ · ${ic("car")} כ-${driveMin(st.km)} דק' נסיעה (הערכה) · ${esc(st.addr)}`;
+        : `${ic("pin")} ${st.km.toFixed(1)} ק"מ · ${ic("car")} כ-${driveMin(st.km)} דק' נסיעה משוערת · ${esc(st.addr)}`;
     };
     const kindTag = (o) => (o.via === "delivery" ? `${ic("truck")} משלוח` : `${ic("car")} בחנות`);
     const missLine = (o) => o.missing.length ? `<small class=miss>חסר: ${esc(o.missing.slice(0, 3).join(", "))}${o.missing.length > 3 ? ` ועוד ${o.missing.length - 3}` : ""}</small>` : "";
@@ -969,7 +967,7 @@ SEARCH_JS = r'''<script>
         <div class=card-sub>${o.fee ? `${money(o.cmp)} מוצרים + ${money(o.fee)} דמי משלוח (משוער) · ` : ""}${showShared ? `על הסל המשותף (${shared.length} מוצרים) · סה"כ מלא ${money(o.total)}${o.fee ? " + משלוח" : ""}` : `סה"כ לסל`}</div>
         <div class=chips><span class="chip ${o.found === nItems ? "ok" : "warnc"}">${o.found === nItems ? "✔" : "⚠"} ${o.found} מתוך ${nItems} מוצרים</span>
           ${o.subs ? `<span class=chip>↺ ${o.subs} תחליפים</span>` : ""}
-          ${o === w && next ? (vs >= 0.005 ? `<span class="chip good">זול ב-${money(vs)} מהאפשרות הבאה (${esc(nameOf(next))})</span>` : `<span class=chip>אותו מחיר כמו ${esc(nameOf(next))}</span>`) : ""}
+          ${o === w && next ? (vs >= 0.005 ? `<span class="chip good">זול ב-${money(vs)} מהאפשרות הבאה: ${esc(nameOf(next))}</span>` : `<span class=chip>אותו מחיר כמו ${esc(nameOf(next))}</span>`) : ""}
           ${o !== w && vs >= 0.005 ? `<span class=chip>יקר ב-${money(vs)} מהמומלץ</span>` : ""}</div>
         ${o.via === "store" ? nav(o.st) : ""}${missLine(o)}${o.via === "store" && md !== "delivery" ? `<button type=button class=mapbtn data-si="${o.si}">${ic("map")} הצג במפה</button>` : ""}</article>`;
     };
@@ -983,10 +981,10 @@ SEARCH_JS = r'''<script>
     } else if (md === "both" && next) {
       const s = cards.find((o) => o.via === "store"), d = cards.find((o) => o.via === "delivery");
       const diff = +(d.final - s.final).toFixed(2), mins = driveMin(s.st.km);
-      if (s.st.approx) trade = `${ic("scale")} ${diff >= 0.005 ? `משלוח יקר ב-${money(diff)}` : diff <= -0.005 ? `משלוח זול ב-${money(-diff)}` : "אותו מחיר"}. זמן הנסיעה ל-${esc(s.st.name)} לא ידוע (מיקום משוער).`;
-      else trade = diff >= 0.005 ? `${ic("scale")} משלוח יקר ב-${money(diff)}, אבל חוסך נסיעה של ${mins === 1 ? "כדקה" : `כ-${mins} דקות`} לכל כיוון (הערכה) ל-${esc(s.st.name)}. ההחלטה שלכם.`
-        : diff <= -0.005 ? `${ic("scale")} משלוח זול ב-${money(-diff)} וגם חוסך נסיעה של ${mins === 1 ? "כדקה" : `כ-${mins} דקות`} לכל כיוון (הערכה).`
-        : `${ic("scale")} אותו מחיר - והמשלוח חוסך נסיעה של ${mins === 1 ? "כדקה" : `כ-${mins} דקות`} לכל כיוון (הערכה).`;
+      if (s.st.approx) trade = `${ic("scale")} ${diff >= 0.005 ? `משלוח יקר ב-${money(diff)}` : diff <= -0.005 ? `משלוח זול ב-${money(-diff)}` : "אותו מחיר"}. זמן הנסיעה אל ${esc(s.st.name)} לא ידוע (מיקום משוער).`;
+      else trade = diff >= 0.005 ? `${ic("scale")} משלוח יקר ב-${money(diff)}, אבל חוסך נסיעה של ${mins === 1 ? "כדקה" : `כ-${mins} דקות`} לכל כיוון אל ${esc(s.st.name)}. ההחלטה שלכם.`
+        : diff <= -0.005 ? `${ic("scale")} משלוח זול ב-${money(-diff)} וגם חוסך נסיעה של ${mins === 1 ? "כדקה" : `כ-${mins} דקות`} לכל כיוון.`
+        : `${ic("scale")} אותו מחיר - והמשלוח חוסך נסיעה של ${mins === 1 ? "כדקה" : `כ-${mins} דקות`} לכל כיוון.`;
     }
     const notes = [];
     if (md !== "delivery" && noStore) notes.push(`אין חנויות עם המוצרים האלה עד ${R} ק"מ - אפשר להגדיל את המרחק המקסימלי.`);
@@ -1046,9 +1044,9 @@ SEARCH_JS = r'''<script>
       <small class=it-meta>${f.mine && odd(f.mine) ? `<span class=oddp>⚠ מחיר חריג – כדאי לוודא</span> · לא נכלל בהשוואה · ` : ""}${f.it.r.ref == null || !f.n ? "לא נמצא בחנויות במרחק שנבחר" : `${f.low ? `הכי זול ${money(f.low.total)} (${esc(f.low.o.st.name)})` : ""} · ב-${f.n} מתוך ${nAll} ${md === "delivery" ? "אפשרויות" : "חנויות"}`}</small></summary><div class=it-body></div></details></li>`;
     const itemBody = (it, ii) => {
       if (it.r.ref === null || it.r.ref === undefined) return `<div class=pcheap>לא נמצא בחנויות במרחק שנבחר</div>`;
-      const opts = it.r.cands.map((pi) => `<option value="${pi}"${pi === it.r.ref ? " selected" : ""}>${esc(PRODUCTS[pi][1])}</option>`).join("");
+      const opts = it.r.cands.map((pi) => `<option value="${pi}"${pi === it.r.ref ? " selected" : ""}>${esc(dn(PRODUCTS[pi][1]))}</option>`).join("");
       const lines = lineOpts.map((o) => (it.r.picks[o.si] ? { ...it.r.picks[o.si], o } : null)).filter(Boolean).sort((a, b) => a.total - b.total)
-        .map((x, j) => `<div class="pline${j === 0 ? " cheap" : ""}"><span>${esc(x.o.st.name)}${x.o.via === "delivery" && x.o.own ? " (משלוח)" : ""} · ${esc(PRODUCTS[x.pi][1])}${x.sub ? " <i>תחליף</i>" : ""}${odd(x) ? ` <span class=oddp>⚠ מחיר חריג – כדאי לוודא</span>` : ""}${overMax(x, x.o.st) ? ` <span class=oddp>⚠ מעל המחיר המפוקח (${money(overMax(x, x.o.st))})</span>` : ""}<small class=code>${codeLabel(x.pi)}</small></span><b>${money(x.total)}</b></div>`);
+        .map((x, j) => `<div class="pline${j === 0 ? " cheap" : ""}"><span>${esc(x.o.st.name)}${x.o.via === "delivery" && x.o.own ? " (משלוח)" : ""} · ${esc(dn(PRODUCTS[x.pi][1]))}${x.sub ? " <i>תחליף</i>" : ""}${odd(x) ? ` <span class=oddp>⚠ מחיר חריג – כדאי לוודא</span>` : ""}${overMax(x, x.o.st) ? ` <span class=oddp>⚠ מעל המחיר המפוקח (${money(overMax(x, x.o.st))})</span>` : ""}<small class=code>${codeLabel(x.pi)}</small></span><b>${money(x.total)}</b></div>`);
       const miss = cards.filter((o) => !it.r.picks[o.si]).map((o) => o.st.name);
       return `<label class=refsel>מוצר להשוואה: <select data-i="${ii}">${opts}</select></label>
         <small class=code>${codeLabel(it.r.ref)} · נמכר ב-${CH(it.r.ref)} ${CH(it.r.ref) === 1 ? "רשת" : "רשתות"}</small>${lines.slice(0, 4).join("")}
@@ -1076,10 +1074,10 @@ SEARCH_JS = r'''<script>
         <div class=it-tools><label class=sr-only for=it-search>חיפוש מוצר</label><input id=it-search type=search placeholder="חיפוש מוצר ברשימה">
           <label class=sr-only for=it-sort>מיון</label><select id=it-sort><option value=list>לפי הסדר ברשימה</option><option value=gap>לפי ההשפעה על החיסכון</option>
           <option value=name>לפי שם</option><option value=price>לפי המחיר באפשרות המומלצת</option><option value=missing>חסרים קודם</option></select></div>
-        <p class=fine style="margin:6px 0">המחיר בכל שורה: ב-${esc(nameOf(w))}. פתחו שורה כדי לראות כל חנות, ברקוד, ולהחליף את המוצר להשוואה.</p>
+        <p class=fine style="margin:6px 0">המחיר בכל שורה: ב-${esc(nameOf(w))}. פתחו שורה כדי לראות את המחיר בכל חנות ולהחליף מוצר.</p>
         <ul class=products id=itlist>${itemInfo.map(itemRow).join("")}</ul></details>
       <div class=downloads><button type=button class="btn small" id=xls>${ic("download")} הורדה לאקסל</button></div>
-      <p class=fine>ההתאמה לפי ברקוד; "תחליף" = החנות לא מוכרת את אותו מוצר. ירקות בלי ק"ג נספרים כ-150 גרם ליחידה. מרחקים בקו אוויר; זמן נסיעה = הערכה (קו אוויר × ${ROAD_FACTOR}, ${AVG_KMH} קמ"ש). דמי משלוח = הערכה (${money(DELIVERY.fee)}).</p>`;
+`;
     const sheet = () => csvText(optList, cards, items, home, md);
     $("xls").addEventListener("click", () => download(sheet()));
     const mapStores = ST.ranked.filter((o) => o.via === "store");
@@ -1148,7 +1146,7 @@ SEARCH_JS = r'''<script>
       const sz = (pi) => { const v = amount(PRODUCTS[pi][1]); return v ? (v >= 1000 ? `${v / 1000} ${/ליטר|ל'|מ"?ל|מל/.test(PRODUCTS[pi][1]) ? "ליטר" : 'ק"ג'}` : `${v} גרם/מ"ל`) : ""; };
       const group = (it, li) => `<fieldset class=pk-item><legend>${esc(it.text)}${it.spread > 0.15 ? ` <small>· הפרש מחיר עד ${Math.round(it.spread * 100)}%</small>` : ""}</legend>
         ${it.r.cands.slice(0, many ? 4 : 6).map((pi, j) => `<label class=pk-opt><input type=radio name=pk${li} value=${pi}${j === 0 ? " checked" : ""} data-default="${j === 0 ? 1 : 0}">
-          <span><b>${esc(PRODUCTS[pi][1])}</b><small>${[PRODUCTS[pi][4], sz(pi)].filter(Boolean).map(esc).join(" · ")}${PRODUCTS[pi][4] || sz(pi) ? " · " : ""}${it.r.med.get(pi) ? `בערך ${money(it.r.med.get(pi))} · ` : ""}נמכר ב-${CH(pi)} ${CH(pi) === 1 ? "רשת" : "רשתות"} · ב-${it.r.avail.get(pi) || 0} סניפים באזור${exclusive(pi) ? " · <i>מוצר של רשת אחת</i>" : ""}</small></span></label>`).join("")}</fieldset>`;
+          <span><b>${esc(dn(PRODUCTS[pi][1]))}</b><small>${[PRODUCTS[pi][4], sz(pi)].filter(Boolean).map(esc).join(" · ")}${PRODUCTS[pi][4] || sz(pi) ? " · " : ""}${it.r.med.get(pi) ? `בערך ${money(it.r.med.get(pi))} · ` : ""}נמכר ב-${CH(pi)} ${CH(pi) === 1 ? "רשת" : "רשתות"} · ב-${it.r.avail.get(pi) || 0} סניפים באזור${exclusive(pi) ? " · <i>מוצר של רשת אחת</i>" : ""}</small></span></label>`).join("")}</fieldset>`;
       const all = [...real, ...auto];
       dlg.querySelector(".pk-count").textContent = `${real.length} ${real.length === 1 ? "שורה" : "שורות"} לבחירה${auto.length ? ` · ${auto.length} נבחרו אוטומטית` : ""}`;
       dlg.querySelector(".pk-body").innerHTML = real.map((it, li) => group(it, li)).join("")
@@ -1343,7 +1341,6 @@ SEARCH_JS = r'''<script>
   // installable app + fast repeat visits: the service worker (sw.js) keeps the app and the hashed data files
   if ("serviceWorker" in navigator && location.protocol !== "file:")
     window.addEventListener("load", () => setTimeout(() => navigator.serviceWorker.register("sw.js").catch(() => {}), 4000));
-  if (["127.0.0.1", "localhost"].includes(location.hostname)) $("local-tools").hidden = false;  // same page; on the PC also a link to the full tool
   init().then(() => { locLabel(); if (!navigator.onLine) restoreOffline(); });
 })();
 </script>
@@ -1352,7 +1349,7 @@ SEARCH_JS = r'''<script>
 
 def app_js():
     """The page's script (SEARCH_JS without its tags), served as site/app.js - CSP: no inline scripts."""
-    js = SEARCH_JS.replace("/*NORM_JS*/", NORM_JS).strip()   # site-v2: the shared normalizer (family/norm.js) inlined
+    js = SEARCH_JS.replace("/*NORM_JS*/", NORM_JS).replace("/*DISPLAY_JS*/", display_name.JS).strip()   # site-v2: the shared normalizer (family/norm.js) inlined
     assert js.startswith("<script>") and js.endswith("</script>")
     return js[len("<script>"):-len("</script>")].strip() + "\n"
 
@@ -1419,7 +1416,7 @@ def render(jobs, titles, stamp):
                      and any(s["store"] == p["store"] for s in stores)]
             best = min(picks, key=lambda p: p["line_total_ils"]) if picks else None
             mine = next((p for p in it.get("picks") or [] if p["store"] == w.get("store")), None)
-            here = (f'<span>{e(mine["product"])}{" <i>תחליף</i>" if mine.get("substitute") else ""}</span>'
+            here = (f'<span>{e(display_name.clean(mine["product"]))}{" <i>תחליף</i>" if mine.get("substitute") else ""}</span>'
                     f'<b>{money(mine["line_total_ils"])}</b>') if mine and mine.get("product") else '<span class=muted>לא נמצא בחנות הזולה</span><b>—</b>'
             cheap = (f'הכי זול: {e(best["store"])} · {money(best["line_total_ils"])}' if best else "לא נמצא באף חנות")
             products.append(f'<li class=prod><div class=pname>{e(it["requested"])}</div><div class=pline>{here}</div>'
@@ -1463,7 +1460,7 @@ def render(jobs, titles, stamp):
   <button type=button id=loc-btn class=locchip aria-expanded=true aria-controls=where><svg class=ic aria-hidden=true focusable=false><use href="#i-pin"/></svg><span id=loc-label>בחרו מיקום</span><span class=sr-only> – שינוי מיקום</span></button>
 </div></header>
 <main id=main>
-<p class=intro>עודכן {e(stamp)} · מחירי מדף מהקבצים הרשמיים של הרשתות (בלי מבצעים ומחירי מועדון)</p>
+<p class=intro>עודכן {e(stamp)} · מחירי מדף (בלי מבצעים ומחירי מועדון)</p>
 <div id=databanner></div><div id=freshness></div><div id=offline></div>
 <section id=where class=panel aria-labelledby=where-title>
   <h2 id=where-title><svg class=ic aria-hidden=true focusable=false><use href="#i-pin"/></svg>איפה קונים?</h2>
@@ -1502,13 +1499,13 @@ def render(jobs, titles, stamp):
 <details class="panel how"><summary><svg class=ic aria-hidden=true focusable=false><use href="#i-info"/></svg>איך ההשוואה עובדת</summary><ul>
   <li><b>סוג המחיר:</b> מחיר מדף, בלי מבצעים ומחירי מועדון. תאריך המחירים מופיע בתוצאות.</li>
   <li><b>התאמה לפי ברקוד:</b> כל מוצר מושווה לפי הברקוד שלו בכל החנויות. מוצר שנמכר רק ברשת אחת (מותג פרטי או קוד פנימי של הרשת) לא משמש בסיס להשוואה, כדי שלא ייתן לרשת אחת יתרון לא הוגן.</li>
-  <li><b>תחליף:</b> כשבחנות אין את אותו ברקוד, נלקח מוצר מאותו סוג ובגודל דומה, ומסומן "תחליף". מותג פרטי של רשת לא משמש תחליף. פירות וירקות מושווים לפי שם ומשקל.</li>
+  <li><b>תחליף:</b> כשבחנות אין את אותו ברקוד, נלקח מוצר מאותו סוג ובגודל דומה, ומסומן "תחליף". מותג פרטי של רשת לא משמש תחליף. פירות וירקות מושווים לפי שם ומשקל; ירק שנמכר בלי משקל נספר כ-150 גרם ליחידה.</li>
   <li><b>מוצר חסר:</b> מסומן "חסר" ליד החנות. החנויות מדורגות קודם לפי מספר המוצרים שנמצאו, וההשוואה ביניהן נעשית רק על המוצרים שיש בכולן (הסל המשותף); הסכום המלא מוצג בנפרד.</li>
   <li><b>שלוש דרכים לקנות:</b> "🚗 אני נוסע לחנות" - רק חנויות, בלי דמי משלוח, עם מרחק, זמן נסיעה וניווט. "🚚 משלוח" - רק רשתות שמוכרות באינטרנט, עם דמי משלוח, בלי זמן נסיעה. "⚖️ גם וגם" (ברירת המחדל) - החנות הכי זולה מול המשלוח הכי זול, זה לצד זה, על המוצרים שיש בשניהם; המומלץ הוא המחיר הסופי הנמוך יותר (מוצרים + דמי משלוח). לזמן שלכם לא ניתן ערך כספי - מופיעה שורה אחת: בכמה המשלוח יקר או זול, וכמה נסיעה הוא חוסך.</li>
   <li><b>מרחק:</b> המרחק לא משנה את הדירוג - הוא רק מסנן. נכללים כל הסניפים בנתונים (מכל הרשתות, בלי הגבלת מספר) עד המרחק המקסימלי שבחרתם, בקו אוויר מהכתובת או מהמיקום הנוכחי. ההמלצה היא האפשרות הזולה ביותר על הסל המשותף. שינוי המרחק או הדרך לקנות מעדכן את התוצאות בלי חיפוש חדש.</li>
   <li><b>זמן נסיעה:</b> הערכה גסה בלבד: המרחק בקו אוויר × 1.4 (הכבישים לא ישרים), במהירות ממוצעת של 30 קמ"ש. לזמן אמיתי - כפתורי Waze / Google Maps. כשהחנות הזולה רחוקה יותר מחנות אחרת בכרטיסים, מופיעה שורה אחת: בכמה היא זולה ובכמה דקות היא רחוקה יותר. ההחלטה שלכם.</li>
-  <li><b>דמי משלוח:</b> ₪30 משוערים לכל רשת (המחיר האמיתי משתנה לפי הרשת, הסל והאזור). רשתות עם משלוח (רשימה שנבדקה ידנית, ייתכן שלא מלאה): שופרסל, רמי לוי, קרפור, ויקטורי, טיב טעם, חצי חינם, יוחננוף, קשת טעמים. לשופרסל ולטיב טעם יש קובץ מחירים של אתר המשלוחים עצמו; בשאר הרשתות מוצגים מחירי הסניף הקרוב של הרשת (עד המרחק שבחרתם) - באתר ההזמנות המחיר עשוי להיות שונה. יש לוודא באתר הרשת שמגיעים לכתובת.</li>
-  <li><b>מיקום החנויות:</b> הכתובת של כל סניף אותרה פעם אחת במפה של OpenStreetMap (בקצב של בקשה אחת לשנייה, ונשמרה במטמון). סניף שהרחוב שלו לא אותר מוצב במרכז היישוב ומסומן ≈. סניף בלי מיקום בכלל מופיע בנפרד תחת "מיקום לא ידוע", ולא נכלל בסינון לפי מרחק.</li>
+  <li><b>דמי משלוח:</b> ₪30 משוערים לכל רשת (המחיר האמיתי משתנה לפי הרשת, הסל והאזור). רשתות עם משלוח (רשימה שנבדקה ידנית, ייתכן שלא מלאה): שופרסל, רמי לוי, קרפור, ויקטורי, טיב טעם, חצי חינם, יוחננוף, קשת טעמים. בשופרסל ובטיב טעם מוצגים מחירי אתר המשלוחים עצמו; בשאר הרשתות מוצגים מחירי הסניף הקרוב של הרשת (עד המרחק שבחרתם) - באתר ההזמנות המחיר עשוי להיות שונה. יש לוודא באתר הרשת שמגיעים לכתובת.</li>
+  <li><b>מיקום החנויות:</b> הכתובת של כל סניף אותרה פעם אחת על המפה. סניף שהרחוב שלו לא אותר מוצב במרכז היישוב ומסומן ≈. סניף בלי מיקום בכלל מופיע בנפרד תחת "מיקום לא ידוע", ולא נכלל בסינון לפי מרחק.</li>
 {credit}  <li><b>מוצרים בפיקוח:</b> המחירים המרביים הרשמיים נבדקים כל יום. מחיר בחנות שגבוה מהמחיר המרבי (או מהמחיר היחסי לאריזה אחרת של ביצים, חלב, גבינות, אשל, גיל ושמנת) מסומן "⚠ מעל המחיר המפוקח" - זה יכול להיות טעות בקובץ או מחיר גבוה באמת.</li>
   <li><b>מחיר חריג:</b> מוצר שהמחיר החציוני שלו ברשת אחת גבוה פי 3 ויותר מברשת אחרת (ובפער של יותר מ-₪5) מסומן "⚠ מחיר חריג – כדאי לוודא", ולא נכלל בהשוואה ובחישוב החיסכון. קודי תוצרת כלליים (7290000…) מושווים רק כשגם אופן המכירה זהה (לפי ק"ג או ליחידה).</li>
   <li><b>חנויות נוחות</b> (בתחנות דלק וכדומה) מוסתרות כברירת מחדל - אפשר להציג אותן. באזור צפוף נטענים 150 הסניפים הקרובים.</li>
@@ -1519,9 +1516,7 @@ def render(jobs, titles, stamp):
   <li><b>פירוט:</b> בכל מוצר רואים איזה מוצר בדיוק נלקח בכל חנות, עם הברקוד שלו.</li>
 </ul><div id=health-table></div></details>
 {("<h2 class=section-title><svg class=ic aria-hidden=true focusable=false><use href='#i-list'/></svg> הרשימות השמורות</h2>" + (f'<nav class=tabs>{"".join(tabs)}</nav>' if len(tabs) > 1 else "") + "".join(sections)) if sections else ""}
-<div id=notpub></div>
-<footer>מתעדכן אוטומטית כל 3 ימים. הסל הכי זול = הסכום הנמוך ביותר לכל המוצרים יחד, מבין החנויות שיש בהן הכי הרבה מהמוצרים (כולל תחליפים).
-<span id=local-tools hidden><br><a href="/advanced">הכלי המלא במחשב (בדיקה חיה של המחירים)</a></span></footer>
+<footer>הסל הכי זול = הסכום הנמוך ביותר לכל המוצרים יחד, מבין החנויות שיש בהן הכי הרבה מהמוצרים (כולל תחליפים).</footer>
 </main>
 <nav class=actionbar aria-label="פעולות"><div class=in><button id=clear class=btn type=button>ניקוי</button>
   <button id=go class="btn primary" type=button><svg class=ic aria-hidden=true focusable=false><use href="#i-search"/></svg>השווה</button></div></nav>
