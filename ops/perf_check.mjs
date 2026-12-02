@@ -104,6 +104,19 @@ async function searchTimed(list, radius) {
   const phases = await js("window.__ph ? JSON.stringify(window.__ph) : null");
   return { total, toPicker: pickerAt, afterPicker: pickerAt != null ? total - pickerAt - pickerMs : null, results: total - pickerMs, phases: phases ? JSON.parse(phases) : null };
 }
+async function profiled(fn) {
+  await send("Profiler.enable"); await send("Profiler.setSamplingInterval", { interval: 1000 }); await send("Profiler.start");
+  const r = await fn();
+  const p = (await send("Profiler.stop")).result?.profile;
+  if (p) {
+    const self = new Map(), byId = new Map(p.nodes.map((n) => [n.id, n])), dt = p.timeDeltas || [];
+    (p.samples || []).forEach((id, i) => { const n = byId.get(id), f = n.callFrame;
+      const k = `${f.functionName || "(anon)"}:${f.lineNumber + 1}${/app\.js/.test(f.url) ? "" : " " + (f.url.split("/").pop() || f.functionName)}`;
+      self.set(k, (self.get(k) || 0) + (dt[i] || 0) / 1000); });
+    r.top = [...self].sort((a, b) => b[1] - a[1]).slice(0, 15).map(([k, ms]) => `${k}=${Math.round(ms)}`);
+  }
+  return r;
+}
 const heap = () => js("performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null");
 function dataSize(dir) {
   let raw = 0, gz = 0;
@@ -135,16 +148,16 @@ try {
     // P3: 147 items
     if (LIST147) {
       await open(); await pick("ירושלים", "יפו"); await sleep(4000);
-      const p3 = await searchTimed(LIST147, 5);
+      const p3 = await profiled(() => searchTimed(LIST147, 5));
       const tr = Date.now(); await js(`window.__qa = null; document.getElementById("rad").value = "2"; document.getElementById("rad").dispatchEvent(new Event("change")); 1`);
       await waitFor("!!window.__qa", 20000, 5); const radius = Date.now() - tr;
-      R.p3 = { to_picker_ms: p3.toPicker, results_after_picker_ms: p3.afterPicker, radius_change_ms: radius, total_ms: p3.results, phases: p3.phases };
+      R.p3 = { to_picker_ms: p3.toPicker, results_after_picker_ms: p3.afterPicker, radius_change_ms: radius, total_ms: p3.results, phases: p3.phases, top: p3.top };
     }
     // P4: Tel Aviv, 20 km
     await open(); await pick("תל אביב - יפו", "דיזנגוף"); await sleep(4000);
-    const p4 = await searchTimed(LIST4, 20);
+    const p4 = await profiled(() => searchTimed(LIST4, 20));
     await send("HeapProfiler.collectGarbage").catch(() => {});
-    R.p4 = { results_ms: p4.results, phases: p4.phases, requests, heap_mb: await heap(), downloaded_kb: Math.round(bytes / 1024),
+    R.p4 = { results_ms: p4.results, phases: p4.phases, top: p4.top, requests, heap_mb: await heap(), downloaded_kb: Math.round(bytes / 1024),
              capped: await js("(document.getElementById('out').innerText.match(/מוצגים \\d+ הסניפים הקרובים מתוך \\d+/) || [''])[0]") };
   }
   R.errors = errs;
@@ -156,6 +169,7 @@ try {
   for (let i = 0; i < 5; i++) { try { fs.rmSync(profile, { recursive: true, force: true }); break; } catch { await sleep(1000); } }
 }
 console.log(JSON.stringify(R, null, 1));
+console.error(`top self-time P3 ${JSON.stringify(R.p3?.top)} · P4 ${JSON.stringify(R.p4?.top)}`);
 console.error(`phases (ms) P3 ${JSON.stringify(R.p3?.phases)} to-picker ${R.p3?.to_picker_ms} · P4 ${JSON.stringify(R.p4?.phases)} total ${R.p4?.results_ms} requests ${R.p4?.requests}`);
 if (OUT) fs.writeFileSync(OUT, JSON.stringify(R, null, 1));
 if (BASE && fs.existsSync(BASE)) {
