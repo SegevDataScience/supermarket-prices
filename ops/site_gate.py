@@ -116,9 +116,7 @@ def main(argv=None):
               open(a.out, "w", encoding="utf-8"), indent=1)
     lm = lighthouse_metrics(a.lighthouse)
     if lm:
-        md += "
-
-Lighthouse metrics (median): " + " · ".join(
+        md += "\n\nLighthouse metrics (median): " + " · ".join(
             f"{n} {v:.3f}" if n == "CLS" else f"{n} {v / 1000:.1f} s (score {sc})" if n != "TBT" else f"{n} {round(v)} ms (score {sc})"
             for n, v, sc in lm)
     print(md)
