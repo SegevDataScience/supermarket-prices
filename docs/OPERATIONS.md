@@ -198,7 +198,14 @@ APIFY_TOKEN (the owner decides whether to keep them).
 chain and branch stays internal: `health.json` `sources`, the `src` tag per branch, this file, the private repo.
 
 **Freshness notice (every visitor):** built with the data (`family/integrity.py` `freshness_notice`, stored in
-`health.json` `notice`, shown as plain text): line 1 names only the chains whose newest prices are older than the
-data date, each with its last update ("מחירי חלק מהרשתות לא עודכנו היום: קרפור (עודכן לאחרונה 30.11), ..."); line 2
-the chains left out (no current prices, or older than 7 days: "לא נכללו בהשוואה: ..."). Nothing when every chain is
-fresh. It never says where or how data is fetched (no PC / cloud / relay / Kaggle / Israel-abroad).
+`health.json` `notice`, shown as plain text): line 1 names only the chains whose newest prices are older than
+YESTERDAY (Israel date - yesterday's prices are normal, chains publish once a day), each with its last update
+("מחירי חלק מהרשתות לא עודכנו היום: קרפור (עודכן לאחרונה 29.11), ..."), and only when the chains are not all on the
+same date; line 2 the chains left out (no current prices, or older than 7 days: "לא נכללו בהשוואה: ..."). Nothing
+otherwise. It never says where or how data is fetched (no PC / cloud / relay / Kaggle / Israel-abroad). The page's
+"עודכן" is when the data was built, in Israel time (`daily_page.data_stamp`).
+
+**Backup cron times and late schedule events:** GitHub's scheduler is unreliable for this repo (a 15-minute probe got 0
+deliveries in 16 h on 01-02.12.2026; a pipeline event arrived at 00:12 UTC, ~13 h late). An unattended run counts as
+the day's run (`day_done` in the heartbeat - backup times then skip) only if it started at or after 05:00 UTC, when the
+chains' files of the day exist (`DAY_FILES_UTC_HOUR`); an earlier one still builds and publishes.

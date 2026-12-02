@@ -245,37 +245,65 @@ class Sources(unittest.TestCase):
 
 
 class FreshnessNotice(unittest.TestCase):
-    """The site notice: only chains not updated on the data date (with their last date), excluded chains on a second
-    line, nothing when all is fresh - and never a word about where the data comes from."""
+    """The site notice: only chains older than yesterday (Israel date) while others are newer, with their last date;
+    excluded chains on a second line; nothing when all is current - and never a word about where the data comes from."""
+    TODAY = "20261202"
+
     def health(self, **chains):
         base = {"shufersal": {"name": "שופרסל", "expected": 50, "stores": 50, "newest": "20261201"},
-                "RamiLevi": {"name": "רמי לוי", "expected": 90, "stores": 90, "newest": "20261201"},
+                "RamiLevi": {"name": "רמי לוי", "expected": 90, "stores": 90, "newest": "20261202"},
                 "empty": {"name": "ריקה", "expected": 0, "stores": 0, "newest": None}}
-        return {"data_date": "20261201", "chains": {**base, **chains}}
+        return {"data_date": "20261202", "chains": {**base, **chains}}
 
-    def test_all_fresh_no_notice(self):
-        self.assertEqual(I.freshness_notice(self.health()), [])
+    def notice(self, h):
+        return I.freshness_notice(h, today=self.TODAY)
+
+    def test_yesterday_is_normal(self):
+        # some chains today, the rest yesterday (they publish once a day): no notice
+        self.assertEqual(self.notice(self.health(victory={"name": "ויקטורי", "expected": 70, "stores": 70, "newest": "20261201"})), [])
+
+    def test_all_chains_yesterday_no_notice(self):
+        h = self.health(RamiLevi={"name": "רמי לוי", "expected": 90, "stores": 90, "newest": "20261201"})
+        self.assertEqual(self.notice(h), [])
+
+    def test_all_on_one_older_date_no_notice(self):
+        # every chain on the same date (even an old one): the page's date says it all
+        h = {"chains": {"a": {"name": "א", "expected": 5, "stores": 5, "newest": "20261129"},
+                        "b": {"name": "ב", "expected": 5, "stores": 5, "newest": "20261129"}}}
+        self.assertEqual(self.notice(h), [])
+
+    def test_one_chain_three_days_old(self):
+        h = self.health(carrefour={"name": "קרפור", "expected": 147, "stores": 143, "newest": "20261129"})
+        self.assertEqual(self.notice(h), ["מחירי חלק מהרשתות לא עודכנו היום: קרפור (עודכן לאחרונה 29.11)."
+                                          " ייתכן שההשוואה מולן אינה מדויקת."])
 
     def test_two_stale_exact_text(self):
         h = self.health(carrefour={"name": "קרפור", "expected": 147, "stores": 143, "newest": "20261130"},
                         victory={"name": "ויקטורי", "expected": 70, "stores": 70, "newest": "20261130"})
-        self.assertEqual(I.freshness_notice(h), ["מחירי חלק מהרשתות לא עודכנו היום: קרפור (עודכן לאחרונה 30.11), ויקטורי (30.11)."
-                                                 " ייתכן שההשוואה מולן אינה מדויקת."])
+        self.assertEqual(self.notice(h), ["מחירי חלק מהרשתות לא עודכנו היום: קרפור (עודכן לאחרונה 30.11), ויקטורי (30.11)."
+                                          " ייתכן שההשוואה מולן אינה מדויקת."])
 
     def test_excluded_second_line(self):
-        h = self.health(carrefour={"name": "קרפור", "expected": 147, "stores": 143, "newest": "20261130"},
-                        mahsaniashuk={"name": "מחסני השוק", "expected": 72, "stores": 0, "newest": None},
+        keshet = {"name": "קשת טעמים", "expected": 2, "stores": 0, "newest": None}
+        self.assertEqual(self.notice(self.health(Keshet=keshet)), ["לא נכללו בהשוואה: קשת טעמים."])
+        h = self.health(Keshet=keshet, carrefour={"name": "קרפור", "expected": 147, "stores": 143, "newest": "20261129"},
                         old={"name": "ישנה", "expected": 5, "stores": 5, "newest": "20261120"})
-        lines = I.freshness_notice(h)
-        self.assertEqual(lines[0], "מחירי חלק מהרשתות לא עודכנו היום: קרפור (עודכן לאחרונה 30.11). ייתכן שההשוואה מולן אינה מדויקת.")
-        self.assertEqual(lines[1], "לא נכללו בהשוואה: מחסני השוק, ישנה.")
-        only_excluded = self.health(mahsaniashuk={"name": "מחסני השוק", "expected": 72, "stores": 0, "newest": None})
-        self.assertEqual(I.freshness_notice(only_excluded), ["לא נכללו בהשוואה: מחסני השוק."])
+        self.assertEqual(self.notice(h), ["מחירי חלק מהרשתות לא עודכנו היום: קרפור (עודכן לאחרונה 29.11). ייתכן שההשוואה מולן אינה מדויקת.",
+                                          "לא נכללו בהשוואה: קשת טעמים, ישנה."])
+
+    def test_live_case_02_12(self):
+        # the live data of 02.12 at 02:52: half the chains on 02.12, half on 01.12 - only Keshet's line
+        chains = {f"c{i}": {"name": f"רשת {i}", "expected": 9, "stores": 9, "newest": "20261202" if i % 2 else "20261201"} for i in range(16)}
+        chains["Keshet"] = {"name": "קשת טעמים", "expected": 2, "stores": 0, "newest": None}
+        self.assertEqual(self.notice({"chains": chains}), ["לא נכללו בהשוואה: קשת טעמים."])
+
+    def test_israel_today_format(self):
+        self.assertRegex(I.israel_today(), r"^20[0-9]{6}$")
 
     def test_no_internals(self):
         h = self.health(carrefour={"name": "קרפור", "expected": 147, "stores": 143, "newest": "20261129"},
                         x={"name": "x", "expected": 3, "stores": 0, "newest": None})
-        text = " ".join(I.freshness_notice(h))
+        text = " ".join(self.notice(h))
         for word in ("מחשב", "ענן", "ישראל", "Kaggle", "relay", "ממסר", "מקור", "שרת"):
             self.assertNotIn(word, text)
 
@@ -284,6 +312,22 @@ class FreshnessNotice(unittest.TestCase):
         for old in ("עדכון חלקי", "המחשב בבית", "מהענן", "מחוץ לישראל"):
             self.assertNotIn(old, src)
         self.assertIn("HEALTH.notice", src)
+
+
+class DataStamp(unittest.TestCase):
+    """"עודכן" = when the data was built, in Israel time (the runner's clock is UTC)."""
+    def test_utc_build_shown_in_israel_time(self):
+        import tempfile
+        sys.path.insert(0, str(ROOT / "family"))
+        import daily_page as D
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "data").mkdir()
+            (Path(d) / "data" / "health.json").write_text('{"generated": "2026-12-02T00:52+00:00"}', encoding="utf-8")
+            old, D.SITE = D.SITE, Path(d)
+            try:
+                self.assertEqual(D.data_stamp(), "02.12.2026 02:52")
+            finally:
+                D.SITE = old
 
 
 class KaggleCredit(unittest.TestCase):

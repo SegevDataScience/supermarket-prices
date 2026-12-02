@@ -28,6 +28,23 @@ DATA = ROOT / "family" / "data"  # product decisions made on the PC (search patt
 QUIET = bool(os.environ.get("GITHUB_ACTIONS"))  # a public CI log: no basket names, totals or other personal output
 
 
+def data_stamp():
+    """"עודכן" on the page: when the price data was built (health.json "generated"), in Israel time - not when this
+    page was rendered, and never the runner's UTC clock. Falls back to now (Israel time)."""
+    try:
+        from zoneinfo import ZoneInfo
+        tz = ZoneInfo("Asia/Jerusalem")
+    except Exception:  # noqa: BLE001 - no time-zone data: Israel standard time
+        from datetime import timedelta, timezone
+        tz = timezone(timedelta(hours=2))
+    try:
+        g = datetime.fromisoformat(json.loads((SITE / "data" / "health.json").read_text(encoding="utf-8"))["generated"])
+        g = g if g.tzinfo else g.astimezone()   # an older health.json without the offset: the machine's own clock
+    except (OSError, ValueError, KeyError, TypeError):
+        g = datetime.now().astimezone()
+    return g.astimezone(tz).strftime("%d.%m.%Y %H:%M")
+
+
 def load_config():
     return json.loads((ROOT / "family" / "config.json").read_text(encoding="utf-8"))
 
@@ -1314,7 +1331,7 @@ def main():
         for kind in ("compare", "items"):
             _, data = app.export_job({**job, "plan": {**job["plan"], "address": "ליד הבית"}}, kind)
             (SITE / f"list{n}-{kind}.xlsx").write_bytes(data)
-    stamp = datetime.now().strftime("%d.%m.%Y %H:%M")
+    stamp = data_stamp()
     write_assets()
     (SITE / "index.html").write_bytes(render(jobs, titles, stamp).encode("utf-8"))  # LF, byte-identical to GitHub
     # Run diagnostics (no address): which chains failed and why, readable at <page>/status.txt
