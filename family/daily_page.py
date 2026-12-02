@@ -1115,6 +1115,7 @@ SEARCH_JS = r'''<script>
     });
   }
   // automated checks only (?qa in the address): the numbers behind the screen, nothing else
+  if (/[?&]qa\b/.test(location.search) && performance.setResourceTimingBufferSize) performance.setResourceTimingBufferSize(5000);
   const QA = (o) => { if (/[?&]qa\b/.test(location.search)) window.__qa = o; };
 
   // Excel: a CSV file (UTF-8 with BOM, so Excel shows Hebrew) - the options and every product line
